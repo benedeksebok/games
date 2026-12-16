@@ -3,6 +3,7 @@
 Ez a gyűjtemény böngészőben futtatható játékokat és interaktív oldalakat tartalmaz. A `game_wall.html` a főoldal: egy közös katalógusban jeleníti meg a játékokat és az egyes kártyákra kattintva megnyitja a hozzájuk tartozó HTML-fájlt.
 
 ## A Game Wall
+[https://benedeksebok.github.io/games/]
 
 ![A Game Wall képernyőképe](Game%20Wall%20screenshot.png)
 
