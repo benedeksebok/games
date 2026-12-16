@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wizard of Wor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090019'/%3E%3Cpath d='M13 46 28 13q2-5 5 0l18 33q-18-8-38 0z' fill='%236d28d9' stroke='%23c084fc' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M13 46q19-7 38 0l-2 6H15z' fill='%23ffb703'/%3E%3Cpath d='m46 13 2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%2300f0ff'/%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #04010c;
+      font-family: 'Orbitron', Verdana, monospace;
+      color: #e8f6ff;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 50%, #100526 0%, #03000a 100%);
+    }
+    #wrap {
+      position: relative;
+      width: min(98vw, calc((100vh - 28px) * 1080 / 700), 1280px);
+      aspect-ratio: 1080 / 700;
+      border-radius: 16px;
+      box-shadow: 0 0 45px rgba(0, 240, 255, 0.22), 0 0 90px rgba(255, 43, 214, 0.18), inset 0 0 20px rgba(0, 240, 255, 0.2);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #04010c;
+    }
+    /* Finom CRT / Cyber scanline effekt */
+    #wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.65);
+    }
+    /* Érintőképernyős vezérlés mobilhoz/tablethez */
+    #pad {
+      display: none;
+      gap: 16px;
+      margin-top: 8px;
+      align-items: center;
+      justify-content: space-between;
+      width: min(96vw, 560px);
+    }
+    #pad .d {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(3, 52px);
+      gap: 4px;
+    }
+    #pad button {
+      border: 2px solid #ffb703;
+      background: rgba(255, 183, 3, 0.12);
+      color: #ffb703;
+      border-radius: 12px;
+      font-size: 20px;
+      touch-action: none;
+      box-shadow: 0 0 10px rgba(255, 183, 3, 0.45);
+    }
+    #pad #f {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border-color: #00f0ff;
+      color: #00f0ff;
+      background: rgba(0, 240, 255, 0.14);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.6);
+      font: 800 13px 'Orbitron', sans-serif;
+    }
+    @media (pointer: coarse) {
+      #pad { display: flex; }
+      #wrap { width: min(98vw, calc((100vh - 205px) * 1080 / 700)); }
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="c" width="1080" height="700"></canvas>
+  </div>
+  <div id="pad">
+    <div class="d">
+      <span></span><button data-k="0">▲</button><span></span>
+      <button data-k="3">◀</button><span></span><button data-k="1">▶</button>
+      <span></span><button data-k="2">▼</button><span></span>
+    </div>
+    <button id="f">LÖVÉS</button>
+  </div>
+
+  <script>
+    /**
+     * WIZARD OF WOR - 2P MODERN CYBER EDITION
+     * Kétjátékos kooperatív / PvP árkád labirintus lövölde
+     */
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+
+    // Pálya és rács konstansok (14x8 cella, középre igazítva az 1080x700 vásznon)
+    const W = 1080, H_CANVAS = 700;
+    const C = 14, R = 8, CS = 68;
+    const OX = (W - C * CS) / 2; // 64px margó két oldalt a portáloknak
+    const OY = 54;                // Felső HUD helye
+
+    // Irányvektorok: 0 = Fel, 1 = Jobbra, 2 = Le, 3 = Balra
+    const DX = [0, 1, 0, -1];
+    const DY = [-1, 0, 1, 0];
+
+    // Szörnytípusok definíciója
+    const TYPES = [
+      { n: 'Burwor',   col: '#00b4ff', glow: '#0077ff', sp: 1.95, cd: 3.8, pts: 100,  sides: 6, spike: 0 },
+      { n: 'Garwor',   col: '#ffe600', glow: '#ffaa00', sp: 2.55, cd: 2.9, pts: 200,  sides: 4, spike: 1 },
+      { n: 'Thorwor',  col: '#ff2d55', glow: '#ff0044', sp: 3.15, cd: 1.8, pts: 1000, sides: 5, spike: 1 },
+      { n: 'Varázsló', col: '#d946ef', glow: '#a855f7', sp: 0,    cd: 1.25,pts: 2500, sides: 8, spike: 1 }
+    ];
+
+    // Hullámok összetétele [Burwor, Garwor, Thorwor]
+    const WAVES = [
+      [8, 0, 0],
+      [6, 2, 0],
+      [4, 3, 1],
+      [3, 3, 2],
+      [2, 3, 3],
+      [1, 3, 4],
+      [0, 4, 5]
+    ];
+
+    const rnd = n => Math.floor(Math.random() * n);
+    const shuf = a => a.sort(() => Math.random() - 0.5);
+
+    // Labirintus falak (H: vízszintes, V: függőleges)
+    let H, V;
+
+    // Játék globális állapota
+    const S = {
+      state: 'title',     // 'title', 'play', 'over'
+      mode: 1,            // 1 = 1 Játékos, 2 = 2 Játékos
+      ff: true,           // Baráti tűz (Friendly Fire): true = Be, false = Ki
+      muted: false,       // Hang némítás
+      wave: 1,
+      phase: 'fight',     // 'fight', 'wizard', 'next'
+      timer: 0,
+      msg: '',
+      msgSub: '',
+      msgT: 0,
+      hi: 0,
+      shake: 0,
+      menuIdx: 0          // Főmenü kiválasztott sor (0: Játékmód, 1: Baráti tűz, 2: Indítás)
+    };
+
+    try { S.hi = +localStorage.getItem('wow_2p_hi') || 0; } catch (e) {}
+
+    // Entitások és effektek
+    let players = [];
+    let en = [];          // Szörnyek
+    let bl = [];          // Lövedékek
+    let pt = [];          // Részecskék
+    let rings = [];       // Lökéshullám gyűrűk
+    let floats = [];      // Lebegő pontszám feliratok
+    let ambientPt = [];   // Háttér lebegő energia-részecskék
+    let t0 = 0;
+    let ac = null;
+
+    // Háttér részecskék inicializálása
+    for (let i = 0; i < 45; i++) {
+      ambientPt.push({
+        x: Math.random() * W,
+        y: Math.random() * H_CANVAS,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -10 - Math.random() * 20,
+        r: 1 + Math.random() * 2,
+        c: Math.random() > 0.5 ? '#00f0ff' : '#ff2bd6',
+        a: 0.15 + Math.random() * 0.35
+      });
+    }
+
+    /**
+     * Web Audio API szintetizátor hangeffektekhez
+     */
+    function snd(f, d, type = 'square', v = 0.04, sl = 0, delay = 0) {
+      if (S.muted) return;
+      try {
+        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+        if (ac.state === 'suspended') ac.resume();
+        const t = ac.currentTime + delay;
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f, t);
+        if (sl) {
+          o.frequency.exponentialRampToValueAtTime(Math.max(25, f + sl), t + d);
+        }
+        g.gain.setValueAtTime(v, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(t);
+        o.stop(t + d);
+      } catch (e) {}
+    }
+
+    function playFanfare(type) {
+      if (type === 'start') {
+        snd(261.6, 0.12, 'sawtooth', 0.045, 0, 0.00);
+        snd(329.6, 0.12, 'sawtooth', 0.045, 0, 0.10);
+        snd(392.0, 0.12, 'sawtooth', 0.045, 0, 0.20);
+        snd(523.2, 0.35, 'sawtooth', 0.055, 120, 0.30);
+      } else if (type === 'wizard') {
+        snd(110, 0.4, 'sawtooth', 0.06, 180, 0.00);
+        snd(146, 0.4, 'sawtooth', 0.06, 220, 0.15);
+        snd(95,  0.6, 'square',   0.06, -40, 0.35);
+      } else if (type === 'extralife') {
+        snd(523, 0.1, 'triangle', 0.06, 0, 0.00);
+        snd(659, 0.1, 'triangle', 0.06, 0, 0.09);
+        snd(784, 0.1, 'triangle', 0.06, 0, 0.18);
+        snd(1046,0.3, 'triangle', 0.07, 0, 0.27);
+      }
+    }
+
+    /**
+     * Labirintus generálása (DFS + extra körjáratok + kétoldali teleport kapuk)
+     */
+    const can = (c, r, d) =>
+      d === 0 ? !H[r][c] :
+      d === 1 ? !V[r][c + 1] :
+      d === 2 ? !H[r + 1][c] :
+                !V[r][c];
+
+    function rm(c, r, d) {
+      if (d === 0) H[r][c] = false;
+      else if (d === 1) V[r][c + 1] = false;
+      else if (d === 2) H[r + 1][c] = false;
+      else V[r][c] = false;
+    }
+
+    function genMaze() {
+      H = [...Array(R + 1)].map(() => Array(C).fill(true));
+      V = [...Array(R)].map(() => Array(C + 1).fill(true));
+      const seen = [...Array(R)].map(() => Array(C).fill(false));
+
+      (function dfs(c, r) {
+        seen[r][c] = true;
+        for (const d of shuf([0, 1, 2, 3])) {
+          const nc = c + DX[d], nr = r + DY[d];
+          if (nc < 0 || nc >= C || nr < 0 || nr >= R || seen[nr][nc]) continue;
+          rm(c, r, d);
+          dfs(nc, nr);
+        }
+      })(0, 0);
+
+      // Extra átjárók nyitása, hogy pörgős, árkádos legyen a pálya
+      for (let i = 0; i < 46; i++) {
+        const c = rnd(C), r = rnd(R), d = rnd(4);
+        const nc = c + DX[d], nr = r + DY[d];
+        if (nc >= 0 && nc < C && nr >= 0 && nr < R) rm(c, r, d);
+      }
+
+      // Bal és jobb oldali teleport alagút megnyitása a 3. sorban
+      V[3][0] = false;
+      V[3][C] = false;
+    }
+
+    // Mozgó entitás alapstruktúra
+    const mkEntity = (c, r, sp) => ({
+      fc: c, fr: r, tc: c, tr: r,
+      t: 0, idle: true, sp, dir: 0, stepAnim: 0
+    });
+
+    const getPos = e => {
+      const k = e.idle ? 0 : e.t;
+      return [
+        OX + (e.fc + (e.tc - e.fc) * k + 0.5) * CS,
+        OY + (e.fr + (e.tr - e.fr) * k + 0.5) * CS
+      ];
+    };
+
+    const getCell = e => (e.idle || e.t < 0.5 ? [e.fc, e.fr] : [e.tc, e.tr]);
+
+    function moveEntity(e, dt, pickDir, onPortal) {
+      if (!e.idle) {
+        e.t += e.sp * dt;
+        e.stepAnim += e.sp * dt * 8;
+        if (e.t >= 1) {
+          e.fc = e.tc;
+          e.fr = e.tr;
+          e.t = 0;
+          e.idle = true;
+        }
+      }
+      if (e.idle) {
+        const d = pickDir(e);
+        if (d >= 0 && can(e.fc, e.fr, d)) {
+          const nc = e.fc + DX[d];
+          e.dir = d;
+          if (nc < 0 || nc >= C) {
+            // Teleportálás a túloldali kapun
+            const [ox, oy] = getPos(e);
+            e.fc = e.tc = (nc + C) % C;
+            const [nx, ny] = getPos(e);
+            if (onPortal) onPortal(ox, oy, nx, ny);
+          } else {
+            e.tc = nc;
+            e.tr = e.fr + DY[d];
+            e.idle = false;
+            e.t = 0;
+          }
+        }
+      }
+    }
+
+    // Vizuális effektek segédfüggvényei
+    function burst(x, y, col, n = 24, speed = 220) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 35 + Math.random() * speed;
+        pt.push({
+          x, y,
+          vx: Math.cos(a) * s,
+          vy: Math.sin(a) * s,
+          l: 0.45 + Math.random() * 0.55,
+          m: 1.0,
+          c: col,
+          sz: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    function addRing(x, y, col, maxR = 55) {
+      rings.push({ x, y, r: 6, maxR, col, a: 1 });
+    }
+
+    function addFloat(x, y, text, col = '#fff') {
+      floats.push({ x, y, text, col, l: 1.15, m: 1.15 });
+    }
+
+    function say(main, sub = '', t = 1.7) {
+      S.msg = main;
+      S.msgSub = sub;
+      S.msgT = t;
+    }
+
+    /**
+     * Játékosok inicializálása és újraélesztése
+     */
+    const playerStartColumn = id => S.mode === 1 || id === 1 ? C - 1 : 0;
+
+    function createPlayers() {
+      players = [];
+      // P1: Arany / Borostyán Worrior (1P-ben jobb, 2P-ben bal alsó sarokból indul)
+      const p1StartC = playerStartColumn(0);
+      const p1 = Object.assign(mkEntity(p1StartC, R - 1, 5.1), {
+        id: 0,
+        name: 'P1',
+        col: '#ffb703',
+        visor: '#ffe600',
+        bulletCol: '#ffd166',
+        armorDark: '#b45309',
+        face: p1StartC === C - 1 ? 3 : 1,
+        score: 0,
+        lives: 3,
+        dead: false,
+        out: false,
+        timer: 0,
+        inv: 2.2,
+        flash: 0,
+        held: []
+      });
+      players.push(p1);
+
+      // P2: Cián / Neon Kék Worrior (Jobb alsó sarokból indul, ha 2P mód aktív)
+      if (S.mode === 2) {
+        const p2 = Object.assign(mkEntity(C - 1, R - 1, 5.1), {
+          id: 1,
+          name: 'P2',
+          col: '#00f0ff',
+          visor: '#39ff14',
+          bulletCol: '#00f0ff',
+          armorDark: '#0369a1',
+          face: 3,
+          score: 0,
+          lives: 3,
+          dead: false,
+          out: false,
+          timer: 0,
+          inv: 2.2,
+          flash: 0,
+          held: []
+        });
+        players.push(p2);
+      }
+    }
+
+    function respawnPlayer(pl) {
+      const startC = playerStartColumn(pl.id);
+      const startR = R - 1;
+      pl.fc = pl.tc = startC;
+      pl.fr = pl.tr = startR;
+      pl.t = 0;
+      pl.idle = true;
+      pl.dir = startC === C - 1 ? 3 : 1;
+      pl.face = pl.dir;
+      pl.dead = false;
+      pl.inv = 2.4;
+      pl.flash = 0;
+      const [x, y] = getPos(pl);
+      burst(x, y, pl.col, 26, 150);
+      addRing(x, y, pl.col, 48);
+      snd(440, 0.25, 'sine', 0.04, 320);
+    }
+
+    function newWave() {
+      genMaze();
+      bl = [];
+      en = [];
+      rings = [];
+
+      // Élő játékosok visszahelyezése a kezdőbázisra
+      for (const pl of players) {
+        if (!pl.out) {
+          respawnPlayer(pl);
+        }
+      }
+
+      const w = WAVES[Math.min(S.wave, WAVES.length) - 1];
+      w.forEach((count, ty) => {
+        for (let i = 0; i < count; i++) spawnEnemy(ty);
+      });
+
+      S.phase = 'fight';
+      say('KÖR ' + S.wave, S.wave === 1 ? 'KÉSZÜLJ A HARCRA!' : 'GYORSABB SZÖRNYEK!', 1.8);
+    }
+
+    function spawnEnemy(ty) {
+      let c, r, k = 0;
+      do {
+        c = rnd(C);
+        r = rnd(R);
+        k++;
+      } while (
+        players.some(pl => !pl.out && Math.abs(c - pl.fc) + Math.abs(r - pl.fr) < 6) &&
+        k < 90
+      );
+
+      const e = mkEntity(c, r, TYPES[ty].sp);
+      e.ty = ty;
+      e.cd = 1.4 + Math.random() * 2.4;
+      e.vis = 1;
+      e.tp = 1.25;
+      en.push(e);
+
+      const [x, y] = getPos(e);
+      burst(x, y, TYPES[ty].col, 14, 140);
+      addRing(x, y, TYPES[ty].col, 36);
+      return e;
+    }
+
+    function startGame() {
+      S.wave = 1;
+      S.state = 'play';
+      S.shake = 0;
+      pt = [];
+      floats = [];
+      createPlayers();
+      newWave();
+      playFanfare('start');
+    }
+
+    function fire(pl) {
+      if (S.state !== 'play' || !pl || pl.dead || pl.out) return;
+      // Egy játékos egyszerre max 1 aktív lövedékkel rendelkezhet (klasszikus Worrior szabály)
+      if (bl.some(b => b.ownerId === pl.id)) return;
+
+      const [x, y] = getPos(pl);
+      const d = pl.face;
+      bl.push({
+        x: x + DX[d] * 14,
+        y: y + DY[d] * 14,
+        d,
+        ownerId: pl.id,
+        col: pl.bulletCol,
+        sp: 600,
+        trail: []
+      });
+      pl.flash = 0.65; // Torkolattűz + felfedi a közeli láthatatlan Garwort!
+      snd(pl.id === 0 ? 880 : 980, 0.12, 'square', 0.04, -580);
+    }
+
+    function addScore(pl, pts, x, y, label = null) {
+      const prevBonus = Math.floor(pl.score / 10000);
+      pl.score += pts;
+      addFloat(x, y, label || ('+' + pts), pl.col);
+
+      if (Math.floor(pl.score / 10000) > prevBonus) {
+        pl.lives++;
+        addFloat(x, y - 22, pl.name + ' EXTRA ÉLET!', '#39ff14');
+        say(pl.name + ' EXTRA ÉLET!', '+10.000 PONT BÓNUSZ', 1.6);
+        playFanfare('extralife');
+      }
+
+      if (pl.score > S.hi) {
+        S.hi = pl.score;
+        try { localStorage.setItem('wow_2p_hi', S.hi); } catch (e) {}
+      }
+    }
+
+    // Látóvonal ellenőrzése szörny -> legközelebbi játékos között
+    function alignedToPlayer(e) {
+      const [c, r] = getCell(e);
+      for (const pl of players) {
+        if (pl.dead || pl.out) continue;
+        const [pc, pr] = getCell(pl);
+        let d = -1;
+        if (r === pr && c !== pc) d = pc > c ? 1 : 3;
+        else if (c === pc && r !== pr) d = pr > r ? 2 : 0;
+        if (d < 0) continue;
+
+        let cc = c, rr = r, blocked = false;
+        while (cc !== pc || rr !== pr) {
+          if (!can(cc, rr, d)) { blocked = true; break; }
+          cc += DX[d];
+          rr += DY[d];
+        }
+        if (!blocked) return d;
+      }
+      return -1;
+    }
+
+    // Legközelebbi aktív játékos megkeresése AI célzáshoz
+    function nearestPlayer(c, r) {
+      let best = null, bd = 1e9;
+      for (const pl of players) {
+        if (pl.dead || pl.out) continue;
+        const d = Math.abs(c - pl.fc) + Math.abs(r - pl.fr);
+        if (d < bd) { bd = d; best = pl; }
+      }
+      return best;
+    }
+
+    function pickEnemyDir(e) {
+      const c = e.fc, r = e.fr;
+      let opts = [0, 1, 2, 3].filter(d => can(c, r, d));
+      const noBack = opts.filter(d => d !== (e.dir + 2) % 4);
+      if (noBack.length) opts = noBack;
+
+      const target = nearestPlayer(c, r);
+      if (target && Math.random() < 0.58) {
+        let best = opts[0], bd = 1e9;
+        for (const d of opts) {
+          const dd = Math.abs(c + DX[d] - target.fc) + Math.abs(r + DY[d] - target.fr);
+          if (dd < bd) { bd = dd; best = d; }
+        }
+        return best;
+      }
+      return opts[rnd(opts.length)];
+    }
+
+    function killPlayer(pl, killerPl = null) {
+      if (pl.dead || pl.out || pl.inv > 0) return;
+      const [x, y] = getPos(pl);
+      burst(x, y, pl.col, 55, 260);
+      burst(x, y, '#ffffff', 20, 180);
+      addRing(x, y, pl.col, 85);
+      S.shake = 0.35;
+      snd(380, 0.75, 'sawtooth', 0.075, -330);
+
+      pl.lives--;
+      pl.dead = true;
+      pl.timer = 1.8;
+
+      if (killerPl) {
+        addScore(killerPl, 1000, x, y - 16, 'WORRIOR +1000!');
+      } else {
+        addFloat(x, y - 10, pl.name + ' ELESETT!', '#ff2d55');
+      }
+
+      if (pl.lives <= 0) {
+        pl.out = true;
+        if (S.mode === 2 && players.some(other => !other.out)) {
+          say(pl.name + ' KIESETT!', 'A TÁRSAD MÉG HARCOL!', 1.8);
+        }
+      }
+
+      // Ellenőrizzük, maradt-e életben / játékban valaki
+      if (players.every(p => p.out)) {
+        S.state = 'over';
+      }
+    }
+
+    /**
+     * Fő logikai frissítés (dt másodpercben)
+     */
+    function update(dt) {
+      // Háttér részecskék mozgatása
+      for (const ap of ambientPt) {
+        ap.x += ap.vx * dt;
+        ap.y += ap.vy * dt;
+        if (ap.y < 0) { ap.y = H_CANVAS; ap.x = Math.random() * W; }
+        if (ap.x < 0) ap.x = W;
+        if (ap.x > W) ap.x = 0;
+      }
+
+      if (S.msgT > 0) S.msgT -= dt;
+      if (S.shake > 0) S.shake = Math.max(0, S.shake - dt);
+
+      // Részecskék, gyűrűk és lebegő feliratok frissítése
+      for (const q of pt) {
+        q.x += q.vx * dt;
+        q.y += q.vy * dt;
+        q.vx *= 0.96;
+        q.vy *= 0.96;
+        q.l -= dt;
+      }
+      pt = pt.filter(q => q.l > 0);
+
+      for (const rg of rings) {
+        rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 9);
+        rg.a -= dt * 1.8;
+      }
+      rings = rings.filter(rg => rg.a > 0);
+
+      for (const fl of floats) {
+        fl.y -= 28 * dt;
+        fl.l -= dt;
+      }
+      floats = floats.filter(fl => fl.l > 0);
+
+      if (S.state !== 'play') return;
+
+      // Játékosok frissítése
+      for (const pl of players) {
+        if (pl.out) continue;
+        if (pl.dead) {
+          pl.timer -= dt;
+          if (pl.timer <= 0) {
+            respawnPlayer(pl);
+          }
+          continue;
+        }
+
+        const want = pl.held.length ? pl.held[pl.held.length - 1] : -1;
+        if (want >= 0) pl.face = want;
+
+        // Azonnali irányfordítás folyosó közepén (180°-os fordulás)
+        if (!pl.idle && want >= 0 && want === (pl.dir + 2) % 4) {
+          [pl.fc, pl.tc] = [pl.tc, pl.fc];
+          [pl.fr, pl.tr] = [pl.tr, pl.fr];
+          pl.t = 1 - pl.t;
+          pl.dir = want;
+        }
+
+        moveEntity(pl, dt, () => want, (ox, oy, nx, ny) => {
+          burst(ox, oy, pl.col, 16, 120);
+          burst(nx, ny, pl.col, 16, 120);
+          addRing(nx, ny, pl.col, 35);
+          snd(620, 0.16, 'sine', 0.035, 340);
+        });
+
+        pl.inv = Math.max(0, pl.inv - dt);
+        pl.flash = Math.max(0, pl.flash - dt);
+      }
+
+      // Szörnyek sebességének skálázása (ahogy fogynak és nő a kör, gyorsulnak)
+      const aliveMonsters = en.filter(e => e.ty < 3).length;
+      const speedMul = (1 + 0.06 * (S.wave - 1)) * (1 + Math.max(0, 8 - aliveMonsters) * 0.065);
+
+      for (const e of en) {
+        e.cd -= dt;
+        const T = TYPES[e.ty];
+        const [ex, ey] = getPos(e);
+
+        if (e.ty < 3) {
+          e.sp = T.sp * speedMul;
+          moveEntity(e, dt, () => pickEnemyDir(e), (ox, oy, nx, ny) => {
+            burst(ox, oy, T.col, 10, 100);
+            burst(nx, ny, T.col, 10, 100);
+          });
+
+          // Garwor láthatatlanság logika: közel érve vagy játékos lövéskor válik láthatóvá
+          if (e.ty === 1) {
+            let visible = false;
+            for (const pl of players) {
+              if (pl.dead || pl.out) continue;
+              const [px, py] = getPos(pl);
+              if (Math.hypot(ex - px, ey - py) < 155 || pl.flash > 0) {
+                visible = true;
+                break;
+              }
+            }
+            e.vis = visible ? 1 : 0;
+          } else {
+            e.vis = 1;
+          }
+
+          if (e.cd <= 0) {
+            const d = alignedToPlayer(e);
+            if (d >= 0) {
+              bl.push({ x: ex, y: ey, d, ownerId: -1, col: '#ff6a00', sp: 300, trail: [] });
+              e.cd = T.cd * (0.75 + Math.random() * 0.65);
+              snd(220, 0.15, 'sawtooth', 0.025, -100);
+            }
+          }
+        } else {
+          // Varázsló (Wizard of Wor) teleportálása és gyors plazmalövései
+          e.tp -= dt;
+          if (e.tp <= 0) {
+            burst(ex, ey, T.col, 18, 150);
+            addRing(ex, ey, T.col, 40);
+            let nc, nr, tries = 0;
+            do {
+              nc = rnd(C);
+              nr = rnd(R);
+              tries++;
+            } while (
+              players.some(pl => !pl.dead && !pl.out && Math.abs(nc - pl.fc) + Math.abs(nr - pl.fr) < 4) &&
+              tries < 40
+            );
+            e.fc = e.tc = nc;
+            e.fr = e.tr = nr;
+            const [nx, ny] = getPos(e);
+            burst(nx, ny, T.col, 18, 150);
+            e.tp = 1.25;
+            snd(720, 0.2, 'sine', 0.04, -420);
+          }
+
+          if (e.cd <= 0) {
+            const d = alignedToPlayer(e);
+            if (d >= 0) {
+              const [wx, wy] = getPos(e);
+              bl.push({ x: wx, y: wy, d, ownerId: -1, col: '#e879f9', sp: 350, trail: [] });
+              e.cd = 1.05;
+              snd(280, 0.16, 'sawtooth', 0.032, -80);
+            }
+          }
+        }
+
+        // Szörny - Játékos ütközés ellenőrzése
+        const [curX, curY] = getPos(e);
+        for (const pl of players) {
+          if (!pl.dead && !pl.out && pl.inv <= 0 && Math.hypot(curX - getPos(pl)[0], curY - getPos(pl)[1]) < 24) {
+            killPlayer(pl);
+          }
+        }
+      }
+
+      // Lövedékek mozgatása és ütközésvizsgálata
+      for (const b of bl) {
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 7) b.trail.shift();
+
+        const dist = b.sp * dt;
+        const steps = Math.ceil(dist / 6);
+
+        for (let i = 0; i < steps && !b.dead; i++) {
+          const oc = Math.floor((b.x - OX) / CS);
+          const or = Math.floor((b.y - OY) / CS);
+          b.x += DX[b.d] * (dist / steps);
+          b.y += DY[b.d] * (dist / steps);
+          const nc = Math.floor((b.x - OX) / CS);
+          const nr = Math.floor((b.y - OY) / CS);
+
+          if (nc < 0 || nc >= C || nr < 0 || nr >= R) {
+            b.dead = true;
+            burst(b.x, b.y, b.col, 6, 90);
+            break;
+          }
+          if ((nc !== oc || nr !== or) && !can(oc, or, b.d)) {
+            b.dead = true;
+            burst(b.x, b.y, b.col, 8, 110);
+            break;
+          }
+        }
+        if (b.dead) continue;
+
+        // Lövedék - Lövedék ütközés (egymás semlegesítése a levegőben!)
+        for (const b2 of bl) {
+          if (b !== b2 && !b2.dead && b.ownerId !== b2.ownerId && Math.hypot(b.x - b2.x, b.y - b2.y) < 11) {
+            b.dead = true;
+            b2.dead = true;
+            burst((b.x + b2.x) / 2, (b.y + b2.y) / 2, '#ffffff', 14, 130);
+            snd(500, 0.08, 'triangle', 0.03);
+            break;
+          }
+        }
+        if (b.dead) continue;
+
+        if (b.ownerId >= 0) {
+          // Játékos lövedéke szörnyet talál el
+          for (const e of en) {
+            if (e.dead) continue;
+            const [ex, ey] = getPos(e);
+            if (Math.hypot(ex - b.x, ey - b.y) < 21) {
+              e.dead = true;
+              b.dead = true;
+              const T = TYPES[e.ty];
+              burst(ex, ey, T.col, 48, 240);
+              addRing(ex, ey, T.col, 65);
+              S.shake = Math.max(S.shake, e.ty === 3 ? 0.35 : 0.16);
+              const shooter = players.find(p => p.id === b.ownerId);
+              if (shooter) addScore(shooter, T.pts, ex, ey);
+              snd(e.ty === 3 ? 140 : 210, 0.36, 'sawtooth', 0.065, -160);
+              break;
+            }
+          }
+
+          // Baráti tűz (Friendly Fire) ellenőrzése 2P módban
+          if (!b.dead && S.mode === 2 && S.ff) {
+            for (const targetPl of players) {
+              if (targetPl.id !== b.ownerId && !targetPl.dead && !targetPl.out && targetPl.inv <= 0) {
+                const [px, py] = getPos(targetPl);
+                if (Math.hypot(px - b.x, py - b.y) < 16) {
+                  b.dead = true;
+                  const shooter = players.find(p => p.id === b.ownerId);
+                  killPlayer(targetPl, shooter);
+                  break;
+                }
+              }
+            }
+          }
+        } else {
+          // Szörny lövedéke játékost talál el
+          for (const pl of players) {
+            if (!pl.dead && !pl.out && pl.inv <= 0) {
+              const [px, py] = getPos(pl);
+              if (Math.hypot(px - b.x, py - b.y) < 15) {
+                b.dead = true;
+                killPlayer(pl);
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      bl = bl.filter(b => !b.dead);
+      en = en.filter(e => !e.dead);
+
+      // Hullám fázisok kezelése (Harc -> Varázsló -> Következő kör)
+      if (S.phase === 'fight' && en.length === 0) {
+        S.phase = 'wizard';
+        S.timer = 9.5;
+        const w = spawnEnemy(3);
+        w.cd = 1.4;
+        say('A VARÁZSLÓ!', 'KAPDD EL, MIELŐTT ELMENEKÜL!', 2.2);
+        playFanfare('wizard');
+      } else if (S.phase === 'wizard') {
+        S.timer -= dt;
+        const wizAlive = en.some(e => e.ty === 3);
+        if (!wizAlive || S.timer <= 0) {
+          if (wizAlive) {
+            // A varázsló elmenekült az idő lejártával
+            for (const w of en) {
+              const [wx, wy] = getPos(w);
+              burst(wx, wy, '#d946ef', 30, 180);
+            }
+            say('A VARÁZSLÓ ELMENEKÜLT!', '', 1.4);
+          }
+          en = [];
+          S.phase = 'next';
+          S.timer = 1.8;
+          S.wave++;
+        }
+      } else if (S.phase === 'next') {
+        S.timer -= dt;
+        if (S.timer <= 0) newWave();
+      }
+    }
+
+    /**
+     * RAJZOLÁSI SEGÉDFÜGGVÉNYEK
+     */
+    function glow(col, blur) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = blur;
+    }
+
+    function drawText(s, x, y, sz, col, align = 'left', blur = 12) {
+      ctx.font = `800 ${sz}px 'Orbitron', Verdana, monospace`;
+      ctx.textAlign = align;
+      ctx.fillStyle = col;
+      glow(col, blur);
+      ctx.fillText(s, x, y);
+      glow('transparent', 0);
+    }
+
+    /**
+     * Részletes Worrior páncélos űrhajós karakter rajzolása
+     */
+    function drawWorrior(x, y, face, mainCol, visorCol, darkCol, r, stepPhase = 0, flash = 0, inv = 0, tm = 0) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Sérthetetlenségi / Teleport pajzsgyűrű
+      if (inv > 0) {
+        ctx.save();
+        ctx.rotate(tm / 250);
+        ctx.strokeStyle = mainCol;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        glow(mainCol, 14);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.rotate((face - 1) * Math.PI / 2);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const stride = Math.sin(stepPhase) * r * 0.22;
+
+      // Lépegető csizmák / lábak
+      ctx.fillStyle = darkCol;
+      ctx.strokeStyle = '#14171a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.35 + stride, -r * 0.85, r * 0.55, r * 0.34, 4);
+      ctx.roundRect(-r * 0.35 - stride,  r * 0.51, r * 0.55, r * 0.34, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Háti jetpack / energia-reaktor
+      ctx.fillStyle = '#2d3540';
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.08, -r * 0.45, r * 0.58, r * 0.9, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Jetpack energia mag
+      ctx.fillStyle = visorCol;
+      glow(visorCol, 10);
+      ctx.fillRect(-r * 0.94, -r * 0.28, r * 0.24, r * 0.56);
+      glow('transparent', 0);
+
+      // Páncélos törzs / vállvértek
+      ctx.fillStyle = mainCol;
+      ctx.strokeStyle = '#1a1f26';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.05, 0, r * 0.54, r * 0.96, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Vállpáncél kiemelés
+      ctx.fillStyle = '#ffffff55';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.1, -r * 0.65, r * 0.26, r * 0.16, 0, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.1,  r * 0.65, r * 0.26, r * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Karok
+      ctx.strokeStyle = darkCol;
+      ctx.lineWidth = r * 0.36;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.78);
+      ctx.lineTo(r * 0.64, -r * 0.34);
+      ctx.moveTo(0,  r * 0.78);
+      ctx.lineTo(r * 0.85,  r * 0.28);
+      ctx.stroke();
+
+      ctx.strokeStyle = mainCol;
+      ctx.lineWidth = r * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.78);
+      ctx.lineTo(r * 0.64, -r * 0.34);
+      ctx.moveTo(0,  r * 0.78);
+      ctx.lineTo(r * 0.85,  r * 0.28);
+      ctx.stroke();
+
+      // Plazmafegyver
+      ctx.fillStyle = '#1e242b';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(r * 0.68, r * 0.16, r * 0.86, r * 0.24, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Fegyvercső energia sáv és torkolattűz
+      ctx.fillStyle = visorCol;
+      ctx.fillRect(r * 0.82, r * 0.24, r * 0.52, r * 0.08);
+      if (flash > 0) {
+        ctx.fillStyle = '#ffffff';
+        glow(visorCol, 22);
+        ctx.beginPath();
+        ctx.arc(r * 1.65, r * 0.28, r * 0.36 * flash, 0, Math.PI * 2);
+        ctx.fill();
+        glow('transparent', 0);
+      }
+
+      // Sisak
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = darkCol;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(r * 0.1, 0, r * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Világító Cyber Sisakrostély (Visor)
+      ctx.fillStyle = visorCol;
+      glow(visorCol, 12);
+      ctx.beginPath();
+      ctx.ellipse(r * 0.3, 0, r * 0.23, r * 0.38, 0, 0, Math.PI * 2);
+      ctx.fill();
+      glow('transparent', 0);
+
+      // Csillanás a rostélyon
+      ctx.strokeStyle = '#ffffffcc';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(r * 0.28, 0, r * 0.24, -1.8, -0.8);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    /**
+     * Egyedi, többrétegű, animált szörnyek rajzolása
+     */
+    function drawMonster(e, x, y, tm) {
+      const T = TYPES[e.ty];
+      const pulse = 1 + Math.sin(tm / 110 + e.fc * 1.7) * 0.08;
+      const r = 19 * pulse;
+
+      ctx.save();
+      // Garwor fáziseltolódásos álcázás
+      if (e.ty === 1 && !e.vis) {
+        ctx.globalAlpha = 0.09 + Math.sin(tm / 180) * 0.03;
+      }
+
+      // Külső forgó energiagyűrű
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tm / (e.ty === 3 ? 180 : 600) * (e.ty % 2 === 0 ? 1 : -1));
+      ctx.strokeStyle = T.col + '88';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Szörny fő geometriai teste
+      ctx.beginPath();
+      const m = T.spike ? T.sides * 2 : T.sides;
+      const rot = tm / (e.ty === 3 ? 210 : 750) * (e.ty === 2 ? -1 : 1);
+      for (let i = 0; i < m; i++) {
+        const a = rot + (i / m) * Math.PI * 2;
+        const rr = T.spike && i % 2 ? r * 0.54 : r;
+        const px = x + Math.cos(a) * rr;
+        const py = y + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+
+      ctx.fillStyle = T.col + '38';
+      ctx.strokeStyle = T.col;
+      ctx.lineWidth = 2.6;
+      glow(T.col, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      // Belső izzó mag
+      ctx.fillStyle = T.col + '77';
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Varázslónak külön korona / villám aura
+      if (e.ty === 3) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        for (let k = 0; k < 4; k++) {
+          const a = tm / 140 + (k * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(a) * (r * 0.6), y + Math.sin(a) * (r * 0.6));
+          ctx.lineTo(x + Math.cos(a + 0.25) * (r * 1.35), y + Math.sin(a + 0.25) * (r * 1.35));
+          ctx.stroke();
+        }
+      }
+
+      // Világító szemek
+      ctx.fillStyle = '#ffffff';
+      glow('#ffffff', 8);
+      ctx.beginPath();
+      ctx.arc(x - 5.5, y - 2, 2.6, 0, Math.PI * 2);
+      ctx.arc(x + 5.5, y - 2, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pupillák
+      ctx.fillStyle = '#05010f';
+      glow('transparent', 0);
+      ctx.beginPath();
+      ctx.arc(x - 5.5, y - 2, 1.1, 0, Math.PI * 2);
+      ctx.arc(x + 5.5, y - 2, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    /**
+     * Oldalsó teleport portálok animált energia-örvénye
+     */
+    function drawPortals(tm) {
+      const py = OY + 3.5 * CS;
+      const leftX = OX - 14;
+      const rightX = OX + C * CS + 14;
+
+      [
+        { x: leftX, col: '#ffb703', label: 'WARP' },
+        { x: rightX, col: '#00f0ff', label: 'WARP' }
+      ].forEach((p, idx) => {
+        ctx.save();
+        ctx.translate(p.x, py);
+        const pulse = 1 + Math.sin(tm / 160 + idx) * 0.12;
+
+        // Külső fényudvar
+        const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 32 * pulse);
+        grad.addColorStop(0, '#ffffffcc');
+        grad.addColorStop(0.4, p.col + '88');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Forgó portál gyűrű
+        ctx.rotate(tm / 220 * (idx === 0 ? 1 : -1));
+        ctx.strokeStyle = p.col;
+        ctx.lineWidth = 2.5;
+        glow(p.col, 14);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10, 26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    /**
+     * Fő kirajzoló ciklus
+     */
+    function draw(tm) {
+      ctx.save();
+      ctx.clearRect(0, 0, W, H_CANVAS);
+
+      // Képernyőrázkódás (screen shake) robbanásoknál
+      if (S.shake > 0) {
+        const mag = S.shake * 16;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      // Mély sci-fi radiális háttér
+      const bg = ctx.createRadialGradient(W / 2, H_CANVAS / 2, 80, W / 2, H_CANVAS / 2, 720);
+      bg.addColorStop(0, '#140730');
+      bg.addColorStop(0.65, '#080218');
+      bg.addColorStop(1, '#03000a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H_CANVAS);
+
+      // Lebegő háttér energia-részecskék
+      for (const ap of ambientPt) {
+        ctx.globalAlpha = ap.a;
+        ctx.fillStyle = ap.c;
+        ctx.beginPath();
+        ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Aréna padló rács és finom pulzáló csempefény
+      const gridAlpha = 0.05 + Math.sin(tm / 700) * 0.02;
+      ctx.strokeStyle = `rgba(0, 240, 255, ${gridAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let c = 0; c <= C; c++) {
+        ctx.moveTo(OX + c * CS, OY);
+        ctx.lineTo(OX + c * CS, OY + R * CS);
+      }
+      for (let r = 0; r <= R; r++) {
+        ctx.moveTo(OX, OY + r * CS);
+        ctx.lineTo(OX + C * CS, OY + r * CS);
+      }
+      ctx.stroke();
+
+      // Teleport portálok kirajzolása
+      drawPortals(tm);
+
+      // Többrétegű neon/plazma labirintus falak
+      if (H) {
+        ctx.lineCap = 'round';
+        const hue = (S.wave * 52 + tm * 0.015) % 360;
+        const innerCol = `hsl(${hue}, 100%, 62%)`;
+        const outerCol = '#ff2bd6';
+
+        const drawWallPass = (col, width, blur, isBorder) => {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = width;
+          glow(col, blur);
+          ctx.beginPath();
+          for (let r = 0; r <= R; r++) {
+            for (let c = 0; c < C; c++) {
+              if (H[r][c] && (r === 0 || r === R) === isBorder) {
+                ctx.moveTo(OX + c * CS, OY + r * CS);
+                ctx.lineTo(OX + (c + 1) * CS, OY + r * CS);
+              }
+            }
+          }
+          for (let r = 0; r < R; r++) {
+            for (let c = 0; c <= C; c++) {
+              if (V[r][c] && (c === 0 || c === C) === isBorder) {
+                ctx.moveTo(OX + c * CS, OY + r * CS);
+                ctx.lineTo(OX + c * CS, OY + (r + 1) * CS);
+              }
+            }
+          }
+          ctx.stroke();
+        };
+
+        // Belső falak + fehér plazma mag
+        drawWallPass(innerCol, 4.5, 16, false);
+        drawWallPass('#ffffffaa', 1.4, 0, false);
+
+        // Külső keretfalak + fehér plazma mag
+        drawWallPass(outerCol, 6.0, 20, true);
+        drawWallPass('#ffffffcc', 1.8, 0, true);
+        glow('transparent', 0);
+      }
+
+      // Aktív játékelemek (Lövedékek, Szörnyek, Játékosok)
+      if (S.state === 'play' || S.state === 'over') {
+        // Plazmalövedékek fénycsóvával
+        for (const b of bl) {
+          for (let i = 0; i < b.trail.length; i++) {
+            const tr = b.trail[i];
+            ctx.globalAlpha = ((i + 1) / b.trail.length) * 0.45;
+            ctx.fillStyle = b.col;
+            ctx.beginPath();
+            ctx.arc(tr.x, tr.y, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#ffffff';
+          glow(b.col, 20);
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.ownerId >= 0 ? 4.5 : 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          glow('transparent', 0);
+        }
+
+        // Szörnyek
+        for (const e of en) {
+          const [x, y] = getPos(e);
+          drawMonster(e, x, y, tm);
+        }
+
+        // Játékosok (P1 & P2)
+        for (const pl of players) {
+          if (pl.dead || pl.out) continue;
+          const [x, y] = getPos(pl);
+          ctx.globalAlpha = pl.inv > 0 && Math.floor(tm / 85) % 2 ? 0.38 : 1;
+          drawWorrior(x, y, pl.face, pl.col, pl.visor, pl.armorDark, 17, pl.stepAnim, pl.flash, pl.inv, tm);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Lökéshullám gyűrűk
+      for (const rg of rings) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, rg.a);
+        ctx.strokeStyle = rg.col;
+        ctx.lineWidth = 2.5;
+        glow(rg.col, 14);
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Részecske robbanások ('lighter' additív fényekkel)
+      ctx.globalCompositeOperation = 'lighter';
+      for (const q of pt) {
+        ctx.globalAlpha = Math.max(0, q.l / q.m);
+        ctx.fillStyle = q.c;
+        glow(q.c, 12);
+        ctx.fillRect(q.x - q.sz / 2, q.y - q.sz / 2, q.sz, q.sz);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      glow('transparent', 0);
+
+      // Lebegő pontszám feliratok
+      for (const fl of floats) {
+        ctx.globalAlpha = Math.min(1, fl.l / (fl.m * 0.5));
+        drawText(fl.text, fl.x, fl.y, 15, fl.col, 'center', 10);
+      }
+      ctx.globalAlpha = 1;
+
+      /**
+       * MODERN HUD ÉS ÉLŐ TAKTIKAI RADAR
+       */
+      const p1 = players[0];
+      const p2 = players[1];
+
+      // Felső sáv: P1 pont | Cím & Kör | P2 pont
+      const p1ScoreStr = p1 ? String(p1.score).padStart(6, '0') : '000000';
+      drawText('P1  ' + p1ScoreStr, OX, 34, 18, '#ffb703', 'left', 14);
+
+      drawText(`WIZARD OF WOR  ·  KÖR ${S.wave}`, W / 2, 33, 17, '#ff2bd6', 'center', 14);
+
+      if (S.mode === 2 && p2) {
+        drawText(String(p2.score).padStart(6, '0') + '  P2', W - OX, 34, 18, '#00f0ff', 'right', 14);
+      } else {
+        drawText('REKORD ' + String(S.hi).padStart(6, '0'), W - OX, 34, 16, '#c77dff', 'right', 12);
+      }
+
+      // Alsó sáv: P1 életek (balra) | Taktikai Radar (középen) | P2 életek & Rekord (jobbra)
+      const hudBottomY = OY + R * CS + 14;
+
+      // P1 maradék életek ikonokkal
+      if (p1) {
+        drawText('P1 ÉLETEK', OX, hudBottomY + 18, 12, '#ffb703', 'left', 8);
+        if (p1.out) {
+          drawText('KIESETT', OX, hudBottomY + 46, 15, '#ff2d55', 'left', 10);
+        } else {
+          const rem1 = Math.max(0, p1.lives - (S.state === 'play' && p1.dead ? 0 : 1));
+          for (let i = 0; i < rem1; i++) {
+            drawWorrior(OX + 16 + i * 36, hudBottomY + 44, 0, '#ffb703', '#ffe600', '#b45309', 11);
+          }
+          if (rem1 === 0) drawText('UTOLSÓ ÉLET!', OX, hudBottomY + 46, 12, '#ffe600', 'left', 8);
+        }
+      }
+
+      // P2 maradék életek vagy Rekord jobbra
+      if (S.mode === 2 && p2) {
+        drawText('P2 ÉLETEK', W - OX, hudBottomY + 18, 12, '#00f0ff', 'right', 8);
+        if (p2.out) {
+          drawText('KIESETT', W - OX, hudBottomY + 46, 15, '#ff2d55', 'right', 10);
+        } else {
+          const rem2 = Math.max(0, p2.lives - (S.state === 'play' && p2.dead ? 0 : 1));
+          for (let i = 0; i < rem2; i++) {
+            drawWorrior(W - OX - 16 - i * 36, hudBottomY + 44, 0, '#00f0ff', '#39ff14', '#0369a1', 11);
+          }
+          if (rem2 === 0) drawText('UTOLSÓ ÉLET!', W - OX, hudBottomY + 46, 12, '#39ff14', 'right', 8);
+        }
+        drawText('REKORD: ' + String(S.hi).padStart(6, '0'), W - OX, hudBottomY + 72, 11, '#c77dff', 'right', 8);
+      } else {
+        drawText(S.muted ? 'HANG: KI (M)' : 'HANG: BE (M)', W - OX, hudBottomY + 22, 12, '#94a3b8', 'right', 6);
+        drawText('1 JÁTÉKOS MÓD', W - OX, hudBottomY + 46, 12, '#00f0ff', 'right', 8);
+      }
+
+      // Középső élő taktikai radar (14x8 arányú minitérkép falakkal, szörnyekkel és játékosokkal)
+      const rCell = 9.5;
+      const rw = C * rCell;
+      const rh = R * rCell;
+      const rx = (W - rw) / 2;
+      const ry = hudBottomY + 4;
+
+      ctx.fillStyle = 'rgba(4, 1, 14, 0.88)';
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 1.6;
+      glow('#00f0ff', 10);
+      ctx.beginPath();
+      ctx.roundRect(rx - 6, ry - 4, rw + 12, rh + 8, 8);
+      ctx.fill();
+      ctx.stroke();
+      glow('transparent', 0);
+
+      // Radar falai
+      if (H) {
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let r = 0; r <= R; r++) {
+          for (let c = 0; c < C; c++) {
+            if (H[r][c]) {
+              ctx.moveTo(rx + c * rCell, ry + r * rCell);
+              ctx.lineTo(rx + (c + 1) * rCell, ry + r * rCell);
+            }
+          }
+        }
+        for (let r = 0; r < R; r++) {
+          for (let c = 0; c <= C; c++) {
+            if (V[r][c]) {
+              ctx.moveTo(rx + c * rCell, ry + r * rCell);
+              ctx.lineTo(rx + c * rCell, ry + (r + 1) * rCell);
+            }
+          }
+        }
+        ctx.stroke();
+      }
+
+      // Radar pöttyök (Szörnyek és Játékosok)
+      if (S.state === 'play') {
+        for (const e of en) {
+          const [ex, ey] = getPos(e);
+          const T = TYPES[e.ty];
+          // A radar a láthatatlan Garwort is halványan jelzi!
+          ctx.globalAlpha = e.ty === 1 && !e.vis ? 0.35 + Math.sin(tm / 150) * 0.2 : 1;
+          ctx.fillStyle = T.col;
+          glow(T.col, 8);
+          ctx.beginPath();
+          ctx.arc(rx + ((ex - OX) / CS) * rCell, ry + ((ey - OY) / CS) * rCell, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const pl of players) {
+          if (pl.dead || pl.out) continue;
+          const [px, py] = getPos(pl);
+          ctx.fillStyle = pl.col;
+          glow(pl.col, 10);
+          ctx.beginPath();
+          ctx.arc(rx + ((px - OX) / CS) * rCell, ry + ((py - OY) / CS) * rCell, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        glow('transparent', 0);
+      }
+
+      // Középső fázisüzenetek játék közben ("KÖR 1", "A VARÁZSLÓ!", stb.)
+      if (S.msgT > 0 && S.state === 'play') {
+        const midY = OY + (R * CS) / 2;
+        drawText(S.msg, W / 2, midY, 44, '#ffffff', 'center', 22);
+        if (S.msgSub) {
+          drawText(S.msgSub, W / 2, midY + 34, 16, '#00f0ff', 'center', 12);
+        }
+      }
+
+      /**
+       * KEZDŐKÉPERNYŐ ÉS GAME OVER OVERLAY
+       */
+      if (S.state !== 'play') {
+        ctx.fillStyle = 'rgba(4, 1, 14, 0.86)';
+        ctx.fillRect(0, 0, W, H_CANVAS);
+        const blink = Math.floor(tm / 520) % 2;
+
+        if (S.state === 'title') {
+          drawText('WIZARD OF WOR', W / 2, 118, 66, '#00f0ff', 'center', 26);
+          drawText('2P CYBER ARENA EDITION', W / 2, 160, 20, '#ff2bd6', 'center', 14);
+
+          // Kétjátékos irányítási kártyák
+          // P1 Kártya (Bal)
+          ctx.fillStyle = 'rgba(255, 183, 3, 0.08)';
+          ctx.strokeStyle = '#ffb703';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(110, 195, 405, 155, 14);
+          ctx.fill();
+          ctx.stroke();
+          drawWorrior(165, 248, 1, '#ffb703', '#ffe600', '#b45309', 20, tm / 180, 0, 0, tm);
+          drawText('1. JÁTÉKOS (ARANY)', 215, 236, 17, '#ffb703', 'left', 10);
+          drawText('MOZGÁS:  W  A  S  D', 215, 268, 14, '#e8f6ff', 'left', 4);
+          drawText('LÖVÉS:   F  /  TAB  /  BAL SHIFT', 215, 296, 13, '#ffe600', 'left', 6);
+          drawText('INDULÁS: BAL ALSÓ BÁZIS', 215, 326, 12, '#94a3b8', 'left', 0);
+
+          // P2 Kártya (Jobb)
+          ctx.fillStyle = 'rgba(0, 240, 255, 0.08)';
+          ctx.strokeStyle = '#00f0ff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(565, 195, 405, 155, 14);
+          ctx.fill();
+          ctx.stroke();
+          drawText('2. JÁTÉKOS (CIÁN)', 600, 236, 17, '#00f0ff', 'left', 10);
+          drawText('MOZGÁS:  NYÍLBILLENTYŰK', 600, 268, 14, '#e8f6ff', 'left', 4);
+          drawText('LÖVÉS:   ENTER  /  SPACE  /  JOBB CTRL', 600, 296, 11, '#39ff14', 'left', 6);
+          drawText('INDULÁS: JOBB ALSÓ BÁZIS', 600, 326, 12, '#94a3b8', 'left', 0);
+          drawWorrior(915, 248, 3, '#00f0ff', '#39ff14', '#0369a1', 20, tm / 180, 0, 0, tm);
+
+          // Interaktív Beállítások a főmenüben (1-es, 2-es gomb vagy kattintás)
+          const optY = 398;
+          // Mód választó gomb
+          ctx.fillStyle = S.menuIdx === 0 ? 'rgba(0, 240, 255, 0.2)' : 'rgba(255,255,255,0.05)';
+          ctx.strokeStyle = S.menuIdx === 0 ? '#00f0ff' : '#475569';
+          ctx.beginPath();
+          ctx.roundRect(210, optY - 26, 310, 42, 10);
+          ctx.fill();
+          ctx.stroke();
+          drawText(
+            `[1] MÓD: ${S.mode === 2 ? '2 JÁTÉKOS (2P)' : '1 JÁTÉKOS (1P)'}`,
+            365, optY, 15, S.mode === 2 ? '#00f0ff' : '#ffb703', 'center', 8
+          );
+
+          // Baráti tűz kapcsoló gomb
+          ctx.fillStyle = S.menuIdx === 1 ? 'rgba(255, 43, 214, 0.2)' : 'rgba(255,255,255,0.05)';
+          ctx.strokeStyle = S.menuIdx === 1 ? '#ff2bd6' : '#475569';
+          ctx.beginPath();
+          ctx.roundRect(560, optY - 26, 310, 42, 10);
+          ctx.fill();
+          ctx.stroke();
+          drawText(
+            `[2] BARÁTI TŰZ: ${S.ff ? 'BE (PvP)' : 'KI (CO-OP)'}`,
+            715, optY, 15, S.ff ? '#ff2d55' : '#39ff14', 'center', 8
+          );
+
+          // Szörny pontértékek
+          drawText(
+            'BURWOR 100   ·   GARWOR 200 (LÁTHATATLAN)   ·   THORWOR 1000   ·   VARÁZSLÓ 2500',
+            W / 2, 466, 13, '#ffe600', 'center', 8
+          );
+
+          // Indítás gomb / felhívás
+          ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
+          ctx.strokeStyle = '#39ff14';
+          ctx.lineWidth = 2.5;
+          glow('#39ff14', 16);
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 220, 505, 440, 56, 14);
+          ctx.fill();
+          ctx.stroke();
+          glow('transparent', 0);
+
+          if (blink) {
+            drawText('ENTER / SPACE — JÁTÉK INDÍTÁSA', W / 2, 540, 19, '#39ff14', 'center', 14);
+          }
+
+          drawText('TIPP: AZ 1-ES ÉS 2-ES GOMBBAL VAGY KATTINTÁSSAL VÁLTHATSZ MÓDOT  ·  [M] NÉMÍTÁS', W / 2, 610, 12, '#94a3b8', 'center', 0);
+
+        } else if (S.state === 'over') {
+          drawText('JÁTÉK VÉGE', W / 2, 175, 64, '#ff2d55', 'center', 24);
+          drawText(`ELÉRT KÖR: ${S.wave}`, W / 2, 230, 22, '#ffe600', 'center', 12);
+
+          // Végeredmény kártyák
+          if (p1) {
+            drawText(`1. JÁTÉKOS PONTSZÁM:  ${p1.score}`, W / 2, 300, 26, '#ffb703', 'center', 14);
+          }
+          if (S.mode === 2 && p2) {
+            drawText(`2. JÁTÉKOS PONTSZÁM:  ${p2.score}`, W / 2, 350, 26, '#00f0ff', 'center', 14);
+
+            // Győztes kiemelése
+            let resTxt = 'DÖNTETLEN HARCOSOK!';
+            let resCol = '#e8f6ff';
+            if (p1.score > p2.score) { resTxt = '1. JÁTÉKOS (ARANY) NYERT!'; resCol = '#ffb703'; }
+            else if (p2.score > p1.score) { resTxt = '2. JÁTÉKOS (CIÁN) NYERT!'; resCol = '#00f0ff'; }
+            drawText(resTxt, W / 2, 412, 24, resCol, 'center', 16);
+          }
+
+          drawText(`REKORD: ${S.hi}`, W / 2, 468, 18, '#c77dff', 'center', 10);
+
+          if (blink) {
+            drawText('NYOMJ ENTERT AZ ÚJ JÁTÉKHOZ  ·  [ESC] FŐMENÜ', W / 2, 545, 19, '#39ff14', 'center', 14);
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function loop(t) {
+      const dt = Math.min(0.05, (t - t0) / 1000 || 0);
+      t0 = t;
+      update(dt);
+      draw(t);
+      requestAnimationFrame(loop);
+    }
+
+    /**
+     * BILLENTYŰZET ÉS ÉRINTŐKÉPERNYŐS BEMENETEK (2 JÁTÉKOS TÁMOGATÁSSAL)
+     */
+    const P1_DIRS = { KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3 };
+    const P2_DIRS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+
+    const pressDir = (pl, d) => {
+      if (!pl) return;
+      const idx = pl.held.indexOf(d);
+      if (idx >= 0) pl.held.splice(idx, 1);
+      pl.held.push(d);
+    };
+
+    const releaseDir = (pl, d) => {
+      if (!pl) return;
+      pl.held = pl.held.filter(x => x !== d);
+    };
+
+    addEventListener('keydown', e => {
+      const code = e.code;
+
+      // Hang némítás (M)
+      if (code === 'KeyM') {
+        S.muted = !S.muted;
+        return;
+      }
+
+      // Főmenü navigáció és gyorsgombok
+      if (S.state === 'title') {
+        if (code === 'Digit1' || code === 'Numpad1') {
+          S.mode = S.mode === 2 ? 1 : 2;
+          snd(520, 0.08, 'sine', 0.04);
+        } else if (code === 'Digit2' || code === 'Numpad2') {
+          S.ff = !S.ff;
+          snd(620, 0.08, 'sine', 0.04);
+        } else if (code === 'ArrowLeft' || code === 'ArrowRight') {
+          S.menuIdx = S.menuIdx === 0 ? 1 : 0;
+          snd(440, 0.06, 'sine', 0.03);
+        } else if (code === 'ArrowUp' || code === 'ArrowDown') {
+          if (S.menuIdx === 0) S.mode = S.mode === 2 ? 1 : 2;
+          else S.ff = !S.ff;
+          snd(560, 0.08, 'sine', 0.04);
+        } else if (code === 'Enter' || code === 'Space') {
+          e.preventDefault();
+          if (!e.repeat) startGame();
+        }
+        return;
+      }
+
+      // Game Over vezérlés
+      if (S.state === 'over') {
+        if (code === 'Enter' || code === 'Space') {
+          e.preventDefault();
+          if (!e.repeat) startGame();
+        } else if (code === 'Escape') {
+          S.state = 'title';
+        }
+        return;
+      }
+
+      // Aktív játékmenet vezérlés
+      if (S.state === 'play') {
+        // 1. Játékos mozgás (WASD)
+        if (code in P1_DIRS) {
+          e.preventDefault();
+          pressDir(players[0], P1_DIRS[code]);
+        }
+        // 1. Játékos lövés (F, Tab, Bal Shift, Q)
+        else if (code === 'KeyF' || code === 'Tab' || code === 'ShiftLeft' || code === 'KeyQ') {
+          e.preventDefault();
+          if (!e.repeat) fire(players[0]);
+        }
+
+        // 2. Játékos mozgás (Nyilak) - 1P módban a nyilak is irányítják az 1. játékost a kényelemért!
+        if (code in P2_DIRS) {
+          e.preventDefault();
+          const targetPl = S.mode === 2 ? players[1] : players[0];
+          pressDir(targetPl, P2_DIRS[code]);
+        }
+        // 2. Játékos lövés (Enter, Space, Jobb Ctrl, Num0, Slash)
+        else if (
+          code === 'Enter' ||
+          code === 'Space' ||
+          code === 'ControlRight' ||
+          code === 'Numpad0' ||
+          code === 'Slash'
+        ) {
+          e.preventDefault();
+          if (!e.repeat) {
+            const targetPl = S.mode === 2 ? players[1] : players[0];
+            fire(targetPl);
+          }
+        }
+      }
+    });
+
+    addEventListener('keyup', e => {
+      const code = e.code;
+      if (code in P1_DIRS) releaseDir(players[0], P1_DIRS[code]);
+      if (code in P2_DIRS) {
+        const targetPl = S.mode === 2 ? players[1] : players[0];
+        releaseDir(targetPl, P2_DIRS[code]);
+      }
+    });
+
+    // Kattintás kezelése a vásznon (főmenü gombok és indítás)
+    cv.addEventListener('pointerdown', e => {
+      const rect = cv.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * W;
+      const y = ((e.clientY - rect.top) / rect.height) * H_CANVAS;
+
+      if (S.state === 'title') {
+        // [1] Mód gomb területe
+        if (x >= 210 && x <= 520 && y >= 372 && y <= 414) {
+          S.mode = S.mode === 2 ? 1 : 2;
+          S.menuIdx = 0;
+          snd(520, 0.08, 'sine', 0.04);
+          return;
+        }
+        // [2] Baráti tűz gomb területe
+        if (x >= 560 && x <= 870 && y >= 372 && y <= 414) {
+          S.ff = !S.ff;
+          S.menuIdx = 1;
+          snd(620, 0.08, 'sine', 0.04);
+          return;
+        }
+        // Játék indítása
+        startGame();
+      } else if (S.state === 'over') {
+        startGame();
+      }
+    });
+
+    // Mobil virtuális gombok
+    document.querySelectorAll('#pad [data-k]').forEach(b => {
+      const k = +b.dataset.k;
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        pressDir(players[0], k);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+        b.addEventListener(ev, () => releaseDir(players[0], k))
+      );
+    });
+
+    document.getElementById('f').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (S.state !== 'play') startGame();
+      else fire(players[0]);
+    });
+
+    // Kezdeti háttér-labirintus generálása és indítás
+    genMaze();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

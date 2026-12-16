@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Naprendszer</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2303040d'/%3E%3Cellipse cx='32' cy='32' rx='25' ry='12' transform='rotate(-35 32 32)' fill='none' stroke='%235fd0ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ffd166'/%3E%3Ccircle cx='52' cy='21' r='3.5' fill='%235fd0ff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#03040d;--panel:rgba(10,14,28,.74);--line:rgba(120,170,255,.18);--text:#e8f0ff;--muted:#93a5c8;--accent:#5fd0ff}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden}
+canvas{display:block;position:fixed;inset:0;touch-action:none}
+.ui{position:fixed;z-index:5;pointer-events:none}
+.panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+header{top:18px;left:18px;padding:14px 18px;max-width:340px}
+h1{margin:0;font-size:19px;letter-spacing:.14em;text-transform:uppercase}h1 span{color:var(--accent)}
+h1 select{max-width:90px;padding:2px 3px;border:1px solid var(--line);border-radius:6px;background:rgba(20,28,50,.7);color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
+h1 select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sub{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.45}
+.controls{bottom:18px;left:50%;transform:translateX(-50%);padding:12px 16px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;max-width:min(1000px,calc(100vw - 24px))}
+.control-row{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+button{pointer-events:auto;border:1px solid var(--line);background:rgba(20,28,50,.7);color:var(--text);border-radius:10px;padding:9px 13px;font-size:13px;cursor:pointer;transition:.18s}
+button:hover{border-color:var(--accent);color:#fff;box-shadow:0 0 18px rgba(95,208,255,.25)}
+button.active{border-color:var(--accent)}
+#play svg{width:14px;height:14px;fill:currentColor;vertical-align:-2px;margin-right:4px}
+.slider{display:flex;align-items:center;gap:10px;min-width:min(340px,72vw)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.date-nav{display:flex;align-items:center;gap:6px}
+.date-nav button{width:32px;height:32px;padding:0;display:grid;place-items:center;font-size:16px;line-height:1}
+.date{font-variant-numeric:tabular-nums;font-size:13px;color:var(--accent);min-width:150px;text-align:center}
+.date small{display:block;color:var(--muted);font-size:10px}
+.zoom{display:flex;gap:6px;align-items:center}
+.zoom b{font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+.legend{top:18px;right:18px;padding:12px 14px;font-size:12px;color:var(--muted);max-width:260px}
+.legend b{color:var(--text)}
+.tip{position:fixed;z-index:6;padding:10px 13px;border-radius:12px;background:rgba(8,12,24,.9);border:1px solid var(--line);font-size:12px;pointer-events:none;opacity:0;transform:translate(-50%,-120%);transition:opacity .15s;max-width:250px}
+.tip b{display:block;color:var(--accent);margin-bottom:3px}
+@media(max-width:760px){header{max-width:calc(100vw - 36px)}.legend{display:none}.controls{bottom:10px}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas><canvas id="scene"></canvas>
+<header class="ui panel"><h1>Naprendszer <span>· <select id="year" aria-label="Év kiválasztása"></select></span></h1><div class="sub">Görgővel vagy csippentéssel nagyíthatsz, húzással mozgathatod a nézetet. A keringés aktuális naptári napja a vezérlőpulton is látható.</div></header>
+<div class="ui panel legend"><b>Nagyítás</b><br>Görgő: nagyítás / kicsinyítés<br>Húzás: nézet mozgatása<br>Kettős koppintás vagy csippentés: nagyítás<br><br><b>Nézet</b><br>Távolságarányos vagy méret-összehasonlító megjelenítés.</div>
+<div class="ui panel controls">
+<div class="control-row">
+<button id="mode" class="active">Távolságarányos</button>
+<div class="slider"><input id="time" type="range" min="0" max="364" value="0"><div class="date-nav"><button id="previous-day" type="button" aria-label="Előző nap">‹</button><span class="date" id="date">Aktuális dátum<small>1. keringési nap</small></span><button id="next-day" type="button" aria-label="Következő nap">›</button></div></div>
+</div>
+<div class="control-row">
+<button id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 3h3v10H4zM9 3h3v10H9z"></path></svg><span id="play-label">Szünet</span></button><button data-speed="1" class="active">1×</button><button data-speed="4">4×</button><button data-speed="16">16×</button>
+<div class="zoom"><button id="zout">－</button><b id="zoomval">1.4×</b><button id="zin">＋</button></div>
+</div>
+</div>
+<div id="tip" class="tip"></div>
+<script>
+const c=document.getElementById('scene'),x=c.getContext('2d'),s=document.getElementById('sky'),sx=s.getContext('2d');
+let W,H,DPR=Math.min(devicePixelRatio||1,2);
+function fit(){W=innerWidth;H=innerHeight;for(const cv of[c,s]){cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cv.getContext('2d').setTransform(DPR,0,0,DPR,0,0);}}
+addEventListener('resize',fit);fit();
+const starColors=[[155,176,255],[202,215,255],[255,255,255],[255,244,214],[255,210,161],[255,170,120]];
+const starWeights=[.12,.20,.30,.20,.12,.06];
+function randomStar(){const roll=Math.random();let total=0,color=starColors[2];for(let i=0;i<starWeights.length;i++){total+=starWeights[i];if(roll<total){color=starColors[i];break}}return{x:Math.random()*2.3-1.15,y:Math.random()*2.3-1.15,z:.05+Math.random()*.95,color,tw:2+Math.random()*5,phase:Math.random()*6.28}}
+const stars=Array.from({length:1200},randomStar);
+const planets=[
+{name:'Merkúr',a:38.7,e:.206,T:87.97,r:3.4,kind:'rock',facts:'A Naphoz legközelebbi bolygó; kráteres felszínű, légköre gyakorlatilag nincs.'},
+{name:'Vénusz',a:72.3,e:.007,T:224.7,r:6.0,kind:'venus',facts:'Sűrű üvegházhatású légkör és a Naprendszer legforróbb bolygófelszíne.'},
+{name:'Föld',a:100,e:.017,T:365.25,r:6.4,kind:'earth',facts:'Egyetlen ismert lakható bolygó; holdja a Hold.'},
+{name:'Mars',a:152.1,e:.093,T:686.98,r:4.2,kind:'mars',facts:'Vörös, poros felszínű bolygó; két kis holdja van.'},
+{name:'Jupiter',a:520.3,e:.048,T:4332.6,r:15.5,kind:'jupiter',facts:'Óriásbolygó, gyűrűrendszerrel és több mint 90 ismert holdjal.'},
+{name:'Szaturnusz',a:953.7,e:.054,T:10759,r:13.1,kind:'saturn',ring:true,facts:'Kiterjedt jégrészecske-gyűrűivel a Naprendszer egyik leglátványosabb bolygója.'},
+{name:'Uránusz',a:1918.9,e:.047,T:30688,r:9.2,kind:'uranus',facts:'Jégóriás, tengelye szinte a pályasíkjában fekszik.'},
+{name:'Neptunusz',a:3007,e:.009,T:60182,r:8.9,kind:'neptune',facts:'A Naprendszer legtávolabbi bolygója; erős szelek jellemzik.'}];
+/* Keplerian pályaelemek (JPL, 1800–2050): [a, a', e, e', I, I', L, L', ϖ, ϖ', Ω, Ω'] – érték J2000-re és változás/évszázad (AU, fok) */
+const ELEMENTS=[
+[0.38709927,0.00000037,0.20563593,0.00001906,7.00497902,-0.00594749,252.25032350,149472.67411175,77.45779628,0.16047689,48.33076593,-0.12534081],
+[0.72333566,0.00000390,0.00677672,-0.00004107,3.39467605,-0.00078890,181.97909950,58517.81538729,131.60246718,0.00268329,76.67984255,-0.27769418],
+[1.00000261,0.00000562,0.01671123,-0.00004392,-0.00001531,-0.01294668,100.46457166,35999.37244981,102.93768193,0.32327364,0,0],
+[1.52371034,0.00001847,0.09339410,0.00007882,1.84969142,-0.00813131,-4.55343205,19140.30268499,-23.94362959,0.44441088,49.55953891,-0.29257343],
+[5.20288700,-0.00011607,0.04838624,-0.00013253,1.30439695,-0.00183714,34.39644051,3034.74612775,14.72847983,0.21252668,100.47390909,0.20469106],
+[9.53667594,-0.00125060,0.05386179,-0.00050991,2.48599187,0.00193609,49.95424423,1222.49362201,92.59887831,-0.41897216,113.66242448,-0.28867794],
+[19.18916464,-0.00196176,0.04725744,-0.00004397,0.77263783,-0.00242939,313.23810451,428.48202785,170.95427630,0.40805281,74.01692503,0.04240589],
+[30.06992276,0.00026291,0.00859048,0.00005105,1.77004347,0.00035372,-55.12002969,218.45945325,44.96476227,-0.32241464,131.78422574,-0.00508664]];
+planets.forEach((p,i)=>{p.el=ELEMENTS[i];p.phase=[.8,2.1,4.7,1.3,5.6,2.9,.4,3.8][i]});/* p.phase csak a felszíni textúra forgásához kell */
+const today=new Date();
+const initialDay=Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(today.getFullYear(),0,1))/864e5);
+let day=initialDay,playing=true,speed=1,mode='distance',zoom=1.4,minZoom=.45,maxZoom=14,view={x:0,y:0},mouse={x:-1,y:-1},hover=null,drag=null,pinch=null;
+const months=['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
+const yearSelect=document.getElementById('year'),timeInput=document.getElementById('time');
+let selectedYear=today.getFullYear();
+function daysInYear(year){return (Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/864e5}
+function dateLabel(d){const dt=new Date(Date.UTC(selectedYear,0,1)+Math.floor(d)*864e5);return `${dt.getUTCFullYear()}. ${months[dt.getUTCMonth()]} ${dt.getUTCDate()}.`}
+function ensureYearOption(year){if(!yearSelect.querySelector(`option[value="${year}"]`)){const option=document.createElement('option');option.value=year;option.textContent=year;yearSelect.append(option);Array.from(yearSelect.options).sort((a,b)=>Number(a.value)-Number(b.value)).forEach(option=>yearSelect.append(option));}}
+for(let year=selectedYear-10;year<=selectedYear+100;year++)ensureYearOption(year);
+function baseScale(){return Math.min(W,H)*.44}
+function orbitRadius(p){return mode==='distance'?46+p.a/3007*baseScale():52+planets.indexOf(p)*Math.min(W,H)*.052}
+const REAL_R={'Merkúr':2439.7,'Vénusz':6051.8,'Föld':6371.0,'Mars':3389.5,'Jupiter':69911,'Szaturnusz':58232,'Uránusz':25362,'Neptunusz':24622};/* egyenlítői sugár, km */
+function planetRadius(p){return mode==='distance'?Math.max(2.1,p.r*.42*zoom):Math.max(.9,REAL_R[p.name]/69911*20*zoom)}/* méret-nézet: a sugarak valódi aránya (Jupiter = 20 px/zoom) */
+const RAD=Math.PI/180;
+function julianDay(d){return Date.UTC(selectedYear,0,1)/864e5+2440587.5+d}
+function orbitElements(p,d){const T=(julianDay(d)-2451545)/36525,k=p.el;return{e:k[2]+k[3]*T,I:(k[4]+k[5]*T)*RAD,L:(k[6]+k[7]*T)*RAD,w:(k[8]+k[9]*T)*RAD,O:(k[10]+k[11]*T)*RAD}}
+function solveKepler(M,e){M=Math.atan2(Math.sin(M),Math.cos(M));let E=M+e*Math.sin(M);for(let i=0;i<10;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));return E}
+function orbitPoint(el,R,E){const xp=R*(Math.cos(E)-el.e),yp=R*Math.sqrt(1-el.e*el.e)*Math.sin(E),om=el.w-el.O,co=Math.cos(om),so=Math.sin(om),xo=xp*co-yp*so,yo=xp*so+yp*co,cO=Math.cos(el.O),sO=Math.sin(el.O),cI=Math.cos(el.I),sI=Math.sin(el.I);return{x:xo*cO-yo*cI*sO,y:(xo*sO+yo*cI*cO)*.42-yo*sI*.907}}
+function posAt(p,d){const el=orbitElements(p,d);return orbitPoint(el,orbitRadius(p),solveKepler(el.L-el.w,el.e))}
+function pos(p){return posAt(p,day)}
+function screenPoint(wx,wy){return{x:W*.5+view.x+wx*zoom,y:H*.52+view.y+wy*zoom}}
+function worldPoint(px,py){return{x:(px-W*.5-view.x)/zoom,y:(py-H*.52-view.y)/zoom}}
+function updateZoomLabel(){document.getElementById('zoomval').textContent=zoom.toFixed(1)+'×'}
+function updateDate(){const el=document.getElementById('date');el.innerHTML=dateLabel(day)+'<small>'+(Math.floor(day)+1)+'. keringési nap</small>'}
+function updatePlayButton(){document.getElementById('play-icon').setAttribute('d',playing?'M4 3h3v10H4zM9 3h3v10H9z':'M5 3l8 5-8 5z');document.getElementById('play-label').textContent=playing?'Szünet':'Indítás'}
+function drawStars(t){
+sx.clearRect(0,0,W,H);
+sx.fillStyle='#030409';sx.fillRect(0,0,W,H);
+const nebulae=[
+{cx:.24,cy:.35,r:.72,color:'rgba(85,35,130,.22)',phase:0},
+{cx:.77,cy:.68,r:.62,color:'rgba(25,70,150,.2)',phase:1.8},
+{cx:.54,cy:.16,r:.48,color:'rgba(65,40,120,.12)',phase:3.4}
+];
+for(const cloud of nebulae){
+const cx=(cloud.cx+Math.sin(t*.00005+cloud.phase)*.035)*W;
+const cy=(cloud.cy+Math.sin(t*.000037+cloud.phase)*.025)*H;
+const radius=Math.max(W,H)*cloud.r;
+const glow=sx.createRadialGradient(cx,cy,0,cx,cy,radius);
+glow.addColorStop(0,cloud.color);glow.addColorStop(1,'rgba(3,4,9,0)');
+sx.fillStyle=glow;sx.fillRect(0,0,W,H);
+}
+const focal=W*.5,scale=Math.max(.4,Math.min(2.5,H/1080));
+sx.save();sx.globalCompositeOperation='lighter';
+for(const st of stars){
+const x=W*.5+st.x/st.z*focal,y=H*.5+st.y/st.z*focal;
+const near=1-st.z,appear=Math.min(1,near/.07);
+const brightness=Math.max(0,Math.min(1,.2+near*1.3))*appear*(.9+.1*Math.sin(t*.001*st.tw+st.phase));
+if(brightness<.03)continue;
+const radius=.7+Math.pow(near,2.2)*3.4,size=Math.max(1,radius*scale*.85);
+const [r,g,b]=st.color;
+sx.fillStyle=`rgba(${r},${g},${b},${brightness})`;sx.beginPath();sx.arc(x,y,size,0,6.283);sx.fill();
+if(radius>2.4&&brightness>.55){
+const halo=sx.createRadialGradient(x,y,0,x,y,size*5);
+halo.addColorStop(0,`rgba(${r},${g},${b},${brightness*.3})`);
+halo.addColorStop(1,`rgba(${r},${g},${b},0)`);
+sx.fillStyle=halo;sx.beginPath();sx.arc(x,y,size*5,0,6.283);sx.fill();
+}
+}
+sx.restore();
+}
+function drawSun(cx,cy,t){const pulse=1+.045*Math.sin(t*.002),R=(mode==='distance'?17:27)*zoom;const g=x.createRadialGradient(cx,cy,0,cx,cy,R*7*pulse);g.addColorStop(0,'rgba(255,246,205,.95)');g.addColorStop(.14,'rgba(255,190,80,.55)');g.addColorStop(.35,'rgba(255,130,50,.18)');g.addColorStop(1,'rgba(255,100,40,0)');x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*7*pulse,0,6.283);x.fill();const core=x.createRadialGradient(cx-R*.25,cy-R*.25,2,cx,cy,R);core.addColorStop(0,'#fffbe6');core.addColorStop(.55,'#ffd166');core.addColorStop(1,'#ff7a2f');x.fillStyle=core;x.beginPath();x.arc(cx,cy,R,0,6.283);x.fill();x.save();x.globalCompositeOperation='lighter';for(let i=0;i<42;i++){const a=i/42*6.283+t*.00035,len=R*(1.35+.55*Math.sin(t*.003+i));x.strokeStyle='rgba(255,190,110,.12)';x.lineWidth=1.4;x.beginPath();x.moveTo(cx+Math.cos(a)*R*.98,cy+Math.sin(a)*R*.98);x.lineTo(cx+Math.cos(a)*len,cy+Math.sin(a)*len);x.stroke()}x.restore()}
+function drawOrbit(p,cx,cy){const R=orbitRadius(p),el=orbitElements(p,day);x.beginPath();for(let i=0;i<=220;i++){const w=orbitPoint(el,R,i/220*6.283),q=screenPoint(w.x,w.y);i?x.lineTo(q.x,q.y):x.moveTo(q.x,q.y)}x.closePath();x.strokeStyle=hover===p?'rgba(150,220,255,.6)':'rgba(120,170,255,.16)';x.lineWidth=(hover===p?1.7:1)*Math.min(2,Math.sqrt(zoom));x.stroke()}
+function surface(p,px,py,r,t){const rot=t*.00018+p.phase;x.save();x.beginPath();x.arc(px,py,r,0,6.283);x.clip();const base={rock:['#8d7f70','#6d6154','#4a4238'],venus:['#f4d08a','#d9a253','#a9702f'],earth:['#1d5fa8','#2e7d4f','#dfe8ee'],mars:['#b45535','#8d3c25','#e0a276'],jupiter:['#d8b184','#a97046','#f0e0c2'],saturn:['#e8d3a2','#c2a26b','#f7e9c6'],uranus:['#9fd8de','#74b8c4','#c8eef2'],neptune:['#3b62d8','#274a9f','#8fa8ff']}[p.kind];const g=x.createLinearGradient(px-r,py-r,px+r,py+r);g.addColorStop(0,base[0]);g.addColorStop(.55,base[1]);g.addColorStop(1,base[2]);x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2);
+if(p.kind==='jupiter'||p.kind==='saturn'){for(let i=-8;i<=8;i++){const yy=py+i*r/9,th=Math.abs(Math.sin(i*1.7+rot*.4));x.globalAlpha=.13+th*.22;x.fillStyle=i%2?'rgba(255,245,220,.75)':'rgba(110,65,35,.65)';x.fillRect(px-r,yy-r*.09,r*2,r*.18)}x.globalAlpha=1;if(p.kind==='jupiter'){const sxp=px+Math.cos(rot)*r*.45,syp=py+r*.18;x.fillStyle='rgba(190,70,40,.9)';x.beginPath();x.ellipse(sxp,syp,r*.24,r*.13,0,0,6.283);x.fill();x.strokeStyle='rgba(255,225,190,.5)';x.lineWidth=r*.03;x.stroke()}}
+if(p.kind==='earth'){x.globalAlpha=.9;for(let i=0;i<9;i++){const a=i*2.3+rot,cx0=px+Math.cos(a)*r*.5,cy0=py+Math.sin(a*1.3)*r*.45,rr=r*(.18+(i%3)*.09);x.fillStyle=i%2?'#2f7d4c':'#3d8a55';x.beginPath();x.ellipse(cx0,cy0,rr,rr*.65,a,0,6.283);x.fill()}x.globalAlpha=.16;x.fillStyle='#fff';x.beginPath();x.ellipse(px-r*.15,py-r*.45,r*.7,r*.16,-.2,0,6.283);x.fill();x.globalAlpha=1}
+if(p.kind==='mars'||p.kind==='rock'){for(let i=0;i<16;i++){const a=i*1.9+rot,cx0=px+Math.cos(a)*r*.55,cy0=py+Math.sin(a*1.1)*r*.5,rr=r*(.05+(i%4)*.035);x.fillStyle=p.kind==='mars'?'rgba(60,25,15,.5)':'rgba(35,30,25,.55)';x.beginPath();x.arc(cx0,cy0,rr,0,6.283);x.fill()}}
+if(p.kind==='venus'){for(let i=-5;i<=5;i++){x.globalAlpha=.12;x.strokeStyle='rgba(255,240,200,.8)';x.lineWidth=r*.09;x.beginPath();x.moveTo(px-r,py+i*r/6+Math.sin(rot+i)*r*.08);x.quadraticCurveTo(px,py+i*r/6+r*.1,px+r,py+i*r/6);x.stroke()}x.globalAlpha=1}
+if(p.kind==='uranus'||p.kind==='neptune'){for(let i=0;i<7;i++){x.globalAlpha=.1;x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=r*.05;x.beginPath();x.moveTo(px-r,py-r*.6+i*r*.18);x.quadraticCurveTo(px,py-r*.45+i*r*.18,px+r,py-r*.6+i*r*.18);x.stroke()}x.globalAlpha=1}
+const shade=x.createRadialGradient(px-r*.45,py-r*.45,r*.1,px,py,r*1.08);shade.addColorStop(0,'rgba(255,255,255,.38)');shade.addColorStop(.42,'rgba(255,255,255,0)');shade.addColorStop(.78,'rgba(0,0,0,.45)');shade.addColorStop(1,'rgba(0,0,0,.92)');x.fillStyle=shade;x.fillRect(px-r,py-r,r*2,r*2);x.restore()}
+function drawPlanet(p,t){const q=pos(p),sc=screenPoint(q.x,q.y),px=sc.x,py=sc.y,r=planetRadius(p);x.save();x.globalCompositeOperation='lighter';for(let i=1;i<=20;i++){const tw=posAt(p,day-i*1.2),tp=screenPoint(tw.x,tw.y);x.fillStyle=p.kind==='earth'?'#7ec8ff':p.kind==='mars'?'#ff8a63':'#ffd7a0';x.globalAlpha=(1-i/20)*.14;x.beginPath();x.arc(tp.x,tp.y,r*(.55-i/20*.25),0,6.283);x.fill()}x.restore();
+if(p.kind==='earth'){x.save();x.globalCompositeOperation='lighter';const ag=x.createRadialGradient(px,py,r*.9,px,py,r*1.5);ag.addColorStop(0,'rgba(110,190,255,.35)');ag.addColorStop(1,'rgba(110,190,255,0)');x.fillStyle=ag;x.beginPath();x.arc(px,py,r*1.5,0,6.283);x.fill();x.restore()}
+if(p.ring){x.save();x.translate(px,py);x.rotate(-.42);x.scale(1,.28);x.strokeStyle='rgba(255,226,160,.72)';x.lineWidth=r*.42;x.beginPath();x.arc(0,0,r*1.9,0,6.283);x.stroke();x.strokeStyle='rgba(255,255,255,.26)';x.lineWidth=r*.13;x.beginPath();x.arc(0,0,r*2.35,0,6.283);x.stroke();x.restore()}
+surface(p,px,py,r,t);
+if(hover===p){x.strokeStyle='rgba(95,208,255,.9)';x.lineWidth=1.6;x.beginPath();x.arc(px,py,r+7,0,6.283);x.stroke()}
+if(r>4.5){x.fillStyle='rgba(232,240,255,.88)';x.font='600 11px Segoe UI,sans-serif';x.textAlign='center';x.fillText(p.name,px,py-r-9)}
+p.screen={x:px,y:py,r}}
+function frame(t){
+if(playing){
+day+=speed*.35;
+while(day>=daysInYear(selectedYear)){
+day-=daysInYear(selectedYear);
+selectedYear++;
+ensureYearOption(selectedYear);
+yearSelect.value=String(selectedYear);
+timeInput.max=daysInYear(selectedYear)-1;
+}
+}
+timeInput.value=Math.floor(day);
+updateDate();
+drawStars(t);
+const cx=W*.5+view.x,cy=H*.52+view.y;x.clearRect(0,0,W,H);hover=null;for(const p of planets){const q=pos(p),sc=screenPoint(q.x,q.y),r=planetRadius(p);if(Math.hypot(mouse.x-sc.x,mouse.y-sc.y)<r+9)hover=p}for(const p of planets)drawOrbit(p,cx,cy);drawSun(cx,cy,t);for(const p of planets)drawPlanet(p,t);const tip=document.getElementById('tip');if(hover&&hover.screen){tip.style.opacity=1;tip.style.left=hover.screen.x+'px';tip.style.top=hover.screen.y+'px';tip.innerHTML='<b>'+hover.name+'</b>'+hover.facts}else tip.style.opacity=0;requestAnimationFrame(frame)}
+yearSelect.value=String(selectedYear);
+timeInput.max=daysInYear(selectedYear)-1;
+timeInput.value=initialDay;
+updateDate();
+requestAnimationFrame(frame);
+function zoomAt(f,px,py){const before=worldPoint(px,py);zoom=Math.min(maxZoom,Math.max(minZoom,zoom*f));const after=worldPoint(px,py);view.x+=(after.x-before.x)*zoom;view.y+=(after.y-before.y)*zoom;updateZoomLabel()}
+c.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.13:.885,e.clientX,e.clientY)},{passive:false});
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY}});
+c.addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;if(drag){view.x+=e.clientX-drag.x;view.y+=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY}}});
+c.addEventListener('pointerup',()=>drag=null);
+c.addEventListener('dblclick',e=>{e.preventDefault();zoomAt(1.7,e.clientX,e.clientY)});
+c.addEventListener('touchstart',e=>{if(e.touches.length===2){const[a,b]=e.touches;pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),cx:(a.clientX+b.clientX)/2,cy:(a.clientY+b.clientY)/2}}},{passive:true});
+c.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinch){const[a,b]=e.touches,d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2;zoomAt(d/pinch.d,cx,cy);pinch.d=d}},{passive:true});
+c.addEventListener('touchend',()=>pinch=null);
+document.getElementById('zin').onclick=()=>zoomAt(1.35,W/2,H/2);
+document.getElementById('zout').onclick=()=>zoomAt(.74,W/2,H/2);
+document.getElementById('play').onclick=()=>{playing=!playing;updatePlayButton()};
+function stepDay(delta){
+day+=delta;
+if(day<0){
+selectedYear--;
+ensureYearOption(selectedYear);
+day=daysInYear(selectedYear)-1;
+}else if(day>=daysInYear(selectedYear)){
+day=0;
+selectedYear++;
+ensureYearOption(selectedYear);
+}
+yearSelect.value=String(selectedYear);
+timeInput.max=daysInYear(selectedYear)-1;
+timeInput.value=Math.floor(day);
+playing=false;
+updatePlayButton();
+updateDate();
+}
+document.getElementById('previous-day').onclick=()=>stepDay(-1);
+document.getElementById('next-day').onclick=()=>stepDay(1);
+document.getElementById('mode').onclick=e=>{mode=mode==='distance'?'size':'distance';e.target.textContent=mode==='distance'?'Távolságarányos':'Méret-összehasonlítás';e.target.classList.toggle('active',mode==='distance')};
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(z=>z.classList.remove('active'));b.classList.add('active')});
+yearSelect.onchange=()=>{selectedYear=Number(yearSelect.value);timeInput.max=daysInYear(selectedYear)-1;day=Math.min(day,timeInput.max);timeInput.value=Math.floor(day);updateDate()};
+timeInput.oninput=e=>{day=+e.target.value;playing=false;updatePlayButton()};
+</script>
+</body>
+</html>

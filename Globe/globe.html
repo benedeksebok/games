@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3CclipPath id=%22g%22%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2227%22/%3E%3C/clipPath%3E%3C/defs%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2227%22 fill=%22%230b4f9c%22 stroke=%22%23e8f1ff%22 stroke-width=%222%22/%3E%3Cg clip-path=%22url(%23g)%22 fill=%22%237df9ff%22%3E%3Cpath d=%22M12 19l7-5 7 2 3 5-4 4 2 4-5 3-2 7-4-3-1-6-5-4zM34 16l7-3 7 4 6 6-4 4-5-1-3 5-6-2-4 4-4-4 4-6-3-3zM28 34l7-2 5 5-2 6-4 3-3 9-4-5-1-7-4-5z%22/%3E%3C/g%3E%3Cg clip-path=%22url(%23g)%22 fill=%22none%22 stroke=%22%23e8f1ff%22 stroke-opacity=%22.72%22 stroke-width=%221.5%22%3E%3Cellipse cx=%2232%22 cy=%2232%22 rx=%2212%22 ry=%2227%22/%3E%3Cellipse cx=%2232%22 cy=%2232%22 rx=%2227%22 ry=%2211%22/%3E%3Cpath d=%22M5 32h54%22/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8f1ff}
+  #globe{position:fixed;inset:0}
+  #hud{position:fixed;left:18px;top:16px;z-index:5;pointer-events:none;text-shadow:0 2px 8px #000}
+  #hud h1{margin:0;font-size:18px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+  #hud div{font-size:13px;opacity:.75;margin-top:4px;font-variant-numeric:tabular-nums}
+  #tip{position:fixed;left:0;top:0;z-index:6;pointer-events:none;padding:5px 11px;border-radius:999px;font-size:13px;
+    background:rgba(10,20,40,.9);border:1px solid rgba(125,249,255,.5);
+    transform:translate(14px,14px);opacity:0;transition:opacity .15s;will-change:transform}
+  #card{position:fixed;right:22px;top:50%;width:min(380px,calc(100vw - 44px));max-height:82vh;overflow:auto;z-index:10;
+    transform:translate(120%,-50%);visibility:hidden;transition:transform .55s cubic-bezier(.2,.9,.25,1),visibility 0s .55s;
+    background:linear-gradient(160deg,rgba(18,34,66,.82),rgba(6,12,28,.88));
+    border:1px solid rgba(125,249,255,.35);border-radius:20px;backdrop-filter:blur(14px);
+    box-shadow:0 20px 70px rgba(0,0,0,.65),0 0 40px rgba(60,160,255,.25),inset 0 1px 0 rgba(255,255,255,.12)}
+  #card{scrollbar-width:none;-ms-overflow-style:none}
+  #card::-webkit-scrollbar{display:none}
+  #card.open{transform:translate(0,-50%);visibility:visible;transition-delay:0s}
+  #card .hero{position:relative;height:120px;border-radius:20px 20px 0 0;overflow:visible;
+    background:linear-gradient(120deg,#1b4fa0,#7df9ff55)}
+  #card .hero img{width:100%;height:100%;object-fit:cover;opacity:.9}
+  #card .hero #photo{border-radius:20px 20px 0 0}
+  #card .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(6,12,28,.95))}
+  #card .hero #flag{position:absolute;left:20px;bottom:-26px;width:auto;max-width:calc(100% - 40px);height:44px;object-fit:contain;border-radius:6px;z-index:4;box-shadow:0 6px 18px #000a;border:2px solid #fff3}
+  #card .body{padding:34px 22px 22px}
+  #card h2{margin:0 0 2px;font-size:26px}
+  #card .sub{font-size:13px;color:#7df9ff;letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
+  #card p{font-size:14.5px;line-height:1.6;margin:0 0 16px;color:#d6e4ff}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:9px 12px}
+  .stat b{display:block;font-size:16px}.stat span{font-size:11px;opacity:.65;text-transform:uppercase;letter-spacing:.08em}
+  #card a{color:#7df9ff;text-decoration:none;font-size:14px}#card a:hover{text-decoration:underline}
+  #x{position:absolute;right:12px;top:10px;z-index:3;width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(0,0,0,.5);color:#fff;font-size:18px}
+  .load{height:14px;border-radius:7px;margin:8px 0;background:linear-gradient(90deg,#fff1,#fff4,#fff1);background-size:200%;animation:sh 1.2s infinite}
+  @keyframes sh{to{background-position:-200% 0}}
+  #ctl{position:fixed;left:18px;bottom:18px;z-index:8;display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:16px;
+    background:rgba(10,20,40,.84);border:1px solid rgba(125,249,255,.3);box-shadow:0 10px 40px #0008;font-size:13px}
+  #ctl .row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+  #ctl label{opacity:.8;letter-spacing:.04em}
+  .zoom{display:flex;gap:8px}
+  .zoom button{width:46px;height:42px;border:1px solid rgba(125,249,255,.35);border-radius:10px;
+    background:rgba(255,255,255,.08);color:#e8f1ff;font:600 26px/1 system-ui,sans-serif;cursor:pointer}
+  .zoom button:hover{background:rgba(55,214,255,.2)}
+  .zoom button:focus-visible{outline:2px solid #7df9ff;outline-offset:2px}
+  .seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:3px}
+  .seg button{border:0;background:none;color:#cfe3ff;padding:6px 14px;border-radius:999px;cursor:pointer;font:inherit;transition:.2s}
+  .seg button.on{background:linear-gradient(135deg,#2f8cff,#37d6ff);color:#04122a;font-weight:600;box-shadow:0 2px 10px #37d6ff55}
+  .sw{position:relative;width:44px;height:24px;border-radius:999px;border:0;cursor:pointer;background:rgba(255,255,255,.18);transition:.25s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.25s}
+  .sw.on{background:linear-gradient(135deg,#2f8cff,#37d6ff)}.sw.on::after{left:23px}
+  #err{position:fixed;inset:auto 0 20px 0;text-align:center;z-index:20;color:#ffb4b4;font-size:14px}
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<div id="hud"><h1>Globe</h1><div id="clock"></div></div>
+<div id="tip"></div>
+<aside id="card"><button id="x" aria-label="Bezár">×</button>
+  <div class="hero"><img id="photo" alt=""><img id="flag" alt=""></div>
+  <div class="body"><h2 id="name"></h2><div class="sub" id="region"></div><div id="txt"></div>
+  <div class="stats" id="stats"></div><a id="link" target="_blank" rel="noopener">Tovább a Wikipédiára ↗</a></div>
+</aside>
+<div id="ctl">
+  <div class="row"><label>Nagyítás</label><div class="zoom"><button id="zoomOut" aria-label="Kicsinyítés">−</button><button id="zoomIn" aria-label="Nagyítás">+</button></div></div>
+  <div class="row"><label>Térkép</label><div class="seg"><button id="bSat" class="on">Műhold</button><button id="bVec">Vektor</button></div></div>
+  <div class="row"><label>Országnevek</label><button id="swLb" class="sw" aria-label="Országnevek"></button></div>
+  <div class="row"><label>Napszak szerinti fény</label><button id="swDN" class="sw on" aria-label="Napszak-megvilágítás"></button></div>
+</div>
+<div id="err"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.27.2/dist/globe.gl.min.js"></script>
+<script>
+const IMG='https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/';
+const DATA='https://cdn.jsdelivr.net/npm/globe.gl@2.27.2/example/datasets/ne_110m_admin_0_countries.geojson'; // rögzített verzió (nem @master)
+const $=id=>document.getElementById(id);
+
+/* ---------- Üresjárat: ha semmi nem mozog, a renderelés szünetel (GPU+CPU spórolás) ---------- */
+const IDLE_PAUSE=true, IDLE_MS=2500;
+let paused=false, lastActive=performance.now(), ready=0;
+function wake(){lastActive=performance.now();if(paused){paused=false;globe.resumeAnimation();}}
+const assetReady=()=>{ready++;wake();};
+{const bg=new Image();bg.onload=bg.onerror=assetReady;bg.src=IMG+'night-sky.png';}
+if(IDLE_PAUSE) setInterval(()=>{
+  if(!paused&&ready>=4&&!ctl.autoRotate&&performance.now()-lastActive>IDLE_MS){paused=true;globe.pauseAnimation();}
+},1000);
+
+/* ---------- Nap állása (valós idő) ---------- */
+function subsolar(date){
+  const start=Date.UTC(date.getUTCFullYear(),0,0), N=(date-start)/864e5;
+  const decl=-23.44*Math.cos(2*Math.PI/365*(N+10));
+  const B=2*Math.PI*(N-81)/365;
+  const eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
+  const h=date.getUTCHours()+date.getUTCMinutes()/60+date.getUTCSeconds()/3600;
+  let lng=-15*(h-12+eot/60); lng=((lng+540)%360)-180;
+  return {lat:decl,lng};
+}
+const toVec=(lat,lng)=>{const p=(90-lat)*Math.PI/180,t=(90-lng)*Math.PI/180;
+  return new THREE.Vector3(Math.sin(p)*Math.cos(t),Math.cos(p),Math.sin(p)*Math.sin(t));};
+
+/* ---------- Nappal/éjszaka shader ---------- */
+const loader=new THREE.TextureLoader();
+const mat=new THREE.ShaderMaterial({
+  uniforms:{day:{value:loader.load(IMG+'earth-day.jpg',assetReady,undefined,assetReady)},night:{value:loader.load(IMG+'earth-night.jpg',assetReady,undefined,assetReady)},sun:{value:new THREE.Vector3(1,0,0)},dn:{value:1.0}},
+  vertexShader:`varying vec3 vN;varying vec2 vUv;varying vec3 vS;uniform vec3 sun;
+    void main(){vN=normalize(normalMatrix*normal);vUv=uv;vS=normalize((viewMatrix*vec4(sun,0.0)).xyz);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform sampler2D day;uniform sampler2D night;uniform float dn;varying vec3 vN;varying vec2 vUv;varying vec3 vS;
+    void main(){float i=dot(normalize(vN),vS);float k=mix(1.0,smoothstep(-0.12,0.12,i),dn);
+    vec3 d=texture2D(day,vUv).rgb;vec3 n=texture2D(night,vUv).rgb*1.25;
+    vec3 twi=vec3(1.0,0.45,0.2)*exp(-49.0*i*i)*0.18*dn; // alkonyati ív
+    gl_FragColor=vec4(mix(n,d,k)+twi*d,1.0);}`
+});
+const vectorMat=new THREE.ShaderMaterial({
+  uniforms:{sun:{value:new THREE.Vector3(1,0,0)},dn:{value:1.0}},
+  vertexShader:`varying vec3 vN;varying vec3 vS;uniform vec3 sun;
+    void main(){vN=normalize(normalMatrix*normal);vS=normalize((viewMatrix*vec4(sun,0.0)).xyz);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform float dn;varying vec3 vN;varying vec3 vS;
+    void main(){float i=dot(normalize(vN),vS);float k=mix(1.0,smoothstep(-0.12,0.12,i),dn);
+    vec3 d=vec3(0.04,0.13,0.23);vec3 n=vec3(0.008,0.025,0.06);
+    vec3 twi=vec3(1.0,0.45,0.2)*exp(-49.0*i*i)*0.18*dn;
+    gl_FragColor=vec4(mix(n,d,k)+twi,1.0);}`
+});
+
+/* ---------- Glóbusz ---------- */
+let hovered=null, token=0, mode='sat', backgroundMode='sat';
+const globe=Globe()(  $('globe') )
+  .globeMaterial(mat)
+  .backgroundImageUrl(IMG+'night-sky.png')
+  .atmosphereColor('#5db7ff').atmosphereAltitude(0.2)
+  .polygonCapColor(d=>d===hovered?'rgba(90,200,255,.38)':mode==='vec'?'#d2b48c':'rgba(255,255,255,0.01)')
+  .polygonSideColor(()=>mode==='vec'?'rgba(130,95,60,.85)':'rgba(90,200,255,.15)')
+  .polygonStrokeColor(()=>mode==='vec'?'#5b3a24':'rgba(255,255,255,.18)')
+  .polygonAltitude(()=>0.004)
+  .polygonsTransitionDuration(0)
+  .enablePointerInteraction(false); // a könyvtár képkockánkénti raycastja helyett saját picking (lásd lent)
+
+const ctl=globe.controls(); ctl.autoRotate=true; ctl.autoRotateSpeed=0.35; ctl.enableDamping=true;
+ctl.addEventListener('start',()=>ctl.autoRotate=false);
+let lastAlt=-1, labelTimer=0;
+ctl.addEventListener('change',()=>{
+  const alt=globe.camera().position.length()/100-1;
+  if(Math.abs(alt-lastAlt)<0.01*lastAlt) return; // csak érdemi nagyításváltozásra számolunk
+  lastAlt=alt; clearTimeout(labelTimer); labelTimer=setTimeout(()=>refreshLabels(false),120);
+});
+function zoom(factor){
+  wake();
+  const {lat,lng,altitude}=globe.pointOfView();
+  globe.pointOfView({lat,lng,altitude:Math.min(10,Math.max(0.15,altitude*factor))},250);
+}
+$('zoomIn').onclick=()=>zoom(0.8);
+$('zoomOut').onclick=()=>zoom(1.25);
+/* ---------- Saját picking: gömb-metszés + pont-poligonban teszt (a könyvtár minden képkockán
+   az összes objektumra sugarat lőtt, még akkor is, ha az egér egy helyben állt) ---------- */
+const nameOf=d=>d.properties.NAME_HU||d.properties.NAME||d.properties.ADMIN;
+const polysOf=f=>f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+let boxes=[];
+function buildBoxes(feats){
+  boxes=feats.map(f=>{let x0=180,y0=90,x1=-180,y1=-90;
+    for(const poly of polysOf(f)) for(const [x,y] of poly[0]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+    return{f,x0,y0,x1,y1};});
+}
+const inRing=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){
+  const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;};
+const raycaster=new THREE.Raycaster(), globeSphere=new THREE.Sphere(new THREE.Vector3(),100), ndc=new THREE.Vector2(), hit=new THREE.Vector3();
+function pick(cx,cy){
+  const b=globe.renderer().domElement.getBoundingClientRect();
+  ndc.set((cx-b.left)/b.width*2-1,-((cy-b.top)/b.height)*2+1);
+  raycaster.setFromCamera(ndc,globe.camera());
+  if(!raycaster.ray.intersectSphere(globeSphere,hit)) return null;
+  const lat=90-Math.acos(Math.max(-1,Math.min(1,hit.y/100)))*180/Math.PI;
+  let lng=90-Math.atan2(hit.z,hit.x)*180/Math.PI; lng=((lng+540)%360)-180;
+  for(const o of boxes){
+    if(lng<o.x0||lng>o.x1||lat<o.y0||lat>o.y1) continue;
+    for(const poly of polysOf(o.f)) if(inRing(poly[0],lng,lat)&&!poly.slice(1).some(h=>inRing(h,lng,lat))) return o.f;
+  }
+  return null;
+}
+function setHover(d){
+  if(d===hovered) return; hovered=d;
+  document.body.style.cursor=d?'pointer':'default';
+  globe.polygonCapColor(globe.polygonCapColor()); // csak a sapkaszín frissül
+  const t=$('tip'); t.style.opacity=d?1:0; if(d) t.textContent=nameOf(d);
+}
+const gEl=$('globe'); let ptr={x:0,y:0,queued:false}, down=null;
+function onMove(){
+  ptr.queued=false;
+  if(down&&down.dragging){setHover(null);return;}
+  setHover(pick(ptr.x,ptr.y));
+  $('tip').style.transform=`translate(${ptr.x+14}px,${ptr.y+14}px)`;
+}
+gEl.addEventListener('pointermove',e=>{
+  ptr.x=e.clientX; ptr.y=e.clientY; wake();
+  if(!ptr.queued){ptr.queued=true;requestAnimationFrame(onMove);}
+});
+addEventListener('pointermove',e=>{
+  if(!down) return;
+  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('#card, #ctl')){
+    const pointerId=down.pointerId;
+    down=null;
+    const canvas=globe.renderer().domElement;
+    canvas.dispatchEvent(new PointerEvent('pointercancel',{
+      bubbles:true,cancelable:true,pointerId,pointerType:e.pointerType,
+      isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY,buttons:0
+    }));
+    if(canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+    return;
+  }
+  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5) down.dragging=true;
+},true);
+gEl.addEventListener('pointerleave',()=>setHover(null));
+gEl.addEventListener('pointerdown',e=>{
+  down={x:e.clientX,y:e.clientY,t:performance.now(),dragging:false,pointerId:e.pointerId};
+  globe.renderer().domElement.setPointerCapture(e.pointerId);
+  wake();
+});
+addEventListener('pointercancel',()=>{down=null;},true);
+addEventListener('pointerup',e=>{
+  const d0=down; down=null; wake();
+  if(!d0||d0.dragging||!gEl.contains(document.elementFromPoint(e.clientX,e.clientY))||performance.now()-d0.t>600) return;
+  const f=pick(e.clientX,e.clientY); if(f) showCountry(f);
+});
+addEventListener('blur',()=>{down=null;});
+gEl.addEventListener('wheel',wake,{passive:true});
+globe.pointOfView({lat:47,lng:19,altitude:2.4});
+
+const rings=d=>{const g=d.geometry;const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;return polys.map(p=>p[0]);};
+function center(d){ // legnagyobb gyűrű befoglaló dobozának közepe
+  const r=rings(d).sort((a,b)=>b.length-a.length)[0];
+  let a=[180,90,-180,-90];r.forEach(([x,y])=>{a=[Math.min(a[0],x),Math.min(a[1],y),Math.max(a[2],x),Math.max(a[3],y)]});
+  return {lng:(a[0]+a[2])/2,lat:(a[1]+a[3])/2,span:Math.max(a[2]-a[0],a[3]-a[1])};
+}
+
+/* ---------- Országnevek (egyharmaddal kisebb méretben) ---------- */
+const LABEL_SCALE=2/3;
+let showLabels=false, labelsAll=[], lastKey='';
+function labelGeom(f,text){
+  const rs=rings(f), bb=r=>{let a=[180,90,-180,-90];r.forEach(([x,y])=>{a=[Math.min(a[0],x),Math.min(a[1],y),Math.max(a[2],x),Math.max(a[3],y)]});return a;};
+  const big=rs.map(r=>({r,b:bb(r)})).sort((p,q)=>(q.b[2]-q.b[0])*(q.b[3]-q.b[1])-(p.b[2]-p.b[0])*(p.b[3]-p.b[1]))[0];
+  let A=0,cx=0,cy=0; const r0=big.r;
+  for(let i=0;i<r0.length-1;i++){const [x0,y0]=r0[i],[x1,y1]=r0[i+1],cr=x0*y1-x1*y0;A+=cr;cx+=(x0+x1)*cr;cy+=(y0+y1)*cr;}
+  const b=big.b; let lng=(b[0]+b[2])/2, lat=(b[1]+b[3])/2;
+  if(Math.abs(A)>1e-9){lng=cx/(3*A);lat=cy/(3*A);}
+  const w=(b[2]-b[0])*Math.cos(lat*Math.PI/180), h=b[3]-b[1];
+  const size=Math.min(0.8*w/(0.56*text.length),0.55*h,2.4)*LABEL_SCALE;
+  return{f,lat,lng,size,text};
+}
+globe.labelLat(l=>l.lat).labelLng(l=>l.lng).labelText(l=>l.text).labelAltitude(0.007)
+  .labelSize(l=>l.size).labelIncludeDot(false).labelResolution(3).labelsTransitionDuration(0);
+function refreshLabels(force){
+  if(force) wake();
+  if(!showLabels){ if(lastKey!=='off'){globe.labelsData([]);lastKey='off';} return; }
+  const alt=globe.camera().position.length()/100-1, sel=labelsAll.filter(l=>l.size/alt>=0.2*LABEL_SCALE);
+  const key=sel.length+'|'+mode; if(!force&&key===lastKey) return; lastKey=key;
+  globe.labelColor(()=>mode==='vec'?'#3f86d6':'#ffffff').labelsData(sel);
+}
+
+/* ---------- Térkép-stílus és megvilágítás kapcsolók ---------- */
+function applyTex(){
+  wake();
+  globe.globeMaterial(mode==='vec'?vectorMat:mat);
+  globe.polygonCapColor(globe.polygonCapColor()).polygonSideColor(globe.polygonSideColor()).polygonStrokeColor(globe.polygonStrokeColor());
+  if(backgroundMode!==mode){
+    globe.backgroundImageUrl(mode==='vec'?null:IMG+'night-sky.png');
+    backgroundMode=mode;
+  }
+  $('bSat').classList.toggle('on',mode==='sat'); $('bVec').classList.toggle('on',mode==='vec'); refreshLabels(true);
+}
+$('bSat').onclick=()=>{mode='sat';applyTex();};
+$('bVec').onclick=()=>{mode='vec';applyTex();};
+$('swLb').onclick=e=>{showLabels=!showLabels;e.currentTarget.classList.toggle('on',showLabels);refreshLabels(true);};
+$('swDN').onclick=e=>{const on=!e.currentTarget.classList.contains('on');e.currentTarget.classList.toggle('on',on);mat.uniforms.dn.value=vectorMat.uniforms.dn.value=on?1:0;wake();};
+
+/* ---------- Adatok betöltése ---------- */
+fetch(DATA).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(j=>{
+  globe.polygonsData(j.features);
+  buildBoxes(j.features);
+  labelsAll=j.features.map(f=>labelGeom(f,nameOf(f)));
+  applyTex();
+  refreshLabels(true);
+}).catch(e=>{console.error(e);$('err').textContent='Az országhatárok betöltése nem sikerült – internetkapcsolat szükséges.';}).finally(assetReady);
+
+/* ---------- Valós idejű Nap-állás + óra (korábban a subsolar()/toVec() sosem lett használva) ---------- */
+function updateSun(){
+  const s=subsolar(new Date()), v=toVec(s.lat,s.lng);
+  mat.uniforms.sun.value.copy(v); vectorMat.uniforms.sun.value.copy(v); // a következő kirajzolásnál érvényesül
+}
+updateSun(); setInterval(updateSun,60000);
+const pad=n=>String(n).padStart(2,'0');
+
+/* ---------- Átméretezés és Esc ---------- */
+let rzT; addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{globe.width(innerWidth).height(innerHeight);wake();},100);});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('x').click();});
+
+/* ---------- Wikipédia ---------- */
+const FIX={'Georgia':'Georgia (country)'};
+const wikiCache=new Map();
+async function wiki(d){
+  const p=d.properties, en=FIX[p.ADMIN]||p.ADMIN;
+  if(wikiCache.has(en)) return wikiCache.get(en);
+  let out=null;
+  try{
+    const l=await(await fetch(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(en)}&prop=langlinks&lllang=hu&redirects=1&format=json&origin=*`)).json();
+    const pg=Object.values(l.query.pages)[0], hu=pg.langlinks&&pg.langlinks[0]['*'];
+    if(hu){const r=await fetch(`https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hu)}`);
+      if(r.ok){const j=await r.json(); if(j.type!=='disambiguation') out={...j,lang:'hu'};}}
+  }catch(e){}
+  if(!out){
+    const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(en)}`);
+    if(!r.ok) throw new Error(r.status);
+    out={...await r.json(),lang:'en'};
+  }
+  wikiCache.set(en,out); return out;
+}
+const fmt=n=>n?Number(n).toLocaleString('hu-HU'):'–';
+const HUCONT={'Europe':'Európa','Asia':'Ázsia','Africa':'Afrika','North America':'Észak-Amerika','South America':'Dél-Amerika','Oceania':'Óceánia','Seven seas (open ocean)':'Óceán'};
+
+async function showCountry(d){
+  const my=++token, p=d.properties, c=center(d);
+  wake();
+  ctl.autoRotate=false;
+  globe.pointOfView({lat:c.lat,lng:c.lng,altitude:Math.min(2.6,Math.max(0.9,c.span/28+0.7))},1200);
+  $('name').textContent=p.ADMIN; $('region').textContent=(HUCONT[p.CONTINENT]||p.CONTINENT)+' · '+(p.SUBREGION||'');
+  $('txt').innerHTML='<div class="load"></div><div class="load"></div><div class="load" style="width:70%"></div>';
+  const iso=(p.ISO_A2&&p.ISO_A2!=='-99'?p.ISO_A2:p.ISO_A2_EH||'').toLowerCase();
+  const fl=$('flag'); fl.style.display=iso&&iso!=='-99'?'block':'none'; if(iso&&iso!=='-99') fl.src=`https://flagcdn.com/h60/${iso}.png`; else fl.removeAttribute('src'); fl.onerror=()=>fl.style.display='none';
+  $('photo').removeAttribute('src'); $('link').removeAttribute('href');
+  $('stats').innerHTML=[['Népesség',fmt(p.POP_EST)],['GDP (M USD)',fmt(p.GDP_MD||p.GDP_MD_EST)],['Gazdaság',(p.ECONOMY||'–').replace(/^\d+\. /,'')],['Jövedelmi csoport',(p.INCOME_GRP||'–').replace(/^\d+\. /,'')]]
+    .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
+  $('card').classList.add('open');
+  try{
+    const w=await wiki(d); if(my!==token) return;
+    $('name').textContent=w.title||p.ADMIN;
+    $('txt').innerHTML='<p></p>'; $('txt').firstChild.textContent=w.extract||'Nincs elérhető összefoglaló.';
+    if(w.lang!=='hu') $('txt').firstChild.textContent+=' (angol Wikipédia)';
+    const im=w.thumbnail||w.originalimage; if(im) $('photo').src=im.source;
+    $('link').href=w.content_urls?w.content_urls.desktop.page:'https://wikipedia.org';
+  }catch(e){ if(my===token){ $('txt').innerHTML='<p>A Wikipédia-adatok nem érhetők el (internetkapcsolat szükséges).</p>'; $('link').href='https://hu.wikipedia.org/wiki/Special:Search?search='+encodeURIComponent(p.ADMIN); } }
+}
+$('x').onclick=()=>{token++;$('card').classList.remove('open');};
+</script>
+</body>
+</html>

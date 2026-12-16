@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ASTEROIDS</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2304060d'/%3E%3Cpath d='M38 12 20 48l14-8 12 10z' fill='%2300f3ff' fill-opacity='.16' stroke='%2300f3ff' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='49' cy='17' r='5' fill='none' stroke='%23ff007f' stroke-width='2'/%3E%3Ccircle cx='12' cy='19' r='1.5' fill='%23fff'/%3E%3Ccircle cx='51' cy='43' r='1.5' fill='%23fff'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff007f;
+            --neon-orange: #ff7b00;
+            --neon-yellow: #ffe600;
+            --neon-green: #00ff88;
+            --bg-deep: #04060d;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-deep);
+            font-family: 'Rajdhani', sans-serif;
+            color: #e2e8f0;
+        }
+
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* CRT Scanline & Vignette overlay */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: 
+                radial-gradient(circle at center, transparent 55%, rgba(2, 4, 10, 0.75) 100%),
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+            background-size: 100% 100%, 100% 4px;
+            z-index: 10;
+        }
+
+        /* Neon Glow Utilities */
+        .glow-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.8), 0 0 20px rgba(0, 243, 255, 0.4);
+        }
+        .glow-magenta {
+            text-shadow: 0 0 8px rgba(255, 0, 127, 0.8), 0 0 20px rgba(255, 0, 127, 0.4);
+        }
+        .glow-orange {
+            text-shadow: 0 0 8px rgba(255, 123, 0, 0.8), 0 0 20px rgba(255, 123, 0, 0.4);
+        }
+
+        .glass-panel {
+            background: rgba(7, 12, 24, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 243, 255, 0.28);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.12), inset 0 0 20px rgba(0, 243, 255, 0.05);
+        }
+
+        .btn-neon {
+            position: relative;
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.15), rgba(0, 243, 255, 0.05));
+            border: 1.5px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.25), inset 0 0 10px rgba(0, 243, 255, 0.1);
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+        }
+
+        .btn-neon:hover {
+            background: var(--neon-cyan);
+            color: #04060d;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.8), 0 0 50px rgba(0, 243, 255, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .btn-neon:active {
+            transform: translateY(0);
+        }
+
+        .btn-neon:focus-visible {
+            outline: 3px solid #fff;
+            outline-offset: 4px;
+        }
+
+        .btn-magenta {
+            background: linear-gradient(135deg, rgba(255, 0, 127, 0.15), rgba(255, 0, 127, 0.05));
+            border: 1.5px solid var(--neon-magenta);
+            color: var(--neon-magenta);
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.25);
+        }
+
+        .btn-magenta:hover {
+            background: var(--neon-magenta);
+            color: #fff;
+            box-shadow: 0 0 25px rgba(255, 0, 127, 0.8);
+        }
+
+        .diff-btn.active {
+            background: rgba(0, 243, 255, 0.22);
+            border-color: var(--neon-cyan);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.35);
+        }
+
+        /* Keycap styling */
+        .kbd {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 7px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #00f3ff;
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            border-radius: 5px;
+            box-shadow: 0 2px 0 rgba(0, 243, 255, 0.25);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+        .animate-pulse-slow {
+            animation: pulseGlow 2.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- CRT Visual Filter -->
+    <div class="crt-overlay"></div>
+
+    <!-- Top HUD Overlay (Visible during gameplay) -->
+    <header id="hud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-5 flex justify-between items-start pointer-events-none hidden">
+        <!-- Left: Score, High Score & Lives -->
+        <div class="flex flex-col gap-2">
+            <div class="flex items-baseline gap-4 sm:gap-7">
+                <div>
+                    <div class="text-[10px] sm:text-xs tracking-[0.2em] text-cyan-400/70 font-display uppercase">PONTSZÁM</div>
+                    <div id="hudScore" class="text-2xl sm:text-4xl font-display font-black text-white glow-cyan tracking-wider">000000</div>
+                </div>
+                <div>
+                    <div class="text-[10px] sm:text-xs tracking-[0.2em] text-pink-400/70 font-display uppercase">REKORD</div>
+                    <div id="hudHighScore" class="text-lg sm:text-2xl font-display font-bold text-pink-400 glow-magenta tracking-wider">000000</div>
+                </div>
+            </div>
+            
+            <!-- Lives Icons Container -->
+            <div class="flex items-center gap-3 mt-1">
+                <div id="hudLives" class="flex items-center gap-2"></div>
+                <span id="extraLifeToast" class="text-xs font-display font-bold text-emerald-400 tracking-widest opacity-0 transition-opacity duration-300">+1 EXTRA ÉLET!</span>
+            </div>
+        </div>
+
+        <!-- Center: Wave / Level Indicator -->
+        <div class="hidden md:flex flex-col items-center">
+            <div class="px-4 py-1 rounded-full border border-cyan-500/30 bg-slate-950/60 backdrop-blur-sm">
+                <span class="text-xs font-display tracking-[0.25em] text-cyan-300">HULLÁM <span id="hudWave" class="text-white font-bold text-sm ml-1">01</span></span>
+            </div>
+            <div id="hudControlMode" class="text-[11px] text-slate-400 mt-1 tracking-wider uppercase">IRÁNYÍTÁS: EGÉR + BILLENTYŰZET</div>
+        </div>
+
+        <!-- Right: Hyperspace Meter & Utility Buttons -->
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <!-- Hyperspace Cooldown Indicator -->
+            <button id="btnHyperspaceHud" onclick="triggerHyperspace()" title="Hipertér Ugrás (Shift / H)" class="flex flex-col items-end mr-1 sm:mr-2 group cursor-pointer bg-slate-900/60 hover:bg-slate-800/80 border border-purple-500/40 rounded-lg px-2.5 py-1.5 transition">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-purple-400 animate-ping" id="hyperDot"></span>
+                    <span class="text-[10px] sm:text-xs font-display font-bold tracking-wider text-purple-300">HIPERTÉR</span>
+                </div>
+                <div class="w-20 sm:w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                    <div id="hyperBar" class="h-full bg-gradient-to-r from-purple-500 to-cyan-400 w-full transition-all duration-100"></div>
+                </div>
+            </button>
+
+            <!-- Control Mode Toggle -->
+            <button id="btnToggleMouse" onclick="toggleMouseSteering()" title="Egér célzás be/ki" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Egér irányítás">
+                <svg id="iconMouseOn" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
+                </svg>
+            </button>
+
+            <!-- Audio Mute Toggle -->
+            <button id="btnAudio" onclick="toggleMute()" title="Hang ki/be (M)" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Hang">
+                <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+                <svg id="iconSoundOff" class="w-5 h-5 hidden text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                </svg>
+            </button>
+
+            <!-- Pause Button -->
+            <button id="btnPause" onclick="togglePause()" title="Szünet (P / Esc)" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Szünet">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Touch Controls (Visible only on touch devices during play) -->
+    <div id="mobileControls" class="fixed bottom-4 left-4 right-4 z-20 flex justify-between items-end pointer-events-none md:hidden hidden">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touchLeft" class="w-14 h-14 rounded-2xl glass-panel flex items-center justify-center text-cyan-400 active:bg-cyan-500/30 text-2xl font-bold">↺</button>
+            <button id="touchRight" class="w-14 h-14 rounded-2xl glass-panel flex items-center justify-center text-cyan-400 active:bg-cyan-500/30 text-2xl font-bold">↻</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touchHyper" onclick="triggerHyperspace()" class="w-12 h-14 rounded-2xl glass-panel border-purple-500/50 flex items-center justify-center text-purple-400 active:bg-purple-500/30 text-xs font-display font-bold">HYP</button>
+            <button id="touchThrust" class="w-14 h-14 rounded-2xl glass-panel border-orange-500/50 flex items-center justify-center text-orange-400 active:bg-orange-500/30 text-xl font-bold">▲</button>
+            <button id="touchFire" class="w-16 h-14 rounded-2xl glass-panel border-pink-500/50 flex items-center justify-center text-pink-400 active:bg-pink-500/30 text-sm font-display font-bold">TŰZ</button>
+        </div>
+    </div>
+
+    <!-- START MENU OVERLAY -->
+    <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-9 text-center relative overflow-hidden my-auto">
+            <!-- Top decorative neon bar -->
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-pink-500 to-orange-500"></div>
+
+            <h1 class="font-display text-4xl sm:text-6xl font-black tracking-wider text-white glow-cyan mb-1">
+                ASTEROIDS
+            </h1>
+            <p class="font-display text-sm sm:text-base tracking-[0.35em] text-pink-400 glow-magenta font-semibold mb-6">
+                - - - - -
+            </p>
+
+            <!-- High Score Badge -->
+            <div class="inline-flex items-center gap-3 px-5 py-2 rounded-2xl bg-slate-950/70 border border-pink-500/30 mb-6">
+                <span class="text-xs font-display tracking-widest text-slate-400">MENTETT REKORD:</span>
+                <span id="menuHighScore" class="font-display text-xl font-bold text-pink-400 glow-magenta">000000</span>
+            </div>
+
+            <!-- Difficulty / Mode Selector -->
+            <div class="mb-6">
+                <div class="text-xs font-display tracking-[0.2em] text-slate-400 mb-2.5 uppercase">JÁTÉKMÓD / NEHÉZSÉG</div>
+                <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto">
+                    <button type="button" onclick="setDifficulty('cadet')" id="diff-cadet" aria-pressed="false" aria-keyshortcuts="1" class="diff-btn py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-display text-xs sm:text-sm font-bold transition cursor-pointer">
+                        KADÉT
+                        <span class="block text-[10px] font-sans font-normal text-slate-400">Lassabb sziklák</span>
+                    </button>
+                    <button type="button" onclick="setDifficulty('arcade')" id="diff-arcade" aria-pressed="true" aria-keyshortcuts="2" class="diff-btn active py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-display text-xs sm:text-sm font-bold transition cursor-pointer">
+                        1979 KLASSZIK
+                        <span class="block text-[10px] font-sans font-normal text-cyan-300/80">Eredeti tempó</span>
+                    </button>
+                    <button type="button" onclick="setDifficulty('veteran')" id="diff-veteran" aria-pressed="false" aria-keyshortcuts="3" class="diff-btn py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-display text-xs sm:text-sm font-bold transition cursor-pointer">
+                        VETERÁN
+                        <span class="block text-[10px] font-sans font-normal text-pink-400/80">Gyors UFO-k</span>
+                    </button>
+                </div>
+                <div class="mt-2 text-[10px] font-display tracking-wider text-slate-500">FOKOZAT VÁLTÁSA: 1 / 2 / 3</div>
+            </div>
+
+            <!-- Controls Guide Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left bg-slate-950/60 p-4 rounded-2xl border border-slate-800/90 mb-7 text-sm">
+                <div class="space-y-2">
+                    <div class="font-display text-xs tracking-wider text-cyan-400 font-bold border-b border-slate-800 pb-1">EGÉR IRÁNYÍTÁS</div>
+                    <div class="flex justify-between items-center text-slate-300">
+                        <span>Célzás / Forgatás</span>
+                        <span class="kbd">EGÉRKURZOR</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-300">
+                        <span>Lézer tüzelés</span>
+                        <span class="kbd">BAL GOMB</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-300">
+                        <span>Hajtómű gyorsítás</span>
+                        <span class="kbd">JOBB / KÖZÉPSŐ</span>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="font-display text-xs tracking-wider text-orange-400 font-bold border-b border-slate-800 pb-1">BILLENTYŰZET</div>
+                    <div class="flex justify-between items-center text-slate-300">
+                        <span>Forgatás / Gyorsítás</span>
+                        <span><span class="kbd">A</span> <span class="kbd">D</span> / <span class="kbd">W</span> <span class="kbd">↑</span></span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-300">
+                        <span>Tüzelés</span>
+                        <span class="kbd">SZÓKÖZ</span>
+                    </div>
+                    <div class="flex justify-between items-center text-slate-300">
+                        <span>Hipertér / Szünet</span>
+                        <span><span class="kbd">SHIFT</span> / <span class="kbd">P</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Start Button -->
+            <button id="btnStart" type="button" onclick="startGame()" aria-keyshortcuts="Enter S J" class="btn-neon font-display font-black text-lg sm:text-xl tracking-[0.2em] px-10 py-4 rounded-2xl w-full sm:w-auto uppercase">
+                JÁTÉK INDÍTÁSA
+            </button>
+
+            <div class="mt-4 text-xs text-slate-400">
+                Minden <span class="text-emerald-400 font-bold">10 000 pont</span> után extra élet jár
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pauseScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm hidden">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-7 text-center">
+            <h2 class="font-display text-3xl font-black text-cyan-400 glow-cyan tracking-widest mb-2">SZÜNET</h2>
+            <p class="text-slate-300 text-sm mb-6">A szektor időzítése felfüggesztve.</p>
+            
+            <div class="flex flex-col gap-3">
+                <button onclick="togglePause()" class="btn-neon font-display font-bold tracking-widest py-3.5 px-6 rounded-xl">
+                    FOLYTATÁS
+                </button>
+                <button onclick="returnToMenu()" class="btn-magenta font-display font-bold tracking-widest py-3 px-6 rounded-xl text-sm">
+                    FŐMENÜBE LÉPÉS
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="gameOverScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md hidden">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-7 sm:p-9 text-center relative overflow-hidden border-pink-500/40">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-pink-500 via-orange-500 to-cyan-400"></div>
+            
+            <div id="newRecordBadge" class="hidden inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-display text-xs font-bold tracking-[0.2em] mb-3 animate-bounce">
+                ★ ÚJ REKORD! ★
+            </div>
+
+            <h2 class="font-display text-4xl sm:text-5xl font-black text-pink-500 glow-magenta tracking-wider mb-2">
+                VÉGE A JÁTÉKNAK
+            </h2>
+            <p class="text-slate-400 text-sm mb-6">Az űrhajód megsemmisült az aszteroidamezőben.</p>
+
+            <!-- Stats Summary -->
+            <div class="grid grid-cols-3 gap-3 bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-7">
+                <div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">PONTSZÁM</div>
+                    <div id="finalScore" class="font-display text-xl sm:text-2xl font-black text-white glow-cyan mt-1">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">ELÉRT HULLÁM</div>
+                    <div id="finalWave" class="font-display text-xl sm:text-2xl font-black text-orange-400 glow-orange mt-1">1</div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">REKORD</div>
+                    <div id="finalHighScore" class="font-display text-xl sm:text-2xl font-black text-pink-400 glow-magenta mt-1">0</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button onclick="startGame()" class="btn-neon font-display font-black tracking-widest py-3.5 px-8 rounded-xl flex-1">
+                    ÚJRAJÁTSZÁS
+                </button>
+                <button onclick="returnToMenu()" class="px-6 py-3.5 rounded-xl border border-slate-600 text-slate-300 hover:text-white hover:border-slate-400 font-display font-bold text-sm tracking-wider transition cursor-pointer">
+                    FŐMENÜ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * ASTEROIDS 1979 - MODERN NEON VECTOR EDITION
+         * Teljes körű böngészős játék Web Audio API szintetizátorral és részecskerendszerrel
+         * ============================================================================
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- JÁTÉK KONFIGURÁCIÓ ÉS ÁLLAPOT ---
+        const STORAGE_KEY = 'asteroids_neon_1979_highscore';
+        
+        const DIFFICULTIES = {
+            cadet:   { speedMult: 0.72, ufoRate: 19, ufoAccuracy: 0.45, startAsteroids: 3, label: 'KADÉT' },
+            arcade:  { speedMult: 1.00, ufoRate: 14, ufoAccuracy: 0.22, startAsteroids: 4, label: '1979 KLASSZIK' },
+            veteran: { speedMult: 1.32, ufoRate: 10, ufoAccuracy: 0.10, startAsteroids: 5, label: 'VETERÁN' }
+        };
+
+        let currentDifficulty = 'arcade';
+        let gameState = 'MENU'; // 'MENU', 'PLAYING', 'PAUSED', 'GAMEOVER'
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+        let nextExtraLifeScore = 10000;
+        let lives = 3;
+        let wave = 1;
+        let waveTransitionTimer = 0;
+
+        // Kamera rázkódás (Screen Shake) és villanás
+        let screenShake = 0;
+        let screenFlash = 0;
+
+        // Egér és billentyűzet állapotok
+        const keys = {};
+        const mouse = {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2,
+            leftDown: false,
+            rightDown: false,
+            active: false,        // Akkor válik igazzá, ha a játékos mozgatja/használja az egeret
+            steeringEnabled: true // Felhasználó által kapcsolható egér célzás
+        };
+
+        // Entitás tömbök
+        let ship = null;
+        let asteroids = [];
+        let bullets = [];
+        let ufoBullets = [];
+        let ufos = [];
+        let ufoSpawnTimer = 12;
+        let particles = [];
+        let floatingTexts = [];
+        let stars = [];
+        let shockwaves = [];
+
+        // --- WEB AUDIO API RETRO-MODERN SZINTETIZÁTOR ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.thrustNode = null;
+                this.thrustGain = null;
+                this.ufoOsc = null;
+                this.ufoGain = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.setupThrustSound();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.muted) {
+                    this.setThrust(false);
+                    this.stopUfoSound();
+                }
+                return this.muted;
+            }
+
+            // Folyamatos hajtómű morajlás (szűrt fehér zaj)
+            setupThrustSound() {
+                if (!this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * 2;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                noise.loop = true;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 140;
+
+                const gain = this.ctx.createGain();
+                gain.gain.value = 0;
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+
+                this.thrustNode = noise;
+                this.thrustGain = gain;
+            }
+
+            setThrust(active) {
+                if (!this.ctx || !this.thrustGain) return;
+                const now = this.ctx.currentTime;
+                const target = (active && !this.muted && gameState === 'PLAYING') ? 0.14 : 0;
+                this.thrustGain.gain.setTargetAtTime(target, now, 0.04);
+            }
+
+            // Klasszikus 1979-es lézerhang
+            playLaser(isUfo = false) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = isUfo ? 'sawtooth' : 'triangle';
+                const startFreq = isUfo ? 680 : 980;
+                const endFreq = isUfo ? 190 : 140;
+
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+                gain.gain.setValueAtTime(isUfo ? 0.09 : 0.13, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            // Robbanás hang (aszteroida / hajó / UFO)
+            playExplosion(size = 'large') {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const duration = size === 'large' ? 0.55 : size === 'medium' ? 0.35 : 0.22;
+                const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 1.4);
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(size === 'large' ? 280 : 480, now);
+                filter.frequency.exponentialRampToValueAtTime(55, now + duration);
+
+                const gain = this.ctx.createGain();
+                const vol = size === 'large' ? 0.28 : size === 'medium' ? 0.20 : 0.14;
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                noise.start(now);
+            }
+
+            // Hipertér ugrás hangeffekt
+            playHyperspace() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(1400, now + 0.15);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.32);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.33);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.34);
+            }
+
+            // Extra élet fanfár
+            playExtraLife() {
+                if (this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.08;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.13);
+                });
+            }
+
+            // UFO sziréna hang
+            updateUfoSound(active, isSmall) {
+                if (!this.ctx) return;
+                if (!active || this.muted || gameState !== 'PLAYING') {
+                    this.stopUfoSound();
+                    return;
+                }
+                if (!this.ufoOsc) {
+                    this.ufoOsc = this.ctx.createOscillator();
+                    this.ufoGain = this.ctx.createGain();
+                    this.ufoOsc.type = 'sine';
+                    this.ufoGain.gain.value = 0.045;
+                    this.ufoOsc.connect(this.ufoGain);
+                    this.ufoGain.connect(this.ctx.destination);
+                    this.ufoOsc.start();
+                }
+                const now = this.ctx.currentTime;
+                const baseFreq = isSmall ? 720 : 440;
+                const wobble = Math.sin(now * 28) * (isSmall ? 140 : 90);
+                this.ufoOsc.frequency.setValueAtTime(baseFreq + wobble, now);
+            }
+
+            stopUfoSound() {
+                if (this.ufoOsc) {
+                    try { this.ufoOsc.stop(); } catch (e) {}
+                    this.ufoOsc.disconnect();
+                    this.ufoOsc = null;
+                    this.ufoGain = null;
+                }
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        // --- MÉRETEZÉS ÉS CSILLAGOS HÁTTÉR ---
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initStars();
+        }
+
+        function initStars() {
+            stars = [];
+            const count = Math.floor((canvas.width * canvas.height) / 9000);
+            const colors = ['#ffffff', '#bae6fd', '#f5d0fe', '#fed7aa'];
+            for (let i = 0; i < count; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 1.8 + 0.4,
+                    alpha: Math.random() * 0.7 + 0.2,
+                    twinkleSpeed: Math.random() * 2 + 0.5,
+                    phase: Math.random() * Math.PI * 2,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    parallax: Math.random() * 0.04 + 0.01
+                });
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- SEGÉDFÜGGVÉNYEK ---
+        function wrapPosition(obj, margin = 0) {
+            if (obj.x < -margin) obj.x = canvas.width + margin;
+            else if (obj.x > canvas.width + margin) obj.x = -margin;
+            if (obj.y < -margin) obj.y = canvas.height + margin;
+            else if (obj.y > canvas.height + margin) obj.y = -margin;
+        }
+
+        function dist(x1, y1, x2, y2) {
+            return Math.hypot(x2 - x1, y2 - y1);
+        }
+
+        function normalizeAngle(angle) {
+            while (angle > Math.PI) angle -= Math.PI * 2;
+            while (angle < -Math.PI) angle += Math.PI * 2;
+            return angle;
+        }
+
+        function addScore(points, x, y, color = '#00f3ff') {
+            score += points;
+            if (x !== undefined && y !== undefined) {
+                floatingTexts.push({
+                    x, y,
+                    text: `+${points}`,
+                    color,
+                    life: 1.0,
+                    vy: -38
+                });
+            }
+
+            // Extra élet ellenőrzése 10 000 pontonként
+            if (score >= nextExtraLifeScore) {
+                lives++;
+                nextExtraLifeScore += 10000;
+                audio.playExtraLife();
+                updateLivesHUD();
+                const toast = document.getElementById('extraLifeToast');
+                toast.style.opacity = '1';
+                setTimeout(() => { toast.style.opacity = '0'; }, 2600);
+            }
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem(STORAGE_KEY, highScore.toString());
+            }
+            updateScoreHUD();
+        }
+
+        // --- RÉSZECSKE ÉS LÖKÉSHULLÁM EFFEKTEK ---
+        function spawnExplosion(x, y, color, count = 24, speedScale = 1) {
+            // Neon lökésgyűrű
+            shockwaves.push({
+                x, y,
+                radius: 4,
+                maxRadius: 45 * speedScale + 20,
+                color,
+                life: 1.0
+            });
+
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (Math.random() * 180 + 40) * speedScale;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: Math.random() * 0.5 + 0.35,
+                    maxLife: 0.85,
+                    color: i % 4 === 0 ? '#ffffff' : color,
+                    size: Math.random() * 2.5 + 1.2
+                });
+            }
+        }
+
+        // --- JÁTÉKOS ŰRHAJÓ ---
+        function createShip() {
+            return {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                vx: 0,
+                vy: 0,
+                angle: -Math.PI / 2, // Felfelé néz induláskor
+                radius: 15,
+                thrusting: false,
+                invulnerable: 3.0,   // 3 másodperc védelem születéskor
+                fireCooldown: 0,
+                hyperCooldown: 0,
+                hyperMaxCooldown: 4.5,
+                dead: false,
+                respawnTimer: 0
+            };
+        }
+
+        // --- ASZTEROIDÁK ---
+        // Méretosztályok: 3 = Nagy (20 pt), 2 = Közepes (50 pt), 1 = Kicsi (100 pt)
+        function createAsteroid(x, y, sizeClass) {
+            const diff = DIFFICULTIES[currentDifficulty];
+            const radii = { 3: 46, 2: 25, 1: 13 * 5 / 3 };
+            const baseSpeeds = { 3: 65, 2: 105, 1: 155 };
+            const colors = { 3: '#00f3ff', 2: '#38bdf8', 1: '#818cf8' };
+
+            const r = radii[sizeClass];
+            const angle = Math.random() * Math.PI * 2;
+            const waveBoost = 1 + (wave - 1) * 0.08;
+            const speed = baseSpeeds[sizeClass] * (0.75 + Math.random() * 0.55) * diff.speedMult * waveBoost;
+
+            // Egyedi, csipkézett 1979-es vektor poligon csúcsok generálása
+            const vertices = [];
+            const numVertices = sizeClass === 3 ? 12 : sizeClass === 2 ? 10 : 8;
+            for (let i = 0; i < numVertices; i++) {
+                const a = (i / numVertices) * Math.PI * 2;
+                const jag = 0.72 + Math.random() * 0.42;
+                vertices.push({
+                    angle: a,
+                    dist: r * jag
+                });
+            }
+
+            return {
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * (4 - sizeClass) * 1.1,
+                sizeClass,
+                radius: r * 0.85,
+                drawRadius: r,
+                vertices,
+                color: colors[sizeClass]
+            };
+        }
+
+        function spawnWaveAsteroids() {
+            asteroids = [];
+            const diff = DIFFICULTIES[currentDifficulty];
+            const count = Math.min(diff.startAsteroids + (wave - 1), 11);
+
+            for (let i = 0; i < count; i++) {
+                let x, y;
+                // Biztonságos távolság a játékostól
+                do {
+                    x = Math.random() * canvas.width;
+                    y = Math.random() * canvas.height;
+                } while (ship && dist(x, y, ship.x, ship.y) < 180);
+
+                asteroids.push(createAsteroid(x, y, 3));
+            }
+        }
+
+        // --- ELLENSÉGES UFO (FLYING SAUCER) ---
+        function spawnUfo() {
+            // Magasabb pontszámnál vagy hullámnál nagyobb eséllyel jön a kicsi, halálpontos UFO
+            const isSmall = (score > 12000 && Math.random() < 0.65) || (wave >= 3 && Math.random() < 0.45);
+            const fromLeft = Math.random() < 0.5;
+            const speed = (isSmall ? 185 : 125) * DIFFICULTIES[currentDifficulty].speedMult;
+
+            ufos.push({
+                x: fromLeft ? -30 : canvas.width + 30,
+                y: Math.random() * (canvas.height * 0.7) + canvas.height * 0.15,
+                vx: fromLeft ? speed : -speed,
+                vy: 0,
+                isSmall,
+                radius: isSmall ? 14 : 24,
+                fireTimer: isSmall ? 1.1 : 1.6,
+                dirChangeTimer: 1.5
+            });
+        }
+
+        // --- HIPERTÉR UGRÁS (HYPERSPACE) ---
+        function triggerHyperspace() {
+            if (gameState !== 'PLAYING' || !ship || ship.dead || ship.hyperCooldown > 0) return;
+
+            audio.playHyperspace();
+            spawnExplosion(ship.x, ship.y, '#a855f7', 18, 0.8);
+
+            // Teleportálás véletlenszerű helyre
+            ship.x = Math.random() * (canvas.width - 100) + 50;
+            ship.y = Math.random() * (canvas.height - 100) + 50;
+            ship.hyperCooldown = ship.hyperMaxCooldown;
+            screenFlash = 0.25;
+
+            spawnExplosion(ship.x, ship.y, '#00f3ff', 22, 0.9);
+
+            // Eredeti 1979-es mechanika: kis eséllyel meghibásodik a hipertér hajtómű (kb. 10%)
+            if (Math.random() < 0.10) {
+                floatingTexts.push({
+                    x: ship.x,
+                    y: ship.y - 25,
+                    text: 'HIPERTÉR HIBA!',
+                    color: '#ff007f',
+                    life: 1.3,
+                    vy: -30
+                });
+                destroyShip();
+            }
+        }
+
+        // --- TÜZELÉS ---
+        function firePlayerBullet() {
+            if (!ship || ship.dead || ship.fireCooldown > 0) return;
+
+            const noseX = ship.x + Math.cos(ship.angle) * (ship.radius + 4);
+            const noseY = ship.y + Math.sin(ship.angle) * (ship.radius + 4);
+            const bulletSpeed = 620;
+
+            bullets.push({
+                x: noseX,
+                y: noseY,
+                vx: ship.vx * 0.35 + Math.cos(ship.angle) * bulletSpeed,
+                vy: ship.vy * 0.35 + Math.sin(ship.angle) * bulletSpeed,
+                life: 1.8 // Max hatótáv, egyharmaddal növelve
+            });
+
+            ship.fireCooldown = 0.16;
+            audio.playLaser(false);
+        }
+
+        function fireUfoBullet(ufo) {
+            if (!ufo) return;
+            let aimAngle;
+
+            if (ufo.isSmall && ship && !ship.dead) {
+                // Kis UFO pontosan a játékosra céloz
+                const baseAngle = Math.atan2(ship.y - ufo.y, ship.x - ufo.x);
+                const spread = DIFFICULTIES[currentDifficulty].ufoAccuracy;
+                aimAngle = baseAngle + (Math.random() - 0.5) * spread;
+            } else {
+                // Nagy UFO véletlenszerű irányba lő
+                aimAngle = Math.random() * Math.PI * 2;
+            }
+
+            const speed = 360;
+            ufoBullets.push({
+                x: ufo.x,
+                y: ufo.y,
+                vx: Math.cos(aimAngle) * speed,
+                vy: Math.sin(aimAngle) * speed,
+                life: 1.6
+            });
+            audio.playLaser(true);
+        }
+
+        // --- JÁTÉKOS MEGSEMMISÜLÉSE ---
+        function destroyShip() {
+            if (!ship || ship.dead) return;
+            ship.dead = true;
+            ship.thrusting = false;
+            audio.setThrust(false);
+            audio.playExplosion('large');
+
+            screenShake = 18;
+            screenFlash = 0.45;
+            spawnExplosion(ship.x, ship.y, '#ff7b00', 45, 1.5);
+            spawnExplosion(ship.x, ship.y, '#00f3ff', 25, 1.1);
+
+            lives--;
+            updateLivesHUD();
+
+            if (lives <= 0) {
+                ship.respawnTimer = 1.6;
+            } else {
+                ship.respawnTimer = 2.0;
+            }
+        }
+
+        function tryRespawnShip() {
+            if (lives <= 0) {
+                endGame();
+                return;
+            }
+
+            // Megvárjuk, amíg a pálya közepe viszonylag tiszta lesz
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const danger = asteroids.some(a => dist(a.x, a.y, cx, cy) < a.radius + 95) ||
+                           ufos.some(ufo => dist(ufo.x, ufo.y, cx, cy) < 140);
+
+            if (!danger) {
+                ship = createShip();
+                spawnExplosion(ship.x, ship.y, '#00f3ff', 15, 0.7);
+            } else {
+                ship.respawnTimer = 0.25;
+            }
+        }
+
+        // --- UI FRISSÍTÉS ---
+        function updateScoreHUD() {
+            document.getElementById('hudScore').textContent = score.toString().padStart(6, '0');
+            document.getElementById('hudHighScore').textContent = highScore.toString().padStart(6, '0');
+            document.getElementById('menuHighScore').textContent = highScore.toString().padStart(6, '0');
+        }
+
+        function updateLivesHUD() {
+            const container = document.getElementById('hudLives');
+            container.innerHTML = '';
+            const displayLives = Math.max(0, lives);
+            for (let i = 0; i < displayLives; i++) {
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('viewBox', '0 0 24 24');
+                svg.setAttribute('class', 'w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 drop-shadow-[0_0_6px_rgba(0,243,255,0.8)]');
+                svg.innerHTML = `<polygon points="12,2 20,21 12,17 4,21" fill="rgba(0,243,255,0.2)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
+                container.appendChild(svg);
+            }
+        }
+
+        function setDifficulty(diff) {
+            currentDifficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-pressed', 'false');
+            });
+            document.getElementById(`diff-${diff}`).classList.add('active');
+            document.getElementById(`diff-${diff}`).setAttribute('aria-pressed', 'true');
+        }
+
+        function toggleMouseSteering() {
+            mouse.steeringEnabled = !mouse.steeringEnabled;
+            const label = document.getElementById('hudControlMode');
+            const btn = document.getElementById('btnToggleMouse');
+            if (mouse.steeringEnabled) {
+                label.textContent = 'IRÁNYÍTÁS: EGÉR + BILLENTYŰZET';
+                btn.classList.add('text-cyan-300');
+                btn.classList.remove('text-slate-500');
+            } else {
+                label.textContent = 'IRÁNYÍTÁS: CSAK BILLENTYŰZET';
+                btn.classList.remove('text-cyan-300');
+                btn.classList.add('text-slate-500');
+            }
+        }
+
+        function toggleMute() {
+            audio.init();
+            const isMuted = audio.toggleMute();
+            document.getElementById('iconSoundOn').classList.toggle('hidden', isMuted);
+            document.getElementById('iconSoundOff').classList.toggle('hidden', !isMuted);
+        }
+
+        // --- JÁTÉK ÁLLAPOTVEZÉRLŐK ---
+        function startGame() {
+            audio.init();
+            score = 0;
+            nextExtraLifeScore = 10000;
+            lives = 3;
+            wave = 1;
+            bullets = [];
+            ufoBullets = [];
+            particles = [];
+            floatingTexts = [];
+            shockwaves = [];
+            ufos = [];
+            ufoSpawnTimer = DIFFICULTIES[currentDifficulty].ufoRate;
+
+            ship = createShip();
+            spawnWaveAsteroids();
+
+            gameState = 'PLAYING';
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+
+            if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+                document.getElementById('mobileControls').classList.remove('hidden');
+            }
+
+            document.getElementById('hudWave').textContent = wave.toString().padStart(2, '0');
+            updateScoreHUD();
+            updateLivesHUD();
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                audio.setThrust(false);
+                audio.stopUfoSound();
+                document.getElementById('pauseScreen').classList.remove('hidden');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('pauseScreen').classList.add('hidden');
+            }
+        }
+
+        function returnToMenu() {
+            gameState = 'MENU';
+            audio.setThrust(false);
+            audio.stopUfoSound();
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('mobileControls').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+            updateScoreHUD();
+            // Háttérben lebegő aszteroidák a menühöz
+            if (asteroids.length === 0) spawnWaveAsteroids();
+        }
+
+        function endGame() {
+            gameState = 'GAMEOVER';
+            audio.setThrust(false);
+            audio.stopUfoSound();
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('mobileControls').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+
+            document.getElementById('finalScore').textContent = score.toLocaleString('hu-HU');
+            document.getElementById('finalWave').textContent = wave;
+            document.getElementById('finalHighScore').textContent = highScore.toLocaleString('hu-HU');
+
+            const isNewRecord = score > 0 && score >= highScore;
+            document.getElementById('newRecordBadge').classList.toggle('hidden', !isNewRecord);
+        }
+
+        // --- BEMENETI ESEMÉNYKEZELŐK (EGÉR + BILLENTYŰZET + ÉRINTÉS) ---
+        window.addEventListener('keydown', (e) => {
+            const difficultyByKey = {
+                Digit1: 'cadet',
+                Numpad1: 'cadet',
+                Digit2: 'arcade',
+                Numpad2: 'arcade',
+                Digit3: 'veteran',
+                Numpad3: 'veteran'
+            };
+            const selectedDifficulty = difficultyByKey[e.code];
+            if (gameState === 'MENU' && selectedDifficulty) {
+                e.preventDefault();
+                setDifficulty(selectedDifficulty);
+                document.getElementById('btnStart').focus();
+                return;
+            }
+
+            if (gameState === 'MENU' && ['Enter', 'KeyS', 'KeyJ'].includes(e.code)) {
+                e.preventDefault();
+                startGame();
+                return;
+            }
+
+            keys[e.code] = true;
+
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                if (gameState === 'PLAYING') e.preventDefault();
+            }
+
+            // Ha a játékos a nyilakkal vagy A/D-vel forgat, ideiglenesen átveszi a billentyűzet a forgatást az egértől
+            if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
+                mouse.active = false;
+            }
+
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyH') {
+                triggerHyperspace();
+            }
+            if (e.code === 'KeyP' || e.code === 'Escape') {
+                if (gameState === 'PLAYING' || gameState === 'PAUSED') togglePause();
+            }
+            if (e.code === 'KeyM') {
+                toggleMute();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+            if (mouse.steeringEnabled) {
+                mouse.active = true;
+            }
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            audio.init();
+            if (mouse.steeringEnabled) mouse.active = true;
+
+            if (e.button === 0) {
+                mouse.leftDown = true;
+                firePlayerBullet();
+            } else if (e.button === 2 || e.button === 1) {
+                e.preventDefault();
+                mouse.rightDown = true;
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) mouse.leftDown = false;
+            if (e.button === 2 || e.button === 1) mouse.rightDown = false;
+        });
+
+        // Mobil érintéses gombok bekötése
+        function bindTouchButton(id, keyCode) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; mouse.active = false; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+        }
+        bindTouchButton('touchLeft', 'ArrowLeft');
+        bindTouchButton('touchRight', 'ArrowRight');
+        bindTouchButton('touchThrust', 'ArrowUp');
+        bindTouchButton('touchFire', 'Space');
+
+        // --- FŐ FIZIKAI ÉS JÁTÉKLOGIKA FRISSÍTÉS ---
+        function update(dt) {
+            // Háttér csillagok finom mozgása
+            stars.forEach(s => {
+                s.phase += s.twinkleSpeed * dt;
+                if (ship && !ship.dead && gameState === 'PLAYING') {
+                    s.x -= ship.vx * s.parallax * dt;
+                    s.y -= ship.vy * s.parallax * dt;
+                    wrapPosition(s, 2);
+                }
+            });
+
+            // Képernyő rázkódás és villanás csillapítása
+            if (screenShake > 0) screenShake = Math.max(0, screenShake - 45 * dt);
+            if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - 1.6 * dt);
+
+            // Részecskék frissítése (menü alatt is fut)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.97;
+                p.vy *= 0.97;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Lökéshullámok frissítése
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.radius += (sw.maxRadius - sw.radius) * 8 * dt;
+                sw.life -= 2.4 * dt;
+                if (sw.life <= 0) shockwaves.splice(i, 1);
+            }
+
+            // Lebegő pontszám feliratok
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= 0.95 * dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // Aszteroidák mozgatása (háttérben a menü alatt is!)
+            asteroids.forEach(a => {
+                a.x += a.vx * dt;
+                a.y += a.vy * dt;
+                a.rotation += a.rotSpeed * dt;
+                wrapPosition(a, a.drawRadius + 10);
+            });
+
+            if (gameState !== 'PLAYING') return;
+
+            // --- ÚJ HULLÁM ELLENŐRZÉSE ---
+            if (asteroids.length === 0 && ufos.length === 0) {
+                waveTransitionTimer += dt;
+                if (waveTransitionTimer >= 1.6) {
+                    waveTransitionTimer = 0;
+                    wave++;
+                    document.getElementById('hudWave').textContent = wave.toString().padStart(2, '0');
+                    spawnWaveAsteroids();
+                    floatingTexts.push({
+                        x: canvas.width / 2,
+                        y: canvas.height * 0.35,
+                        text: `HULLÁM ${wave}`,
+                        color: '#00f3ff',
+                        life: 1.5,
+                        vy: -15
+                    });
+                }
+            }
+
+            // --- JÁTÉKOS ŰRHAJÓ MOZGÁS ÉS IRÁNYÍTÁS ---
+            if (ship) {
+                if (ship.dead) {
+                    ship.respawnTimer -= dt;
+                    if (ship.respawnTimer <= 0) {
+                        tryRespawnShip();
+                    }
+                } else {
+                    if (ship.invulnerable > 0) ship.invulnerable -= dt;
+                    if (ship.fireCooldown > 0) ship.fireCooldown -= dt;
+                    if (ship.hyperCooldown > 0) {
+                        ship.hyperCooldown = Math.max(0, ship.hyperCooldown - dt);
+                    }
+
+                    // Hipertér HUD sáv frissítése
+                    const hyperRatio = 1 - (ship.hyperCooldown / ship.hyperMaxCooldown);
+                    document.getElementById('hyperBar').style.width = `${hyperRatio * 100}%`;
+                    document.getElementById('hyperDot').style.opacity = hyperRatio >= 1 ? '1' : '0.2';
+
+                    // Forgatás (Billentyűzet vagy Egér)
+                    const rotSpeed = 4.6;
+                    if (keys['ArrowLeft'] || keys['KeyA']) {
+                        ship.angle -= rotSpeed * dt;
+                    }
+                    if (keys['ArrowRight'] || keys['KeyD']) {
+                        ship.angle += rotSpeed * dt;
+                    }
+
+                    if (mouse.steeringEnabled && mouse.active) {
+                        const targetAngle = Math.atan2(mouse.y - ship.y, mouse.x - ship.x);
+                        const diff = normalizeAngle(targetAngle - ship.angle);
+                        // Sima, reszponzív fordulás az egér irányába
+                        ship.angle += diff * Math.min(1, 14 * dt);
+                    }
+
+                    // Gyorsítás (Thrust)
+                    const isThrusting = keys['ArrowUp'] || keys['KeyW'] || mouse.rightDown;
+                    ship.thrusting = isThrusting;
+                    audio.setThrust(isThrusting);
+
+                    if (isThrusting) {
+                        const accel = 440;
+                        ship.vx += Math.cos(ship.angle) * accel * dt;
+                        ship.vy += Math.sin(ship.angle) * accel * dt;
+
+                        // Hajtómű részecskenyomvonal
+                        if (Math.random() < 0.75) {
+                            const backAngle = ship.angle + Math.PI + (Math.random() - 0.5) * 0.45;
+                            const exhaustX = ship.x - Math.cos(ship.angle) * 14;
+                            const exhaustY = ship.y - Math.sin(ship.angle) * 14;
+                            particles.push({
+                                x: exhaustX,
+                                y: exhaustY,
+                                vx: ship.vx * 0.2 + Math.cos(backAngle) * (130 + Math.random() * 80),
+                                vy: ship.vy * 0.2 + Math.sin(backAngle) * (130 + Math.random() * 80),
+                                life: 0.28,
+                                maxLife: 0.28,
+                                color: Math.random() < 0.5 ? '#ff7b00' : '#00f3ff',
+                                size: Math.random() * 2.4 + 1.2
+                            });
+                        }
+                    }
+
+                    // Maximális sebesség korlátozása
+                    const maxSpeed = 520;
+                    const currSpeed = Math.hypot(ship.vx, ship.vy);
+                    if (currSpeed > maxSpeed) {
+                        ship.vx = (ship.vx / currSpeed) * maxSpeed;
+                        ship.vy = (ship.vy / currSpeed) * maxSpeed;
+                    }
+
+                    ship.x += ship.vx * dt;
+                    ship.y += ship.vy * dt;
+                    wrapPosition(ship, ship.radius);
+
+                    // Folyamatos tüzelés nyomva tartott gombbal
+                    if (keys['Space'] || mouse.leftDown) {
+                        firePlayerBullet();
+                    }
+                }
+            }
+
+            // --- JÁTÉKOS LÖVEDÉKEK FRISSÍTÉSE ---
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.life -= dt;
+                wrapPosition(b, 4);
+
+                if (b.life <= 0) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                // Ütközés aszteroidákkal
+                let hit = false;
+                for (let j = asteroids.length - 1; j >= 0; j--) {
+                    const a = asteroids[j];
+                    if (dist(b.x, b.y, a.x, a.y) < a.radius) {
+                        hit = true;
+                        bullets.splice(i, 1);
+                        splitAsteroid(j);
+                        break;
+                    }
+                }
+                if (hit) continue;
+
+                // Ütközés UFO-val
+                for (let j = ufos.length - 1; j >= 0; j--) {
+                    const ufo = ufos[j];
+                    if (dist(b.x, b.y, ufo.x, ufo.y) < ufo.radius + 4) {
+                        bullets.splice(i, 1);
+                        ufos.splice(j, 1);
+                        const pts = ufo.isSmall ? 1000 : 200;
+                        addScore(pts, ufo.x, ufo.y, '#ff007f');
+                        audio.playExplosion('medium');
+                        screenShake = 10;
+                        spawnExplosion(ufo.x, ufo.y, '#ff007f', 32, 1.2);
+                        if (ufos.length === 0) audio.stopUfoSound();
+                        ufoSpawnTimer = DIFFICULTIES[currentDifficulty].ufoRate;
+                        break;
+                    }
+                }
+            }
+
+            // --- ELLENSÉGES UFO FRISSÍTÉSE ---
+            if (ufos.length < wave) {
+                ufoSpawnTimer -= dt;
+                if (ufoSpawnTimer <= 0 && asteroids.length > 0) {
+                    const missingUfos = wave - ufos.length;
+                    for (let i = 0; i < missingUfos; i++) {
+                        spawnUfo();
+                    }
+                    ufoSpawnTimer = DIFFICULTIES[currentDifficulty].ufoRate;
+                }
+            }
+
+            for (let i = ufos.length - 1; i >= 0; i--) {
+                const ufo = ufos[i];
+                ufo.x += ufo.vx * dt;
+                ufo.y += ufo.vy * dt;
+
+                // Függőleges irányváltás időnként
+                ufo.dirChangeTimer -= dt;
+                if (ufo.dirChangeTimer <= 0) {
+                    ufo.dirChangeTimer = 1.2 + Math.random() * 1.4;
+                    const choice = Math.floor(Math.random() * 3) - 1; // -1, 0, 1
+                    ufo.vy = choice * Math.abs(ufo.vx) * 0.65;
+                }
+
+                // Függőleges képernyő-áttekeredés, vízszintesen kimegy a képernyőről
+                if (ufo.y < 0) ufo.y = canvas.height;
+                if (ufo.y > canvas.height) ufo.y = 0;
+
+                // UFO tüzelés
+                ufo.fireTimer -= dt;
+                if (ufo.fireTimer <= 0) {
+                    ufo.fireTimer = ufo.isSmall ? 1.05 : 1.65;
+                    fireUfoBullet(ufo);
+                }
+
+                // Ha elhagyta a képernyőt
+                if (ufo.x < -60 || ufo.x > canvas.width + 60) {
+                    ufos.splice(i, 1);
+                    if (ufos.length === 0) audio.stopUfoSound();
+                    ufoSpawnTimer = DIFFICULTIES[currentDifficulty].ufoRate;
+                }
+            }
+            if (ufos.length > 0) {
+                audio.updateUfoSound(true, ufos.some(ufo => ufo.isSmall));
+            } else {
+                audio.updateUfoSound(false, false);
+            }
+
+            // --- UFO LÖVEDÉKEK FRISSÍTÉSE ---
+            for (let i = ufoBullets.length - 1; i >= 0; i--) {
+                const ub = ufoBullets[i];
+                ub.x += ub.vx * dt;
+                ub.y += ub.vy * dt;
+                ub.life -= dt;
+                wrapPosition(ub, 4);
+
+                if (ub.life <= 0) {
+                    ufoBullets.splice(i, 1);
+                    continue;
+                }
+
+                // Játékos eltalálása
+                if (ship && !ship.dead && ship.invulnerable <= 0) {
+                    if (dist(ub.x, ub.y, ship.x, ship.y) < ship.radius) {
+                        ufoBullets.splice(i, 1);
+                        destroyShip();
+                        continue;
+                    }
+                }
+
+                // UFO lövedéke is szétlőheti az aszteroidákat (1979-es szabály!)
+                for (let j = asteroids.length - 1; j >= 0; j--) {
+                    const a = asteroids[j];
+                    if (dist(ub.x, ub.y, a.x, a.y) < a.radius) {
+                        ufoBullets.splice(i, 1);
+                        splitAsteroid(j, false);
+                        break;
+                    }
+                }
+            }
+
+            // --- JÁTÉKOS ÜTKÖZÉSE ASZTEROIDÁKKAL ÉS UFO-VAL ---
+            if (ship && !ship.dead && ship.invulnerable <= 0) {
+                for (let i = asteroids.length - 1; i >= 0; i--) {
+                    const a = asteroids[i];
+                    if (dist(ship.x, ship.y, a.x, a.y) < ship.radius + a.radius - 4) {
+                        splitAsteroid(i, true);
+                        destroyShip();
+                        break;
+                    }
+                }
+
+                if (!ship.dead) {
+                    for (let i = ufos.length - 1; i >= 0; i--) {
+                        const ufo = ufos[i];
+                        if (dist(ship.x, ship.y, ufo.x, ufo.y) < ship.radius + ufo.radius) {
+                            spawnExplosion(ufo.x, ufo.y, '#ff007f', 28, 1.1);
+                            ufos.splice(i, 1);
+                            if (ufos.length === 0) audio.stopUfoSound();
+                            destroyShip();
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        function splitAsteroid(index, awardPoints = true) {
+            const a = asteroids[index];
+            asteroids.splice(index, 1);
+
+            const pointsMap = { 3: 20, 2: 50, 1: 100 };
+            const sizeNameMap = { 3: 'large', 2: 'medium', 1: 'small' };
+
+            if (awardPoints) {
+                addScore(pointsMap[a.sizeClass], a.x, a.y, a.color);
+            }
+
+            audio.playExplosion(sizeNameMap[a.sizeClass]);
+            screenShake = Math.max(screenShake, a.sizeClass * 2.8);
+            spawnExplosion(a.x, a.y, a.color, a.sizeClass * 9 + 6, a.sizeClass * 0.35 + 0.4);
+
+            // Kettétörés kisebb darabokra
+            if (a.sizeClass > 1) {
+                const nextClass = a.sizeClass - 1;
+                asteroids.push(createAsteroid(a.x, a.y, nextClass));
+                asteroids.push(createAsteroid(a.x, a.y, nextClass));
+            }
+        }
+
+        // --- NEON VEKTOR RENDERELÉS ---
+        function draw() {
+            // Mélyűr háttér törlése
+            ctx.fillStyle = '#04060d';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Finom háttér köd / gradiens
+            const bgGrad = ctx.createRadialGradient(
+                canvas.width * 0.5, canvas.height * 0.5, 50,
+                canvas.width * 0.5, canvas.height * 0.5, Math.max(canvas.width, canvas.height) * 0.75
+            );
+            bgGrad.addColorStop(0, '#0a1124');
+            bgGrad.addColorStop(1, '#03050a');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+
+            // Kamera rázkódás alkalmazása
+            if (screenShake > 0.2) {
+                const sx = (Math.random() - 0.5) * screenShake;
+                const sy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            // 1. Csillagos háttér
+            stars.forEach(s => {
+                const alpha = s.alpha * (0.65 + 0.35 * Math.sin(s.phase));
+                ctx.fillStyle = s.color;
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // 2. Egér célkereszt (ha aktív az egér irányítás játék közben)
+            if (gameState === 'PLAYING' && mouse.steeringEnabled && mouse.active && ship && !ship.dead) {
+                drawTargetReticle(mouse.x, mouse.y);
+            }
+
+            // 3. Lökéshullámok (Shockwaves)
+            shockwaves.forEach(sw => {
+                ctx.save();
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = Math.max(0, sw.life * 0.6);
+                ctx.lineWidth = 2;
+                ctx.shadowColor = sw.color;
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // 4. Részecskék
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 5. Aszteroidák kirajzolása
+            asteroids.forEach(a => drawAsteroid(a));
+
+            // 6. Ellenséges UFO
+            ufos.forEach(ufo => drawUfo(ufo));
+
+            // 7. Lövedékek (Játékos és UFO)
+            bullets.forEach(b => {
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#00f3ff';
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            ufoBullets.forEach(ub => {
+                ctx.save();
+                ctx.fillStyle = '#ffe4e6';
+                ctx.shadowColor = '#ff007f';
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.arc(ub.x, ub.y, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 8. Játékos űrhajója
+            if (ship && !ship.dead && gameState === 'PLAYING') {
+                drawShip(ship);
+            }
+
+            // 9. Lebegő pontszám feliratok
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = '700 15px "Orbitron", sans-serif';
+                ctx.fillStyle = ft.color;
+                ctx.shadowColor = ft.color;
+                ctx.shadowBlur = 10;
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+
+            // Képernyő villanás robbanáskor / hipertér ugráskor
+            if (screenFlash > 0) {
+                ctx.fillStyle = `rgba(0, 243, 255, ${screenFlash * 0.28})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function drawShip(s) {
+            // Villogás sérthetetlenség idején
+            if (s.invulnerable > 0 && Math.floor(s.invulnerable * 12) % 2 === 0) {
+                return;
+            }
+
+            ctx.save();
+            ctx.translate(s.x, s.y);
+
+            // Pajzs aura sérthetetlenség idején
+            if (s.invulnerable > 0) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(0, 243, 255, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.arc(0, 0, s.radius + 9, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.rotate(s.angle);
+
+            // Hajtómű láng
+            if (s.thrusting) {
+                const flameLen = 14 + Math.random() * 14;
+                ctx.save();
+                ctx.strokeStyle = '#ff7b00';
+                ctx.fillStyle = 'rgba(255, 123, 0, 0.45)';
+                ctx.shadowColor = '#ff7b00';
+                ctx.shadowBlur = 16;
+                ctx.lineWidth = 2;
+
+                ctx.beginPath();
+                ctx.moveTo(-10, -5);
+                ctx.lineTo(-10 - flameLen, 0);
+                ctx.lineTo(-10, 5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Klasszikus 1979-es háromszög vektorhajó modern neon ragyogással
+            ctx.strokeStyle = '#00f3ff';
+            ctx.fillStyle = 'rgba(0, 243, 255, 0.14)';
+            ctx.shadowColor = '#00f3ff';
+            ctx.shadowBlur = 15;
+            ctx.lineWidth = 2.2;
+            ctx.lineJoin = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(18, 0);      // Orr
+            ctx.lineTo(-13, 11);    // Jobb szárny
+            ctx.lineTo(-8, 0);      // Hátsó bevágás
+            ctx.lineTo(-13, -11);   // Bal szárny
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Pilótafülke fény
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(3, 0, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawAsteroid(a) {
+            ctx.save();
+            ctx.translate(a.x, a.y);
+            ctx.rotate(a.rotation);
+
+            ctx.strokeStyle = a.color;
+            ctx.fillStyle = 'rgba(10, 22, 45, 0.55)';
+            ctx.shadowColor = a.color;
+            ctx.shadowBlur = 12;
+            ctx.lineWidth = 2;
+            ctx.lineJoin = 'round';
+
+            ctx.beginPath();
+            a.vertices.forEach((v, idx) => {
+                const vx = Math.cos(v.angle) * v.dist;
+                const vy = Math.sin(v.angle) * v.dist;
+                if (idx === 0) ctx.moveTo(vx, vy);
+                else ctx.lineTo(vx, vy);
+            });
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawUfo(u) {
+            ctx.save();
+            ctx.translate(u.x, u.y);
+            const r = u.radius;
+
+            ctx.strokeStyle = '#ff007f';
+            ctx.fillStyle = 'rgba(255, 0, 127, 0.18)';
+            ctx.shadowColor = '#ff007f';
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 2;
+            ctx.lineJoin = 'round';
+
+            // Alsó és középső csészealj test
+            ctx.beginPath();
+            ctx.moveTo(-r, 0);
+            ctx.lineTo(-r * 0.55, r * 0.45);
+            ctx.lineTo(r * 0.55, r * 0.45);
+            ctx.lineTo(r, 0);
+            ctx.lineTo(r * 0.5, -r * 0.35);
+            ctx.lineTo(-r * 0.5, -r * 0.35);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Középső horizontális vonal
+            ctx.beginPath();
+            ctx.moveTo(-r, 0);
+            ctx.lineTo(r, 0);
+            ctx.stroke();
+
+            // Felső kupola
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.42, -r * 0.35);
+            ctx.lineTo(-r * 0.22, -r * 0.72);
+            ctx.lineTo(r * 0.22, -r * 0.72);
+            ctx.lineTo(r * 0.42, -r * 0.35);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawTargetReticle(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.strokeStyle = 'rgba(0, 243, 255, 0.45)';
+            ctx.lineWidth = 1.2;
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Kis célkereszt vonalak
+            ctx.beginPath();
+            ctx.moveTo(-16, 0); ctx.lineTo(-7, 0);
+            ctx.moveTo(7, 0);   ctx.lineTo(16, 0);
+            ctx.moveTo(0, -16); ctx.lineTo(0, -7);
+            ctx.moveTo(0, 7);   ctx.lineTo(0, 16);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // --- FŐ JÁTÉKCIKLUS (ANIMATION LOOP) ---
+        let lastTime = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000); // Delta time max 50ms a stabil fizikáért
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Indítás az ablak betöltésekor
+        window.onload = function () {
+            updateScoreHUD();
+            spawnWaveAsteroids(); // Látványos háttér-aszteroidák a kezdőképernyő mögött
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

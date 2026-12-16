@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUNCHBACK</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090e18'/%3E%3Cpath d='M12 53V28l9-10 9 10v-8l9-10 9 10v33z' fill='%231a2a3c' stroke='%23f5c76b' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M25 53V39a7 7 0 0 1 14 0v14M18 29h6m16-6h5' fill='none' stroke='%23f5c76b' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#090e18;--panel:#111b2b;--line:#263750;--gold:#f5c76b;--muted:#91a2ba;--cyan:#6de1d2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#263b59 0,#101a2a 42%,#080d16 100%);color:#edf3ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;display:flex;justify-content:center;align-items:center;padding:26px}
+.shell{width:min(1100px,100%)}header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px}.brand{display:flex;align-items:center;gap:13px}.crest{width:48px;height:48px;border:1px solid #816a3d;border-radius:14px;background:linear-gradient(145deg,#3a2b20,#171c27);display:grid;place-items:center;font-size:25px;box-shadow:0 8px 24px #0006}.eyebrow{font-size:10px;letter-spacing:.28em;color:var(--gold);font-weight:800}.brand h1{font-size:clamp(21px,4vw,30px);letter-spacing:.08em;margin:2px 0 0}.brand h1 span{color:var(--gold)}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:8px 12px;border-radius:99px}
+.panel{background:linear-gradient(180deg,#121e30ed,#0d1625f2);border:1px solid #2a3a52;border-radius:22px;overflow:hidden;box-shadow:0 24px 80px #0008}.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#283950;border-bottom:1px solid #31435c}.stat{background:#111b2b;padding:13px 18px}.stat small{display:block;color:#8ea1bb;font-size:10px;letter-spacing:.16em;font-weight:800}.stat strong{display:block;margin-top:4px;font-size:21px;font-variant-numeric:tabular-nums}.stat strong.gold{color:var(--gold)}
+.stage{position:relative;background:#0a1322;padding:12px}.canvas-wrap{position:relative;border-radius:12px;overflow:hidden;border:1px solid #35445b;background:#101b2c}canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;touch-action:none}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,#07101bd9,#101a2bcf);text-align:center;padding:22px}.overlay.hidden{display:none}.modal{max-width:490px}.modal .icon{font-size:46px;margin-bottom:6px;filter:drop-shadow(0 5px 12px #0008)}.modal h2{font-size:clamp(25px,5vw,40px);margin:0 0 8px;letter-spacing:.04em}.modal p{color:#b4c1d3;line-height:1.6;margin:0 auto 18px}.btn{border:0;border-radius:12px;padding:12px 21px;background:linear-gradient(135deg,#f6d58a,#d69b42);color:#24190c;font-weight:900;letter-spacing:.08em;cursor:pointer;box-shadow:0 6px 20px #d99e3e44}.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}.btn.secondary{background:#1c2b40;color:#e7eefb;border:1px solid #3a4d68;box-shadow:none}
+.below{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px 18px 17px;flex-wrap:wrap}.tips{display:flex;gap:15px;flex-wrap:wrap;color:#9fb0c7;font-size:12px}.key{display:inline-grid;place-items:center;min-width:25px;height:24px;padding:0 6px;border:1px solid #40536e;border-bottom-width:3px;border-radius:6px;color:#e9f0fb;font-weight:800;margin-right:5px}.actions{display:flex;gap:9px}.mobile-controls{display:none;gap:10px;justify-content:center;padding:0 16px 17px}.touch{width:64px;height:48px;border:1px solid #3b506d;background:#17263a;color:#fff;border-radius:12px;font-size:19px;font-weight:800;touch-action:none}.touch.jump{width:108px;background:#49391f;border-color:#8e713f;color:#ffda91}
+footer{display:flex;justify-content:space-between;gap:12px;color:#71839c;font-size:11px;margin:13px 4px 0;flex-wrap:wrap}
+@media(max-width:650px){body{padding:12px}.tag{display:none}.hud{grid-template-columns:repeat(4,1fr)}.stat{padding:10px 8px}.stat small{font-size:8px}.stat strong{font-size:17px}.stage{padding:7px}.below{padding:12px}.tips{font-size:11px;gap:8px}.mobile-controls{display:flex}.actions .btn{padding:10px 13px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><div class="brand"><div class="crest">🔔</div><div><div class="eyebrow">ARCADE CLASSICS · 1983</div><h1>HUNCHBACK</h1></div></div><div class="tag">MODERN RETRO EDITION</div></header>
+<main class="panel">
+ <section class="hud">
+  <div class="stat"><small>SCORE</small><strong id="score">000000</strong></div>
+  <div class="stat"><small>STAGE</small><strong id="stage">01 / 05</strong></div>
+  <div class="stat"><small>LIVES</small><strong id="lives" class="gold">♥ ♥ ♥</strong></div>
+  <div class="stat"><small>BEST</small><strong id="best">000000</strong></div>
+ </section>
+ <div class="stage"><div class="canvas-wrap">
+  <canvas id="game" width="960" height="540" aria-label="Hunchback játékmező"></canvas>
+  <div class="overlay" id="overlay"><div class="modal"><div class="icon">🏰</div><h2 id="ovTitle">THE BELLS! THE BELLS!</h2><p id="ovText">Vezesd Quasimodót a várfalon át, kerüld el a veszélyeket <br>és érd el a harangtornyot, hogy megmentsd Esmeraldát!</p><button class="btn" id="startBtn">JÁTÉK INDÍTÁSA</button></div></div>
+ </div></div>
+ <div class="below"><div class="tips"><span><b class="key">←</b><b class="key">→</b> Mozgás</span><span><b class="key">SPACE</b> Ugrás / Elengedés</span><span><b class="key">↓</b> Lehajolás</span><span><b class="key">P</b> Szünet</span></div><div class="actions"><button class="btn secondary" id="restartBtn">↻ Újrakezdés</button><button class="btn secondary" id="soundBtn">♫ Hang: be</button></div></div>
+ <div class="mobile-controls"><button class="touch" data-key="left">◀</button><button class="touch" data-key="down">▼</button><button class="touch jump" data-key="jump">UGRÁS</button><button class="touch" data-key="right">▶</button></div>
+</main>
+<footer><span>INSPIRÁLTA: HUNCHBACK · 1983</span></footer>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+const $=id=>document.getElementById(id);
+let state='title',score=0,lives=3,level=1,best=+(localStorage.getItem('hunchbackBest')||0),frame=0,player,obstacles=[],projectiles=[],particles=[],guard=0,screenTime=0,keys={},sound=true,audio=null;
+$('best').textContent=String(best).padStart(6,'0');
+const rand=(a,b)=>a+Math.random()*(b-a);
+function beep(freq=440,dur=.08,type='square'){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function hud(){$('score').textContent=String(score).padStart(6,'0');$('stage').textContent=String(level).padStart(2,'0')+' / 05';$('lives').textContent='♥ '.repeat(lives).trim()||'—';$('best').textContent=String(best).padStart(6,'0')}
+function makeLevel(){
+ player={x:90,y:376,vy:0,w:34,h:54,onGround:true,duck:false,inv:70,onRope:null,ropeCooldown:0};
+ obstacles=[];projectiles=[];particles=[];guard=0;screenTime=0;
+ const types=level===1?['fire','pit']:level===2?['pit','spear','fire']:level===3?['spear','arrow','pit']:level===4?['fire','spear','arrow','pit']:['pit','spear','arrow','fire','spear'];
+ let positions=level===1?[360,590]:[260,420,590,740];
+ types.forEach((t,i)=>{
+  let x=positions[i]??(230+i*135);
+  obstacles.push({
+   type:t,
+   x,
+   y:t==='fire'?414:t==='pit'?435:390,
+   w:t==='pit'?115:t==='spear'?48:34,
+   h:t==='pit'?22:t==='spear'?70:30,
+   phase:rand(0,6)
+  });
+ });
+}
+function start(){score=0;lives=3;level=1;makeLevel();state='playing';$('overlay').classList.add('hidden');hud();beep(660,.12)}
+function showOverlay(title,text,button){$('ovTitle').textContent=title;$('ovText').textContent=text;$('startBtn').textContent=button;$('overlay').classList.remove('hidden')}
+function jump(){
+ if(state!=='playing')return;
+ if(player.onRope){
+  let swingVel = Math.cos(frame * 0.045 + player.onRope.phase) * 3.5;
+  player.onRope = null;
+  player.ropeCooldown = 25;
+  player.vy = -12.5;
+  player.vxJump = (keys.left ? -3.5 : 4.2) + swingVel * 0.5;
+  player.onGround = false;
+  beep(360,.08);
+  return;
+ }
+ if(player.onGround){
+  player.vy=-14.2;
+  player.vxJump=0;
+  player.onGround=false;
+  beep(300,.07);
+ }
+}
+function loseLife(){if(player.inv>0)return;lives--;beep(120,.28,'sawtooth');for(let i=0;i<18;i++)particles.push({x:player.x+16,y:player.y+20,vx:rand(-4,4),vy:rand(-6,2),life:35,color:'#f5bd62'});if(lives<=0){state='over';showOverlay('VÉGE A JÁTÉKNAK','Quasimodo most nem jutott el Esmeraldához. Próbáld újra – a következő nekifutás sikerülhet!','ÚJ JÁTÉK')}else{makeLevel();player.inv=100;hud()}}
+function nextLevel(){score+=500+Math.max(0,1200-screenTime)*2;beep(880,.18);for(let i=0;i<28;i++)particles.push({x:850,y:250,vx:rand(-5,2),vy:rand(-6,5),life:45,color:'#f6d27e'});if(level===5){state='won';best=Math.max(best,score);localStorage.setItem('hunchbackBest',best);hud();showOverlay('ESMERALDA MEGMENEKÜLT!','Sikeresen végigjutottál a várfalakon! A harangok érted szólnak. Újra nekivághatsz egy gyorsabb körnek.','ÚJRAJÁTSZÁS');return}level++;makeLevel();hud()}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function getRopeTip(o){
+ let anchorX = o.x + o.w / 2;
+ let anchorY = 170;
+ let swingX = Math.sin(frame * 0.045 + o.phase) * 58;
+ let tipX = anchorX + swingX;
+ let tipY = 315;
+ return {anchorX, anchorY, tipX, tipY};
+}
+function drawBackground(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#111d34');g.addColorStop(.65,'#263750');g.addColorStop(1,'#111a29');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#f5dca5';ctx.beginPath();ctx.arc(790,92,35,0,Math.PI*2);ctx.fill();ctx.fillStyle='#18243a';ctx.beginPath();ctx.arc(805,82,33,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<38;i++){let x=(i*137)%W,y=(i*71)%260;ctx.fillStyle='rgba(230,239,255,.45)';ctx.fillRect(x,y,2,2)}
+ for(let i=0;i<6;i++){let x=i*190-35;rect(x,205,105,220,'#1a2940');rect(x+18,160,70,50,'#1a2940');rect(x+27,135,52,28,'#1a2940');for(let j=0;j<3;j++)rect(x+20+j*27,250,12,30,'#0b1424')}
+ rect(0,430,W,110,'#6c5946');rect(0,430,W,9,'#b19a70');for(let x=0;x<W;x+=64){rect(x,440,4,90,'#493e36');rect(x+31,470,32,4,'#8b7355')}
+ for(let x=0;x<W;x+=90){rect(x,404,42,28,'#8b755a');rect(x+7,398,28,8,'#b39a70')}
+ rect(855,180,80,250,'#5c4b40');rect(845,165,100,22,'#9b805d');for(let x=855;x<940;x+=25)rect(x,146,12,22,'#9b805d');rect(884,220,20,32,'#17243a');
+}
+function drawPlayer(){let x=player.x,y=player.y+(player.duck && !player.onRope?20:0);ctx.save();if(player.inv>0&&Math.floor(frame/5)%2===0)ctx.globalAlpha=.45;
+ if(player.onGround){ctx.fillStyle='#070b12aa';ctx.beginPath();ctx.ellipse(x+17,432,22,5,0,0,Math.PI*2);ctx.fill();}
+ rect(x+7,y+37,9,17,'#493c30');rect(x+20,y+37,9,17,'#493c30');rect(x+5,y+18,26,25,'#4d9a68');rect(x+2,y+24,8,17,'#3e8058');
+ if(player.onRope){
+  rect(x+11,y-2,7,22,'#c98e66');rect(x+18,y-2,7,22,'#c98e66');
+ }else{
+  rect(x,y+23,8,17,'#c98e66');rect(x+28,y+23,8,17,'#c98e66');
+ }
+ ctx.fillStyle='#d9a27a';ctx.beginPath();ctx.arc(x+19,y+11,12,0,Math.PI*2);ctx.fill();rect(x+7,y+1,23,5,'#397b58');rect(x+11,y-4,17,8,'#397b58');
+ rect(x+24,y+10,3,3,'#1b2029');rect(x+27,y+17,6,3,'#f0c1a0');
+ rect(x+7,y+37,24,4,'#d7b15d');ctx.restore()}
+function drawBell(){ctx.save();ctx.translate(895,126);ctx.fillStyle='#f6cf73';ctx.beginPath();ctx.arc(0,8,21,Math.PI,0);ctx.lineTo(22,27);ctx.lineTo(-22,27);ctx.closePath();ctx.fill();rect(-25,31,50,5,'#d39c43');ctx.strokeStyle='#e9c778';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(0,-23);ctx.stroke();ctx.fillStyle='#fff1bb';ctx.beginPath();ctx.arc(0,27,5,0,Math.PI*2);ctx.fill();ctx.restore()}
+function drawObstacles(){obstacles.forEach(o=>{if(o.type==='pit'){
+ rect(o.x,430,o.w,110,'#080d17');
+ let flames = Math.floor(o.w / 19);
+ for(let i=0;i<flames;i++){
+  ctx.fillStyle=`rgba(255,${80+i*15},25,${.55+Math.sin(frame*.14+i)*.25})`;
+  ctx.beginPath();
+  ctx.moveTo(o.x+i*19,430);
+  ctx.lineTo(o.x+10+i*19,396+Math.sin(frame*.14+i)*9);
+  ctx.lineTo(o.x+20+i*19,430);
+  ctx.fill();
+ }
+ ctx.strokeStyle='#d48b42';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(o.x,430);ctx.lineTo(o.x+o.w,430);ctx.stroke();
+ let rope = getRopeTip(o);
+ ctx.strokeStyle='#c7a56c';ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(rope.anchorX,rope.anchorY);ctx.lineTo(rope.tipX,rope.tipY);ctx.stroke();
+ ctx.fillStyle='#f5c76b';ctx.beginPath();ctx.arc(rope.tipX,rope.tipY,7,0,Math.PI*2);ctx.fill();
+ }else if(o.type==='spear'){
+  // Felfelé mutató lándzsát tartó Őr a várfalon
+  let gx = o.x + 8;
+  let gy = 382;
+  let sy = 365 + Math.sin(frame * .1 + o.phase) * 22;
+
+  // Árnyék a falon
+  ctx.fillStyle = '#070b1288';
+  ctx.beginPath();
+  ctx.ellipse(gx + 14, 431, 16, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Őr lábai és tunikája
+  rect(gx + 4, gy + 34, 7, 14, '#362c25');
+  rect(gx + 16, gy + 34, 7, 14, '#362c25');
+  rect(gx + 2, gy + 14, 23, 22, '#9a3e32'); // vörös-barna őr zubbony
+  rect(gx + 2, gy + 29, 23, 4, '#d2b67b');  // öv
+
+  // Őr feje és sisakja (balra, Quasimodo felé néz)
+  ctx.fillStyle = '#d49b72';
+  ctx.beginPath();
+  ctx.arc(gx + 13, gy + 7, 9, 0, Math.PI * 2);
+  ctx.fill();
+  rect(gx + 6, gy + 6, 3, 3, '#1b2029');   // szem
+  // Fém sisak taréjjal
+  ctx.fillStyle = '#aeb6bf';
+  ctx.beginPath();
+  ctx.arc(gx + 13, gy + 5, 9.5, Math.PI, 0);
+  ctx.fill();
+  rect(gx + 3, gy + 3, 21, 3, '#8c96a0');
+  rect(gx + 11, gy - 7, 4, 4, '#d9534f');  // sisakforgó
+
+  // Őr karjai, ahogy a lándzsát tartja
+  rect(gx - 2, gy + 17, 10, 6, '#b87952');
+  rect(gx + 18, gy + 19, 8, 6, '#b87952');
+
+  // Felfelé mutató lándzsa az őr kezében
+  let spearX = gx + 1;
+  rect(spearX, sy, 4, 62, '#c6cbd0'); // lándzsanyél
+  ctx.fillStyle = '#eef2f5';
+  ctx.beginPath();
+  ctx.moveTo(spearX + 2, sy - 11);
+  ctx.lineTo(spearX - 4, sy + 2);
+  ctx.lineTo(spearX + 8, sy + 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Elülső kézfej, ami szorítja a lándzsát
+  rect(spearX - 2, gy + 16, 8, 6, '#d49b72');
+ }else if(o.type==='fire'){ctx.fillStyle='#ff9b3d';ctx.beginPath();ctx.moveTo(o.x,o.y+25);ctx.quadraticCurveTo(o.x-9,o.y+5,o.x+12,o.y-9);ctx.quadraticCurveTo(o.x+28,o.y+4,o.x+30,o.y+25);ctx.fill();ctx.fillStyle='#ffe18a';ctx.beginPath();ctx.moveTo(o.x+9,o.y+25);ctx.quadraticCurveTo(o.x+6,o.y+8,o.x+18,o.y+4);ctx.quadraticCurveTo(o.x+25,o.y+15,o.x+23,o.y+25);ctx.fill()}
+ else if(o.type==='arrow'){rect(o.x,o.y,48,5,'#c7cbd0');ctx.fillStyle='#dce2e7';ctx.beginPath();ctx.moveTo(o.x+48,o.y+2);ctx.lineTo(o.x+38,o.y-5);ctx.lineTo(o.x+38,o.y+9);ctx.fill()}})}
+function drawGuard(){let gy=430-guard*.72;rect(20,gy,20,35,'#8c493d');rect(17,gy-12,26,15,'#b87952');rect(20,gy-15,20,5,'#d2b67b');rect(34,gy+8,6,17,'#d2b67b');}
+function update(){if(state!=='playing')return;frame++;screenTime++;
+ if(player.ropeCooldown>0)player.ropeCooldown--;
+ if(player.inv>0)player.inv--;
+
+ if(player.onRope){
+  let rope = getRopeTip(player.onRope);
+  player.x = rope.tipX - 17;
+  player.y = rope.tipY - 4;
+  player.vy = 0;
+  player.onGround = false;
+  player.duck = false;
+ }else{
+  player.duck=!!keys.down;
+  if(keys.left)player.x-=4.1;
+  if(keys.right)player.x+=4.1;
+  if(player.vxJump){player.x+=player.vxJump;player.vxJump*=0.94;if(Math.abs(player.vxJump)<0.1)player.vxJump=0;}
+  player.x=Math.max(8,Math.min(905,player.x));
+  player.vy+=.68;player.y+=player.vy;
+  if(player.y+54>=430){player.y=376;player.vy=0;player.onGround=true;player.vxJump=0;}else player.onGround=false;
+
+  if(!player.onGround && player.ropeCooldown<=0){
+   obstacles.forEach(o=>{
+    if(o.type==='pit' && !player.onRope){
+     let rope = getRopeTip(o);
+     let pCenterX = player.x + 17;
+     let pHandsY = player.y + 8;
+     if(Math.abs(pCenterX - rope.tipX) < 28 && Math.abs(pHandsY - rope.tipY) < 34){
+      player.onRope = o;
+      player.vxJump = 0;
+      beep(520, .06);
+     }
+    }
+   });
+  }
+ }
+ 
+ if(frame%Math.max(55,110-level*9)===0){
+  let fromLeft=Math.random()>.65;
+  projectiles.push({
+   x:fromLeft?-30:990,
+   y:rand(315,388),
+   vx:(fromLeft?1:-1)*(4.2+level*.35),
+   type:Math.random()>.35?'arrow':'fire'
+  });
+ }
+ projectiles.forEach(p=>p.x+=p.vx);
+ projectiles=projectiles.filter(p=>p.x>-60&&p.x<1020);
+ 
+ let pBox = {x: player.x + 6, y: player.y + (player.duck && !player.onRope ? 25 : 6), w: 22, h: player.duck && !player.onRope ? 29 : 48};
+ 
+ projectiles.forEach(p=>{
+  let pSize = p.type === 'arrow' ? {w: 43, h: 6} : {w: 22, h: 22};
+  if(p.x < pBox.x + pBox.w && p.x + pSize.w > pBox.x && p.y < pBox.y + pBox.h && p.y + pSize.h > pBox.y) loseLife();
+ });
+ 
+ obstacles.forEach(o=>{
+  if(o.type==='pit'){
+   if(!player.onRope && player.x+27 > o.x+7 && player.x+7 < o.x+o.w-7 && player.y+54 >= 430) loseLife();
+  }else if(o.type==='fire'){
+   if(pBox.x < o.x+30 && pBox.x+pBox.w > o.x && pBox.y < o.y+30 && pBox.y+pBox.h > o.y) loseLife();
+  }else if(o.type==='spear'){
+   let spearY=365+Math.sin(frame*.1+o.phase)*22;
+   // Ütközés az őrrel és a lándzsával
+   if(pBox.x < o.x+36 && pBox.x+pBox.w > o.x+6 && pBox.y < 430 && pBox.y+pBox.h > spearY-8) loseLife();
+  }
+ });
+ 
+ guard=Math.min(300,guard+.14+level*.025);if(guard>295)loseLife();
+ if(player.x>850){score+=100;nextLevel()}
+ if(frame%8===0){score+=1;hud()}
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life--});particles=particles.filter(p=>p.life>0);
+}
+function draw(){drawBackground();drawObstacles();drawGuard();drawBell();
+ projectiles.forEach(p=>{
+  if(p.type==='arrow'){
+   ctx.fillStyle='#d9dce1';
+   ctx.fillRect(p.x,p.y,43,4);
+   ctx.fillStyle='#f0f2f4';
+   ctx.beginPath();
+   if(p.vx >= 0){
+    ctx.moveTo(p.x+46,p.y+2);
+    ctx.lineTo(p.x+34,p.y-5);
+    ctx.lineTo(p.x+34,p.y+9);
+   }else{
+    ctx.moveTo(p.x-3,p.y+2);
+    ctx.lineTo(p.x+9,p.y-5);
+    ctx.lineTo(p.x+9,p.y+9);
+    ctx.fillRect(p.x+38,p.y-3,6,2);
+    ctx.fillRect(p.x+38,p.y+5,6,2);
+   }
+   ctx.fill();
+  }else{
+   ctx.fillStyle='#ff9c3c';ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#ffe29a';ctx.beginPath();ctx.arc(p.x-2,p.y-2,5,0,Math.PI*2);ctx.fill();
+  }
+ });
+ if(player)drawPlayer();particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/45);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,5,5);ctx.globalAlpha=1});
+ let vg=ctx.createRadialGradient(480,260,180,480,260,610);vg.addColorStop(0,'transparent');vg.addColorStop(1,'#05091288');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#f3d38a';ctx.font='bold 13px system-ui';ctx.fillText('CASTLE WALL  ·  STAGE '+level,24,32);
+ ctx.fillStyle='#a8b8cb';ctx.font='11px system-ui';ctx.fillText('RING THE BELL →',790,32);
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true;if(k==='arrowdown'||k==='s')keys.down=true;if(k===' '||k==='arrowup'||k==='w'){if(!e.repeat)jump()}if(k==='p'&&state==='playing'){state='paused';showOverlay('SZÜNET','A játék megállt. Ha készen állsz, folytasd a várfalak meghódítását.','FOLYTATÁS')}});
+window.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat&&!$('overlay').classList.contains('hidden')&&document.activeElement!==$('startBtn')){$('startBtn').click()}});
+window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')keys.left=false;if(k==='arrowright'||k==='d')keys.right=false;if(k==='arrowdown'||k==='s')keys.down=false});
+$('startBtn').onclick=()=>{if(state==='paused'){state='playing';$('overlay').classList.add('hidden')}else start()};
+$('restartBtn').onclick=()=>start();$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='♫ Hang: '+(sound?'be':'ki');if(sound)beep()};
+document.querySelectorAll('.touch').forEach(b=>{let k=b.dataset.key;const down=e=>{e.preventDefault();if(k==='jump')jump();else keys[k]=true},up=e=>{e.preventDefault();if(k!=='jump')keys[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
+makeLevel();draw();loop();
+})();
+</script>
+</body>
+</html>

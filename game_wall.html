@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+  <script>
+    const defaultGames = [
+      {
+        title: "Asteroids 2026",
+        url: "Asteroids/Asteroids_2026.html",
+        theme: "theme-cyan",
+        image: "Asteroids/Asteroids 2026 screenshot.png"
+      },
+      {
+        title: "Desert Strike 2026",
+        url: "Desert Strike/Desert_Strike_2026.html",
+        theme: "theme-pink",
+        image: "Desert Strike/Desert Strike 2026 screenshot.png"
+      },
+      {
+        title: "Emerald Mine 2026",
+        url: "Emerald Mine/Emerald_Mine_2026.html",
+        theme: "theme-green",
+        image: "Emerald Mine/Emerald Mine 2026 screenshot.png"
+      },
+      {
+        title: "Future Cop",
+        url: "Future Cop/Future_Cop.html",
+        theme: "theme-purple",
+        image: "Future Cop/Future Cop screenshot.png"
+      },
+      {
+        title: "Hunchback 2026",
+        url: "Hunchback 2026/Hunchback_2026.html",
+        theme: "theme-cyan",
+        image: "Hunchback 2026/Hunchback 2026 screenshot.png"
+      },
+      {
+        title: "Jetpac 2026",
+        url: "Jetpac 2026/Jetpac_2026.html",
+        theme: "theme-pink",
+        image: "Jetpac 2026/Jetpac 2026 screenshot.png"
+      },
+      {
+        title: "Lunar Lander 2026",
+        url: "Lunar Lander/Lunar_Lander_2026.html",
+        theme: "theme-green",
+        image: "Lunar Lander/Lunar Lander 2026 screenshot.png"
+      },
+      {
+        title: "Globe",
+        url: "Globe/globe.html",
+        theme: "theme-pink",
+        image: "Globe/Globe screenshot.png"
+      },
+      {
+        title: "Naprendszer",
+        url: "Naprendszer/Naprendszer.html",
+        theme: "theme-purple",
+        image: "Naprendszer/Naprendszer screenshot.png"
+      },
+      {
+        title: "Passziánsz 2026",
+        url: "Passziansz 2026/Passziansz_2026.html",
+        theme: "theme-cyan",
+        image: "Passziansz 2026/Passziansz 2026 screenshot.png"
+      },
+      {
+        title: "Mahjong",
+        url: "Mahjong/mahjong.html",
+        theme: "theme-pink",
+        image: "Mahjong/Mahjong screenshot.png"
+      },
+      {
+        title: "Pinball 2026 v2",
+        url: "Pinball 2026/Pinball_2026_v2.html",
+        theme: "theme-green",
+        image: "Pinball 2026/Pinball 2026 v2 screenshot.png"
+      },
+      {
+        title: "Pool 2026",
+        url: "Pool/Pool_2026.html",
+        theme: "theme-purple",
+        image: "Pool/Pool 2026 screenshot.png"
+      },
+      {
+        title: "Brick Breaker",
+        url: "Brick Breaker/Brick_Breaker.html",
+        theme: "theme-pink",
+        image: "Brick Breaker/Brick Breaker screenshot.png"
+      },
+      {
+        title: "Pong 2026",
+        url: "Pong 2026/Pong_2026.html",
+        theme: "theme-cyan",
+        image: "Pong 2026/Pong 2026 screenshot.png"
+      },
+      {
+        title: "Pong 2026 v2",
+        url: "Pong 2026/Pong_2026_v2.html",
+        theme: "theme-pink",
+        image: "Pong 2026/Pong 2026 v2 screenshot.png"
+      },
+      {
+        title: "Space Invaders 2026",
+        url: "Space Invaders/Space_Invaders_2026.html",
+        theme: "theme-green",
+        image: "Space Invaders/Space Invaders 2026 screenshot.png"
+      },
+      {
+        title: "Sudoku 2026",
+        url: "Sudoku/Sudoku_2026.html",
+        theme: "theme-purple",
+        image: "Sudoku/Sudoku 2026 screenshot.png"
+      },
+      {
+        title: "Dropzone",
+        url: "Dropzone/dropzone.html",
+        theme: "theme-pink",
+        image: "Dropzone/Dropzone screenshot.png"
+      },
+      {
+        title: "Tetris 2026",
+        url: "Tetris/Tetris_2026.html",
+        theme: "theme-cyan",
+        image: "Tetris/Tetris 2026 screenshot.png"
+      },
+      {
+        title: "Load Runner",
+        url: "Load Runner/Load_Runner.html",
+        theme: "theme-pink",
+        image: "Load Runner/Load Runner screenshot.png"
+      },
+      {
+        title: "Wizard of Wor",
+        url: "Wizard of Wor/Wizard_of_Wor_2026.html",
+        theme: "theme-pink",
+        image: "Wizard of Wor/Wizard of Wor screenshot.png"
+      }
+    ];
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Wall</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23121024' stroke='%2300f5ff' stroke-width='4'/%3E%3Cpath d='M18 18h28v7H25v7h14v7H25v7h21' fill='none' stroke='%23ff1e8a' stroke-width='5' stroke-linecap='square'/%3E%3Ccircle cx='47' cy='18' r='4' fill='%2300ff88'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      /* Élénk cyberpunk neon paletta modern sötét-lila/szürke bázison */
+      --bg-base: #131126;
+      --bg-surface: #1b1836;
+      --bg-overlay: #27224d;
+      --neon-cyan: #00f5ff;
+      --neon-pink: #ff1e8a;
+      --neon-green: #00ff88;
+      --neon-purple: #bf40ff;
+      --neon-amber: #ffbe0b;
+      --text-main: #ffffff;
+      --text-muted: #b4b9d8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: 'Space Grotesk', sans-serif;
+      overflow-x: hidden;
+      position: relative;
+      background-image:
+        radial-gradient(circle at 78% 18%, rgba(255, 190, 11, 0.38) 0%, rgba(255, 30, 138, 0.34) 24%, transparent 52%),
+        radial-gradient(circle at 16% 16%, rgba(0, 245, 255, 0.32) 0%, transparent 46%),
+        radial-gradient(circle at 50% 88%, rgba(191, 64, 255, 0.34) 0%, transparent 54%),
+        linear-gradient(160deg, #1b1738 0%, #121024 50%, #241236 100%);
+      background-attachment: fixed;
+    }
+
+    /* Élénk cyberpunk városkép + perspektivikus synthwave rács háttér */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      background-size: cover;
+      opacity: 0.88;
+      animation: cityGlowPulse 7s ease-in-out infinite alternate;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMax slice'%3E%3Cdefs%3E%3ClinearGradient id='sun' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ffbe0b' stop-opacity='0.9'/%3E%3Cstop offset='52%25' stop-color='%23ff1e8a' stop-opacity='0.72'/%3E%3Cstop offset='100%25' stop-color='%23bf40ff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='gridFade' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%2300f5ff' stop-opacity='0.75'/%3E%3Cstop offset='100%25' stop-color='%23ff1e8a' stop-opacity='0.14'/%3E%3C/linearGradient%3E%3C/defs%3E%3C!-- Élénk synthwave napkorong --%3E%3Ccircle cx='1220' cy='250' r='180' fill='url(%23sun)'/%3E%3Crect x='1025' y='265' width='390' height='6' fill='%23131126' opacity='0.72'/%3E%3Crect x='1025' y='292' width='390' height='9' fill='%23131126' opacity='0.78'/%3E%3Crect x='1025' y='324' width='390' height='12' fill='%23131126' opacity='0.82'/%3E%3Crect x='1025' y='362' width='390' height='16' fill='%23131126' opacity='0.88'/%3E%3C!-- Cyberpunk felhőkarcolók --%3E%3Cg fill='%231b1734' opacity='0.94'%3E%3Crect x='40' y='310' width='95' height='350' rx='4'/%3E%3Crect x='155' y='240' width='120' height='420' rx='4'/%3E%3Crect x='295' y='340' width='85' height='320' rx='4'/%3E%3Crect x='410' y='210' width='135' height='450' rx='4'/%3E%3Crect x='575' y='290' width='110' height='370' rx='4'/%3E%3Crect x='920' y='270' width='125' height='390' rx='4'/%3E%3Crect x='1070' y='195' width='140' height='465' rx='4'/%3E%3Crect x='1235' y='280' width='105' height='380' rx='4'/%3E%3Crect x='1365' y='225' width='130' height='435' rx='4'/%3E%3Crect x='1510' y='320' width='80' height='340' rx='4'/%3E%3C/g%3E%3C!-- Élénk neon fénysávok és antennák az épületeken --%3E%3Cline x1='215' y1='175' x2='215' y2='240' stroke='%2300f5ff' stroke-width='3' opacity='0.9'/%3E%3Ccircle cx='215' cy='172' r='5' fill='%23ff1e8a'/%3E%3Cline x1='475' y1='140' x2='475' y2='210' stroke='%23bf40ff' stroke-width='3' opacity='0.9'/%3E%3Crect x='432' y='245' width='14' height='145' rx='3' fill='%23ff1e8a' opacity='0.8'/%3E%3Crect x='1140' y='135' width='3' height='60' fill='%23ffbe0b' opacity='0.95'/%3E%3Crect x='1095' y='235' width='16' height='170' rx='3' fill='%2300f5ff' opacity='0.78'/%3E%3Crect x='1415' y='265' width='52' height='12' rx='3' fill='%23bf40ff' opacity='0.85'/%3E%3Crect x='180' y='290' width='68' height='10' rx='3' fill='%2300ff88' opacity='0.8'/%3E%3C!-- Horizont vonal és perspektivikus neon rács --%3E%3Cline x1='0' y1='640' x2='1600' y2='640' stroke='%2300f5ff' stroke-width='2.5' opacity='0.85'/%3E%3Cg stroke='url(%23gridFade)' stroke-width='1.8'%3E%3Cline x1='0' y1='675' x2='1600' y2='675'/%3E%3Cline x1='0' y1='720' x2='1600' y2='720'/%3E%3Cline x1='0' y1='780' x2='1600' y2='780'/%3E%3Cline x1='0' y1='855' x2='1600' y2='855'/%3E%3Cline x1='800' y1='640' x2='800' y2='900'/%3E%3Cline x1='680' y1='640' x2='460' y2='900'/%3E%3Cline x1='920' y1='640' x2='1140' y2='900'/%3E%3Cline x1='560' y1='640' x2='120' y2='900'/%3E%3Cline x1='1040' y1='640' x2='1480' y2='900'/%3E%3Cline x1='440' y1='640' x2='-220' y2='900'/%3E%3Cline x1='1160' y1='640' x2='1820' y2='900'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    /* Finom mozgó neon fénycsíkok és rácspont textúra */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(rgba(0, 245, 255, 0.2) 1px, transparent 1px),
+        linear-gradient(90deg, transparent 0%, rgba(0, 245, 255, 0.06) 50%, transparent 100%);
+      background-size: 28px 28px, 200% 100%;
+      animation: ambientSweep 12s linear infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    @keyframes cityGlowPulse {
+      0% {
+        filter: brightness(0.95) saturate(1.05);
+      }
+
+      100% {
+        filter: brightness(1.16) saturate(1.25);
+      }
+    }
+
+    @keyframes ambientSweep {
+      0% {
+        background-position: 0 0, 200% 0;
+      }
+
+      100% {
+        background-position: 0 0, -200% 0;
+      }
+    }
+
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 32px 24px 70px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Modern Neon Gamer Fejléc */
+    header {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 40px;
+      padding: 22px 28px;
+      border-radius: 16px;
+      background: linear-gradient(125deg, rgba(24, 21, 48, 0.9), rgba(40, 24, 68, 0.84));
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(0, 245, 255, 0.45);
+      box-shadow:
+        0 0 28px rgba(0, 245, 255, 0.2),
+        0 14px 36px rgba(8, 7, 20, 0.55),
+        inset 0 0 24px rgba(255, 30, 138, 0.12);
+      animation: headerBorderGlow 4s ease-in-out infinite alternate;
+    }
+
+    @keyframes headerBorderGlow {
+      0% {
+        border-color: rgba(0, 245, 255, 0.45);
+        box-shadow: 0 0 22px rgba(0, 245, 255, 0.2), 0 14px 36px rgba(8, 7, 20, 0.55);
+      }
+
+      100% {
+        border-color: rgba(255, 30, 138, 0.65);
+        box-shadow: 0 0 32px rgba(255, 30, 138, 0.28), 0 14px 36px rgba(8, 7, 20, 0.55);
+      }
+    }
+
+    /* Futó neon fénycsík a fejléc tetején */
+    header::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 28px;
+      width: 140px;
+      height: 3px;
+      border-radius: 0 0 4px 4px;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink), var(--neon-amber));
+      box-shadow: 0 0 16px var(--neon-cyan);
+      animation: topBarSlide 3.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes topBarSlide {
+      0% {
+        left: 28px;
+        width: 120px;
+        filter: hue-rotate(0deg);
+      }
+
+      100% {
+        left: 240px;
+        width: 190px;
+        filter: hue-rotate(35deg);
+      }
+    }
+
+    header::after {
+      content: "//";
+      position: absolute;
+      right: 24px;
+      bottom: -11px;
+      padding: 3px 12px;
+      color: var(--neon-green);
+      background: #141229;
+      border: 1px solid rgba(0, 255, 136, 0.6);
+      border-radius: 6px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 8px rgba(0, 255, 136, 0.8);
+      animation: statusBlink 2.4s ease-in-out infinite;
+    }
+
+    @keyframes statusBlink {
+
+      0%,
+      100% {
+        opacity: 1;
+        box-shadow: 0 0 10px rgba(0, 255, 136, 0.35);
+      }
+
+      50% {
+        opacity: 0.72;
+        box-shadow: 0 0 2px rgba(0, 255, 136, 0.1);
+      }
+    }
+
+    .title-group h1 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(1.9rem, 3.3vw, 2.8rem);
+      font-weight: 700;
+      font-style: italic;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #ffffff 0%, var(--neon-cyan) 32%, var(--neon-pink) 68%, var(--neon-amber) 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 14px rgba(0, 245, 255, 0.55));
+      animation: titleShimmer 5s linear infinite;
+    }
+
+    @keyframes titleShimmer {
+      0% {
+        background-position: 0% center;
+      }
+
+      100% {
+        background-position: 200% center;
+      }
+    }
+
+    .title-group p {
+      color: var(--text-muted);
+      font-size: 1.04rem;
+      font-weight: 500;
+      letter-spacing: 1.5px;
+      margin-top: 4px;
+    }
+
+    /* Játék rács */
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 34px 28px;
+    }
+
+    /* Modern neon gamer játékkártya */
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 12px 16px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(31, 27, 61, 0.9), rgba(18, 16, 38, 0.95));
+      backdrop-filter: blur(10px);
+      border: 1.5px solid color-mix(in srgb, var(--frame-color, var(--neon-cyan)) 42%, transparent);
+      box-shadow:
+        0 14px 32px rgba(8, 7, 20, 0.55),
+        0 0 18px var(--frame-glow-soft, rgba(0, 245, 255, 0.22)),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-7px) scale(1.012);
+      border-color: var(--frame-color, var(--neon-cyan));
+      box-shadow:
+        0 20px 42px rgba(8, 7, 20, 0.65),
+        0 0 34px var(--frame-glow, rgba(0, 245, 255, 0.65)),
+        inset 0 0 18px var(--frame-glow-soft, rgba(0, 245, 255, 0.3));
+    }
+
+    /* Kattintható blokk */
+    .game-link {
+      text-decoration: none;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      outline: none;
+    }
+
+    /* Statikus neon kijelző keret */
+    .monitor-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      padding: 5px;
+      background: #0e0c1f;
+      border: 3px solid var(--frame-color, var(--neon-cyan));
+      box-shadow:
+        0 0 16px var(--frame-glow, rgba(0, 245, 255, 0.75)),
+        0 0 32px var(--frame-glow-soft, rgba(0, 245, 255, 0.35)),
+        inset 0 0 14px var(--frame-glow, rgba(0, 245, 255, 0.45));
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+      overflow: hidden;
+    }
+
+    .game-link:hover .monitor-frame,
+    .game-link:focus-visible .monitor-frame {
+      box-shadow:
+        0 0 28px var(--frame-glow, rgba(0, 245, 255, 0.95)),
+        0 0 54px var(--frame-glow-soft, rgba(0, 245, 255, 0.6)),
+        inset 0 0 20px var(--frame-glow, rgba(0, 245, 255, 0.75));
+    }
+
+    .screen-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #090814;
+    }
+
+    .screen-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: saturate(1.18) contrast(1.06);
+      transition: transform 0.35s ease, filter 0.35s ease;
+    }
+
+    .game-link:hover .screen-inner img {
+      transform: scale(1.05);
+      filter: brightness(1.1) saturate(1.3);
+    }
+
+    .screen-inner::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg,
+          rgba(255, 255, 255, 0.14) 0%,
+          rgba(255, 255, 255, 0.02) 38%,
+          transparent 65%);
+      pointer-events: none;
+    }
+
+    /* Modern Neon Gamer Felirat */
+    .game-title-wrap {
+      width: 100%;
+      margin-top: 14px;
+      padding: 7px 13px;
+      border-radius: 9px;
+      background: rgba(15, 13, 33, 0.85);
+      border: 1px solid color-mix(in srgb, var(--frame-color, var(--neon-cyan)) 35%, transparent);
+      border-left: 4px solid var(--frame-color, var(--neon-cyan));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .game-link:hover .game-title-wrap {
+      background: rgba(32, 27, 64, 0.96);
+      border-color: var(--frame-color, var(--neon-cyan));
+      box-shadow: 0 0 18px var(--frame-glow-soft);
+    }
+
+    .game-title {
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.16rem;
+      font-weight: 700;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      text-shadow: 0 0 10px var(--frame-glow-soft);
+      transition: color 0.25s ease, text-shadow 0.25s ease;
+    }
+
+    .game-link:hover .game-title {
+      color: #ffffff;
+      text-shadow:
+        0 0 10px var(--frame-color, var(--neon-cyan)),
+        0 0 22px var(--frame-glow);
+    }
+
+    .play-badge {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      padding: 3px 9px;
+      border-radius: 5px;
+      color: #0e0c1f;
+      background: var(--frame-color, var(--neon-cyan));
+      box-shadow: 0 0 12px var(--frame-glow);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .game-link:hover .play-badge {
+      transform: translateX(2px) scale(1.04);
+      box-shadow: 0 0 18px var(--frame-color);
+    }
+
+    /* Élénk Neon Színvariációk */
+    .theme-cyan {
+      --frame-color: #00f5ff;
+      --frame-glow: rgba(0, 245, 255, 0.85);
+      --frame-glow-soft: rgba(0, 245, 255, 0.36);
+    }
+
+    .theme-pink {
+      --frame-color: #ff1e8a;
+      --frame-glow: rgba(255, 30, 138, 0.85);
+      --frame-glow-soft: rgba(255, 30, 138, 0.36);
+    }
+
+    .theme-green {
+      --frame-color: #00ff88;
+      --frame-glow: rgba(0, 255, 136, 0.85);
+      --frame-glow-soft: rgba(0, 255, 136, 0.36);
+    }
+
+    .theme-purple {
+      --frame-color: #bf40ff;
+      --frame-glow: rgba(191, 64, 255, 0.85);
+      --frame-glow-soft: rgba(191, 64, 255, 0.36);
+    }
+
+    /* Dekoratív HUD címke a kártya tetején */
+    .hud-tag {
+      position: absolute;
+      top: -11px;
+      left: 20px;
+      background: #171430;
+      padding: 2px 10px;
+      border-radius: 6px;
+      border: 1.5px solid var(--frame-color, var(--neon-cyan));
+      box-shadow: 0 0 10px var(--frame-glow-soft);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 1.8px;
+      color: var(--frame-color, var(--neon-cyan));
+      text-shadow: 0 0 8px var(--frame-glow);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    @media (max-width: 1050px) {
+      .games-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px 22px;
+      }
+    }
+
+    @media (max-width: 650px) {
+      .container {
+        padding: 20px 14px 50px;
+      }
+
+      header {
+        padding: 18px 16px 22px;
+        margin-bottom: 28px;
+      }
+
+      header::after {
+        display: none;
+      }
+
+      .games-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>// GAME WALL</h1>
+        <p>felújított retro játékgyűjtemény</p>
+      </div>
+    </header>
+
+    <main class="games-grid" id="gamesGrid"></main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "vibrant_cyber_arcade_games_v1";
+
+    // Automatikus élénk cyberpunk indexkép generátor
+    function generateVibrantThumbnail(title, theme) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d");
+
+      const palettes = {
+        "theme-cyan": { bg1: "#0d1b36", bg2: "#16466e", accent: "#00f5ff", sec: "#ffbe0b" },
+        "theme-pink": { bg1: "#290d2b", bg2: "#66184c", accent: "#ff1e8a", sec: "#ffbe0b" },
+        "theme-green": { bg1: "#0b2922", bg2: "#135943", accent: "#00ff88", sec: "#00f5ff" },
+        "theme-purple": { bg1: "#1c0e38", bg2: "#471c7a", accent: "#bf40ff", sec: "#ff1e8a" }
+      };
+
+      const p = palettes[theme] || palettes["theme-cyan"];
+
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, p.bg1);
+      grad.addColorStop(1, p.bg2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Élénk neon napkorong a háttérben
+      ctx.globalAlpha = 0.88;
+      const orbGrad = ctx.createRadialGradient(485, 125, 10, 485, 125, 88);
+      orbGrad.addColorStop(0, p.sec);
+      orbGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = orbGrad;
+      ctx.beginPath();
+      ctx.arc(485, 125, 88, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Perspektivikus neon rács alul
+      ctx.strokeStyle = p.accent;
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = 1.8;
+      for (let x = -200; x <= 840; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(320 + (x - 320) * 0.25, 205);
+        ctx.lineTo(x, 360);
+        ctx.stroke();
+      }
+      for (let y = 205; y <= 360; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(640, y);
+        ctx.stroke();
+      }
+
+      // Cím előnézete
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "italic bold 32px 'Chakra Petch', sans-serif";
+      ctx.shadowColor = p.accent;
+      ctx.shadowBlur = 18;
+      ctx.fillText(title.toUpperCase(), 36, 122);
+
+      // Kis HUD felirat
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = p.accent;
+      ctx.font = "bold 13px monospace";
+      ctx.fillText("ARCADE // MODULE ONLINE", 36, 44);
+
+      return canvas.toDataURL("image/png");
+    }
+
+    function loadGames() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {
+          return [...defaultGames];
+        }
+      }
+      return [...defaultGames];
+    }
+
+    let games = loadGames();
+    const gamesGrid = document.getElementById("gamesGrid");
+
+    function renderGames() {
+      gamesGrid.innerHTML = "";
+
+      games.forEach((game, index) => {
+        const themeClass = game.theme || "theme-cyan";
+        const thumbSrc = game.image && game.image.trim() !== ""
+          ? game.image
+          : generateVibrantThumbnail(game.title, themeClass);
+
+        const card = document.createElement("article");
+        card.className = `game-card ${themeClass}`;
+        card.style.setProperty("--card-index", index);
+
+        card.innerHTML = `
+          <span class="hud-tag">${index + 1}</span>
+          <a class="game-link" href="${game.url}" target="_blank" rel="noopener noreferrer">
+            <div class="monitor-frame">
+              <div class="screen-inner">
+                <img src="${thumbSrc}" alt="${game.title}" loading="lazy" />
+              </div>
+            </div>
+            <div class="game-title-wrap">
+              <span class="game-title">${game.title}</span>
+              <span class="play-badge">START ▶</span>
+            </div>
+          </a>
+        `;
+
+        gamesGrid.appendChild(card);
+      });
+    }
+
+    renderGames();
+  </script>
+</body>
+
+</html>

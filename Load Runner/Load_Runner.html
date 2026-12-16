@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lode Runner</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1d'/%3E%3Cpath d='M21 12v40M43 12v40M21 20h22M21 31h22M21 42h22' fill='none' stroke='%234fd1ff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='17' r='5' fill='%23ffcf3a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap&subset=latin-ext">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0e1d;
+  --ink: #e8ecff;
+  --dim: #8f98c4;
+  --gold: #ffcf3a;
+  --hero: #4fd1ff;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: inherit; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(120% 90% at 50% 0, #1d1745, var(--bg) 60%);
+  color: var(--ink);
+  font: 500 16px/1.4 "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  background-color: var(--bg);
+}
+#hud {
+  width: min(100%, 1120px);
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+#hud h2 {
+  margin: 0 auto 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: .02em;
+}
+#hud span { color: var(--dim); }
+#hud b { color: var(--ink); font-weight: 700; margin-left: 4px; }
+#li { color: #ff6b8f; }
+#mute { padding: 3px 10px; font-size: 16px; }
+#wrap { position: relative; width: min(100%, 1120px); }
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 18px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(120,140,255,.18);
+}
+#ov {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 10, 25, 0.36);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  border-radius: 14px;
+  z-index: 10;
+}
+#modal {
+  width: min(100%, 490px);
+  background: rgba(14, 18, 42, 0.92);
+  border: 1px solid rgba(120, 150, 255, 0.34);
+  border-radius: 16px;
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72), 0 0 28px rgba(79, 209, 255, 0.14);
+}
+#modal h1 {
+  margin: 0;
+  font-size: clamp(26px, 4.5vw, 40px);
+  color: var(--gold);
+  line-height: 1.15;
+}
+#modal p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+#m-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+  margin: 4px 0;
+}
+.mbtn {
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 170, 255, 0.35);
+  background: #1d2554;
+  color: var(--ink);
+  font: 700 15px "Chakra Petch", sans-serif;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.mbtn:hover {
+  background: #293575;
+  transform: translateY(-1px);
+}
+.mbtn:active {
+  transform: translateY(0);
+}
+.mbtn.primary {
+  background: linear-gradient(180deg, #ffd859, #e5a91a);
+  color: #101324;
+  border-color: #ffe680;
+  box-shadow: 0 4px 16px rgba(255, 207, 58, 0.28);
+}
+.mbtn.primary:hover {
+  background: linear-gradient(180deg, #ffe17a, #f0b624);
+}
+#modal small {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+  border-top: 1px solid rgba(140, 160, 255, 0.16);
+  padding-top: 10px;
+  width: 100%;
+}
+#modal em { font-style: normal; color: var(--hero); font-weight: 700; }
+#pad {
+  display: none;
+  gap: 8px;
+  width: min(100%, 1120px);
+  justify-content: space-between;
+}
+#pad div { display: flex; gap: 8px; }
+#pad button {
+  width: 56px;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid rgba(140,160,255,.35);
+  background: #1a2048;
+  color: var(--ink);
+  font: 700 20px "Chakra Petch", sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#pad button:active { background: #2c3880; }
+@media (hover: none) { #pad { display: flex; } }
+@media (max-width: 560px) {
+  #hud { gap: 10px; font-size: 14px; }
+  #hud h2 { font-size: 18px; width: 100%; }
+}
+</style>
+</head>
+<body>
+<div id="hud">
+  <h2>Lode Runner</h2>
+  <span>Pontszám<b id="sc">000000</b></span>
+  <span>Élet<b id="li"></b></span>
+  <span>Pálya<b id="lv">1</b></span>
+  <span>Arany hátra<b id="gl">0</b></span>
+  <button id="mute" class="mbtn" title="Hang be/ki (M)">🔊</button>
+</div>
+
+<div id="wrap">
+  <canvas id="c" width="1120" height="640"></canvas>
+  <div id="ov">
+    <div id="modal">
+      <h1 id="ot">Lode Runner</h1>
+      <p id="os">Szedd össze az összes aranyat, kerüld el az őröket, majd mássz fel a kijárathoz! Használd a kapaszkodóköteleket, áss lézeres csapdákat, és kelj át a gödörbe esett őrök fején.</p>
+      <div id="m-btns">
+        <button id="btn-start" class="mbtn primary">Játék indítása (Enter)</button>
+      </div>
+      <small id="oh"><em>Nyilak / WASD</em>: mozgás · <em>Y / Q</em>: ásás balra · <em>X / E</em>: ásás jobbra<br><em>Esc</em>: főmenü / szünet · <em>M</em>: hang be/ki</small>
+    </div>
+  </div>
+</div>
+
+<div id="pad">
+  <div>
+    <button data-k="l">◀</button>
+    <button data-k="u">▲</button>
+    <button data-k="d">▼</button>
+    <button data-k="r">▶</button>
+  </div>
+  <div>
+    <button data-k="pause">⏸</button>
+    <button data-k="zl">⛏◀</button>
+    <button data-k="zr">⛏▶</button>
+  </div>
+</div>
+
+<script>
+// Rács méretei (28x16 mező, egy mező 40x40 px -> 1120x640)
+const W = 28, H = 16, T = 40;
+const $ = id => document.getElementById(id);
+const LEVELS = 6;
+
+// Sebességállandók (ms / lépés) – az őrök jóval lassabbak a játékosnál
+const PLAYER_STEP_MS = 105;
+const GUARD_STEP_MS = 235;
+const guardStepInterval = () => GUARD_STEP_MS * (2 - lvl / (LEVELS - 1));
+
+const cv = $('c'), g = cv.getContext('2d');
+let grid, holes, P, gs, lvl = 0, score = 0, lives = 5, exitCol = W - 3;
+let state = 'menu', stT = 0, now = 0, last = 0, pA = 0, gA = 0, pauseAt = 0;
+let rev = false, digQ = 0, ac;
+let lasers = [], popups = [], sparks = [];
+
+const K = { l: 0, r: 0, u: 0, d: 0 };
+const stars = Array.from({ length: 60 }, () => [
+  Math.random() * 1120,
+  Math.random() * 640,
+  Math.random() * 1.5 + 0.4
+]);
+
+// Szintetizált hangmotor (Web Audio): zaj + hangszín alapú lépés-, mozgás- és eseményhangok
+let muted = false, master, nbuf;
+function A() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 0.9;
+    master.connect(comp); comp.connect(ac.destination);
+    nbuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = nbuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function outNode(o) {
+  if (!o.pan || !ac.createStereoPanner) return master;
+  const p = ac.createStereoPanner();
+  p.pan.value = Math.max(-1, Math.min(1, o.pan));
+  p.connect(master);
+  return p;
+}
+function tone(f, f2, d, type = 'sine', vol = 0.1, o = {}) {
+  try {
+    A();
+    const t = ac.currentTime + (o.at || 0), os = ac.createOscillator(), v = ac.createGain();
+    os.type = type;
+    os.frequency.setValueAtTime(f, t);
+    if (f2) os.frequency.exponentialRampToValueAtTime(f2, t + d);
+    v.gain.setValueAtTime(0.0001, t);
+    v.gain.linearRampToValueAtTime(vol * (o.g ?? 1), t + 0.004);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    os.connect(v); v.connect(outNode(o));
+    os.start(t); os.stop(t + d + 0.02);
+  } catch (e) {}
+}
+function noise(d, vol, type, f, q = 1, o = {}) {
+  try {
+    A();
+    const t = ac.currentTime + (o.at || 0), s = ac.createBufferSource(),
+      fl = ac.createBiquadFilter(), v = ac.createGain();
+    s.buffer = nbuf;
+    fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    v.gain.setValueAtTime(vol * (o.g ?? 1), t);
+    v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    s.connect(fl); fl.connect(v); v.connect(outNode(o));
+    s.start(t, Math.random() * 0.5, d + 0.05);
+  } catch (e) {}
+}
+function snd(f, d = 0.08, type = 'square', fEnd = null) { tone(f, fEnd, d, type, 0.05); }
+const sp = (x, y) => ({ g: Math.max(0.15, 1 - Math.hypot(x - P.x, y - P.y) / 18), pan: (x - P.x) / 14 });
+const arp = (fs, step, d, vol = 0.09) => fs.forEach((f, i) => tone(f, null, d, 'triangle', vol, { at: i * step }));
+const sfx = {
+  n: 0,
+  foot(kind, o = {}) {
+    const r = (0.9 + Math.random() * 0.2) * (o.deep ? 0.78 : 1);
+    if (kind === 'L') { const k = (sfx.n = 1 - sfx.n); tone((k ? 1500 : 1180) * r, (k ? 1380 : 1080) * r, 0.07, 'triangle', 0.07, o); noise(0.04, 0.05, 'highpass', 3500, 1, o); }
+    else if (kind === 'r') { noise(0.11, 0.05, 'bandpass', 2600 * r, 2, o); tone(760 * r, 690 * r, 0.09, 'sine', 0.025, o); }
+    else if (kind === 'h') { tone(90 * r, 50, 0.09, 'sine', 0.12, o); noise(0.05, 0.05, 'lowpass', 500, 1, o); }
+    else if (kind === 's') { tone(210 * r, 90, 0.06, 'triangle', 0.1, o); noise(0.05, 0.09, 'bandpass', 2200 * r, 1.2, o); }
+    else { tone(150 * r, 60, 0.08, 'sine', 0.14, o); noise(0.05, 0.1, 'lowpass', 1400 * r, 1, o); noise(0.025, 0.04, 'highpass', 4000, 1, o); }
+  },
+  gfoot(e) {
+    const d = Math.hypot(e.x - P.x, e.y - P.y);
+    if (d > 12) return;
+    const t = at(e.x, e.y);
+    sfx.foot(t === 'H' ? 'L' : t === '-' ? 'r' : 'b', { g: 0.55 * (1 - d / 13), pan: (e.x - P.x) / 14, deep: 1 });
+  },
+  whistle() { tone(1100, 260, 0.45, 'sine', 0.035); },
+  land(n) {
+    const v = Math.min(0.3, 0.12 + 0.04 * n);
+    tone(120, 40, 0.14 + 0.03 * n, 'sine', v); noise(0.12, Math.min(0.18, 0.06 + 0.03 * n), 'lowpass', 900);
+  },
+  climb() { tone(300, 520, 0.1, 'triangle', 0.06); noise(0.08, 0.07, 'bandpass', 1500, 1); },
+  gold() { arp([988, 1319, 1760], 0.07, 0.12); },
+  dig(x, y) { const o = sp(x, y); tone(1500, 160, 0.2, 'sawtooth', 0.06, o); noise(0.18, 0.06, 'bandpass', 3000, 2, o); tone(90, 60, 0.2, 'square', 0.04, o); },
+  crack(x, y) { const o = sp(x, y); noise(0.22, 0.15, 'lowpass', 1200, 1, o); tone(200, 60, 0.18, 'sawtooth', 0.08, o); },
+  crumble(x, y) { noise(0.5, 0.1, 'lowpass', 700, 1, sp(x, y)); },
+  refill(x, y) { const o = sp(x, y); tone(140, 60, 0.1, 'sine', 0.12, o); noise(0.08, 0.08, 'lowpass', 1500, 1, o); },
+  trap(x, y) { const o = sp(x, y); tone(420, 150, 0.18, 'triangle', 0.1, o); tone(110, 55, 0.12, 'sine', 0.12, { ...o, at: 0.1 }); },
+  exit() { arp([523, 659, 784, 1047], 0.09, 0.16); },
+  die() { tone(400, 60, 0.6, 'sawtooth', 0.06); noise(0.4, 0.1, 'lowpass', 800); },
+  win() { arp([523, 659, 784, 1047, 1319], 0.09, 0.2); }
+};
+function toggleMute() {
+  muted = !muted;
+  A();
+  master.gain.value = muted ? 0 : 0.9;
+  $('mute').textContent = muted ? '🔇' : '🔊';
+  $('mute').blur();
+}
+
+// Lebegő pontszám felugró hozzáadása
+function addPopup(gx, gy, text, color = '#ffcf3a') {
+  popups.push({
+    x: gx * T + T / 2,
+    y: gy * T + 8,
+    text,
+    color,
+    t: now
+  });
+}
+
+// Szikrarészecskék generálása (pl. ásáskor vagy beszakadó téglánál)
+function addSparks(gx, gy, color = '#4fd1ff', count = 12) {
+  const cx = gx * T + T / 2, cy = gy * T + T / 2;
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 40 + Math.random() * 140;
+    sparks.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 30,
+      color,
+      t: now,
+      life: 280 + Math.random() * 220
+    });
+  }
+}
+
+// Karakter objektum létrehozása
+function ent(x, y) {
+  return { x, y, vx: x, vy: y, carry: 0, trap: 0, dir: 1, busy: 0, fall: 0 };
+}
+
+// Klasszikus Lode Runner ihletésű, garantáltan teljesíthető pályagenerátor
+function generateLevel(n) {
+  const a = Array.from({ length: H }, () => Array(W).fill(' '));
+
+  // Alapzat (elpusztíthatatlan kő)
+  for (let x = 0; x < W; x++) a[15][x] = 'S';
+
+  const floors = [4, 7, 10, 13];
+  const exitX = (n % 2 === 0) ? W - 3 : 2;
+  exitCol = exitX;
+  const startX = (n % 2 === 0) ? 2 : W - 3;
+
+  // Fő összekötő létrák elhelyezése, hogy minden szint elérhető legyen
+  const ladderXs = [], ladderCandidates = [];
+  const targetLadders = 3 + (n % 2);
+  for (let x = 3; x < W - 3; x++) {
+    if (Math.abs(x - exitX) > 2) ladderCandidates.push(x);
+  }
+  for (let i = ladderCandidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ladderCandidates[i], ladderCandidates[j]] = [ladderCandidates[j], ladderCandidates[i]];
+  }
+  function placeLadders(start) {
+    if (ladderXs.length === targetLadders) return true;
+    for (let i = start; i < ladderCandidates.length; i++) {
+      const x = ladderCandidates[i];
+      if (ladderXs.every(v => Math.abs(v - x) > 4)) {
+        ladderXs.push(x);
+        if (placeLadders(i + 1)) return true;
+        ladderXs.pop();
+      }
+    }
+    return false;
+  }
+  if (!placeLadders(0)) throw new Error('Nem sikerült elhelyezni a pálya létráit.');
+  ladderXs.sort((u, v) => u - v);
+
+  // Platformok létrehozása változatos átjárókkal és kőoszlopokkal
+  floors.forEach((y, fi) => {
+    for (let x = 0; x < W; x++) a[y][x] = '#';
+
+    // Átjárók nyitása a platformokon
+    const gaps = 2 + ((fi + n) % 2);
+    for (let j = 0; j < gaps; j++) {
+      const gx = 2 + Math.floor(Math.random() * (W - 5));
+      const gw = 2 + Math.floor(Math.random() * 2);
+      for (let k = 0; k < gw; k++) {
+        const tx = gx + k;
+        if (tx < W - 1 && !ladderXs.includes(tx) && tx !== exitX) {
+          a[y][tx] = ' ';
+        }
+      }
+    }
+
+    // Kőblokkok (nem átásható falak/támaszok) magasabb pályákon
+    if (n >= 1 && fi < 3) {
+      const sx = 4 + Math.floor(Math.random() * (W - 8));
+      if (a[y][sx] === '#' && !ladderXs.includes(sx) && sx !== exitX) {
+        a[y][sx] = 'S';
+      }
+    }
+  });
+
+  // Létrák behúzása a szintek között (részleges és teljes létrák keverve)
+  ladderXs.forEach((x, idx) => {
+    const topY = (idx % 2 === 0) ? 4 : 7;
+    const botY = (idx === ladderXs.length - 1) ? 15 : 13;
+    for (let y = topY; y < 15; y++) {
+      if (y >= topY && y < botY) {
+        a[y][x] = 'H';
+      }
+    }
+    // Legalább két létra érjen el egészen a legalsó és legfelső szintig
+    if (idx < 2) {
+      for (let y = 4; y < 15; y++) a[y][x] = 'H';
+    }
+  });
+
+  // Összefüggő járófelület a kijárat és egy teljes hosszúságú létra között
+  const exitConnectorX = exitX < W / 2 ? ladderXs[0] : ladderXs[1];
+  const exitPathXs = new Set();
+  for (let x = Math.min(exitX, exitConnectorX); x <= Math.max(exitX, exitConnectorX); x++) {
+    exitPathXs.add(x);
+    if (x !== exitX && !ladderXs.includes(x)) a[4][x] = '#';
+  }
+  a[4][exitX] = 'H';
+
+  // Vízszintes kapaszkodókötelek / rudak ('-') a tátongó szakadékok fölé és szintek közé
+  const ropeRows = [2, 5, 8, 11];
+  ropeRows.forEach((ry, ri) => {
+    if ((ri + n) % 2 === 0 || ri === 1) {
+      const rx1 = 4 + Math.floor(Math.random() * 7);
+      const rlen = 6 + Math.floor(Math.random() * 7);
+      const rx2 = Math.min(W - 4, rx1 + rlen);
+      for (let x = rx1; x <= rx2; x++) {
+        if (a[ry][x] === ' ' && x !== exitX) {
+          a[ry][x] = '-';
+        }
+      }
+    }
+  });
+
+  // Rejtett kijárati létra ('^' -> aranyak összegyűjtésekor 'H' lesz)
+  for (let y = 0; y < 4; y++) a[y][exitX] = '^';
+  a[4][exitX] = 'H';
+
+  // Álcázott beszakadó téglák ('F') elhelyezése (nem létrák alatt és nem kritikus ponton)
+  const trapCount = 2 + Math.min(n, 4);
+  let placedTraps = 0, trapTries = 0;
+  while (placedTraps < trapCount && trapTries++ < 120) {
+    const fy = floors[Math.floor(Math.random() * (floors.length - 1))];
+    const fx = 2 + Math.floor(Math.random() * (W - 4));
+    if (
+      a[fy][fx] === '#' &&
+      a[fy - 1][fx] === ' ' &&
+      a[fy + 1][fx] !== 'H' &&
+      !(fy === 4 && exitPathXs.has(fx)) &&
+      !ladderXs.includes(fx) &&
+      fx !== exitX
+    ) {
+      a[fy][fx] = 'F';
+      placedTraps++;
+    }
+  }
+
+  // Aranyrudak ('G') elhelyezése elérhető pozíciókba
+  const safeXs = new Set([...ladderXs, exitX, startX]);
+  let goldCount = 8 + Math.min(n, 4);
+  const reachable = new Set([14 * W + startX]);
+  const queue = [[startX, 14]];
+  const mapAt = (x, y) => (x < 0 || x >= W || y < 0 || y >= H) ? 'S' : a[y][x];
+  const isSolid = tile => tile === '#' || tile === 'S' || tile === 'F';
+  const canStand = (x, y) => {
+    const tile = mapAt(x, y);
+    if (tile === 'H' || tile === '-') return true;
+    const below = mapAt(x, y + 1);
+    return isSolid(below) || below === 'H';
+  };
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    const next = [];
+    if (!canStand(x, y)) {
+      if (!isSolid(mapAt(x, y + 1))) next.push([x, y + 1]);
+    } else {
+      for (const d of [-1, 1]) {
+        if (!isSolid(mapAt(x + d, y))) next.push([x + d, y]);
+      }
+      if (mapAt(x, y) === 'H' && y > 0 && !isSolid(mapAt(x, y - 1))) {
+        next.push([x, y - 1]);
+      }
+      if (!isSolid(mapAt(x, y + 1))) next.push([x, y + 1]);
+    }
+    for (const [nx, ny] of next) {
+      const key = ny * W + nx;
+      if (!reachable.has(key)) {
+        reachable.add(key);
+        queue.push([nx, ny]);
+      }
+    }
+  }
+
+  const validGoldSpots = [];
+  for (let y = 1; y < 15; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (a[y][x] === ' ' && !safeXs.has(x) && reachable.has(y * W + x)) {
+        const below = a[y + 1][x];
+        const above = a[y - 1][x];
+        if (below === '#' || below === 'S' || above === '-') {
+          validGoldSpots.push([x, y]);
+        }
+      }
+    }
+  }
+  // Keverés
+  for (let i = validGoldSpots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [validGoldSpots[i], validGoldSpots[j]] = [validGoldSpots[j], validGoldSpots[i]];
+  }
+  for (let i = 0; i < Math.min(goldCount, validGoldSpots.length); i++) {
+    const [gx, gy] = validGoldSpots[i];
+    a[gy][gx] = 'G';
+  }
+
+  // Játékos kezdőpozíciója a legalsó szinten
+  a[14][startX] = 'P';
+
+  // Őrök elhelyezése a felsőbb szinteken, biztonságos távolságra a játékostól
+  const enemyCount = Math.min(2 + Math.floor((n + 1) / 2), 5);
+  for (let i = 0; i < enemyCount; i++) {
+    const fy = floors[i % (floors.length - 1)];
+    let x = 2 + Math.floor(Math.random() * (W - 4)), tries = 0;
+    while (
+      (safeXs.has(x) || a[fy - 1][x] !== ' ' || a[fy][x] === ' ' || Math.abs(x - startX) < 5) &&
+      tries++ < 90
+    ) {
+      x = 2 + Math.floor(Math.random() * (W - 4));
+    }
+    if (a[fy - 1][x] === ' ') a[fy - 1][x] = 'E';
+  }
+
+  return a;
+}
+
+function load(n) {
+  grid = generateLevel(n);
+  holes = [];
+  gs = [];
+  lasers = [];
+  popups = [];
+  sparks = [];
+  rev = false;
+  grid.forEach((row, y) => row.forEach((c, x) => {
+    if (c === 'P') { P = ent(x, y); row[x] = ' '; }
+    else if (c === 'E') { gs.push(ent(x, y)); row[x] = ' '; }
+  }));
+  hud();
+}
+
+const at = (x, y) => (x < 0 || x >= W || y < 0 || y >= H) ? 'S' : grid[y][x];
+// Szilárd mezők: tégla (#), kő (S) és az álcázott tégla (F) amíg rá nem lépnek
+const solid = t => t === '#' || t === 'S' || t === 'F';
+// Átásható téglák (lézerrel kiégethető)
+const diggable = t => t === '#' || t === 'F';
+
+// Összes őr vagy csak szabadon mozgó őr keresése adott mezőn
+const gAt = (x, y, ex) => gs.some(o => o !== ex && o.x === x && o.y === y);
+const trappedAt = (x, y, ex) => gs.some(o => o !== ex && o.trap && o.x === x && o.y === y);
+const freeGuardAt = (x, y, ex) => gs.some(o => o !== ex && !o.trap && o.x === x && o.y === y);
+const holeAt = (x, y) => holes.some(h => h.x === x && h.y === y);
+
+// Hátralévő aranyak száma: a pályán lévő 'G' mezők + még őröknél lévő arany
+const left = () => grid.flat().filter(c => c === 'G').length + gs.reduce((a, o) => a + (o.carry ? 1 : 0), 0);
+
+// Megállható / kapaszkodható pozíció ellenőrzése
+function standable(x, y, ex) {
+  const t = at(x, y);
+  if (t === 'H' || t === '-') return true;
+  const b = at(x, y + 1);
+  // Szilárd talaj, létra teteje, vagy egy gödörbe esett őr feje biztos támaszt nyújt!
+  return solid(b) || b === 'H' || trappedAt(x, y + 1, ex) || gAt(x, y + 1, ex);
+}
+
+// Lehetséges lépések kiszámítása egy mezőről
+function moves(x, y, ex, guard = false) {
+  const r = [];
+  if (!standable(x, y, ex)) {
+    if (!solid(at(x, y + 1))) r.push([x, y + 1]);
+    return r;
+  }
+  for (const d of [-1, 1]) {
+    if (!solid(at(x + d, y))) r.push([x + d, y]);
+  }
+  if (at(x, y) === 'H' && y > 0 && !solid(at(x, y - 1))) {
+    r.push([x, y - 1]);
+  }
+  // Az őrök csak létrán indulhatnak el lefelé; a gravitációs esés ettől független.
+  if ((!guard || at(x, y) === 'H' || at(x, y) === '-' || at(x, y + 1) === 'H') && !solid(at(x, y + 1)) && !trappedAt(x, y + 1, ex)) {
+    r.push([x, y + 1]);
+  }
+  return r;
+}
+
+// Ha valaki rálép egy álcázott téglára ('F'), az azonnal beszakad alatta
+function checkFalseBrick(x, y) {
+  if (at(x, y + 1) === 'F') {
+    grid[y + 1][x] = ' ';
+    holes.push({ x, y: y + 1, t: now });
+    addSparks(x, y + 1, '#e0804f', 14);
+    sfx.crack(x, y + 1);
+  }
+}
+
+function hud() {
+  $('sc').textContent = String(score).padStart(6, '0');
+  $('li').textContent = '♥'.repeat(Math.max(lives, 0)) || '–';
+  $('lv').textContent = lvl + 1;
+  $('gl').textContent = left();
+}
+
+function reveal() {
+  if (!rev && left() <= 0) {
+    rev = true;
+    grid.forEach(r => r.forEach((c, x) => { if (c === '^') r[x] = 'H'; }));
+    addPopup(P.x, Math.max(1, P.y - 1), 'KIJÁRAT MEGNYÍLT!', '#5ee0d0');
+    sfx.exit();
+  }
+}
+
+// Biztonságos látható üres cella keresése az elejtett arany számára, hogy sose vesszen el
+function placeDroppedGold(ox, oy) {
+  const candidates = [
+    [ox, oy - 1],
+    [ox + 1, oy - 1],
+    [ox - 1, oy - 1],
+    [ox, oy],
+    [ox + 1, oy],
+    [ox - 1, oy]
+  ];
+  for (const [gx, gy] of candidates) {
+    if (gx > 0 && gx < W - 1 && gy > 0 && gy < H - 1 && grid[gy][gx] === ' ') {
+      grid[gy][gx] = 'G';
+      return;
+    }
+  }
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (grid[y][x] === ' ') {
+        grid[y][x] = 'G';
+        return;
+      }
+    }
+  }
+}
+
+function stepP() {
+  if (now < P.busy) return;
+  const fall = !standable(P.x, P.y, P), mv = moves(P.x, P.y, P);
+  // Lépésidő: a következő lépés a megelőző lépés lejártakor esedékes (nincs késleltetés álló helyzetből indulva)
+  const wait = d => { P.busy = (now - P.busy < 30 ? P.busy : now) + d; };
+
+  // Lézeres ásás balra vagy jobbra (csak szilárd talajról, kötélről nem)
+  if (digQ && !fall) {
+    const d = digQ;
+    digQ = 0;
+    const x2 = P.x + d;
+    P.dir = d;
+    if (at(P.x, P.y) !== '-' && !solid(at(x2, P.y)) && at(x2, P.y) !== 'G' && diggable(at(x2, P.y + 1)) && !gAt(x2, P.y)) {
+      grid[P.y + 1][x2] = ' ';
+      holes.push({ x: x2, y: P.y + 1, t: now });
+      P.busy = now + 240;
+      lasers.push({ x1: P.x, y1: P.y, x2, y2: P.y + 1, t: now });
+      addSparks(x2, P.y + 1, '#4fd1ff', 16);
+      sfx.dig(x2, P.y);
+    }
+    return;
+  }
+  digQ = 0;
+
+  // Gödörbe esett játékos kimászhat (fel, vagy átlósan oldalra) – nem ragad be örökre
+  if (!fall && holeAt(P.x, P.y) && solid(at(P.x, P.y + 1))) {
+    const dx = K.r - K.l;
+    let t = null;
+    if (K.u && !solid(at(P.x, P.y - 1))) t = [P.x, P.y - 1];
+    else if (dx && !solid(at(P.x + dx, P.y - 1))) t = [P.x + dx, P.y - 1];
+    if (t) {
+      if (dx) P.dir = dx;
+      P.x = t[0]; P.y = t[1];
+      wait(300);
+      sfx.climb();
+    }
+    return;
+  }
+
+  let t = null;
+  if (fall) {
+    t = mv[0];
+  } else {
+    const dx = K.r - K.l, dy = K.d - K.u;
+    if (dx) t = mv.find(m => m[0] === P.x + dx && m[1] === P.y);
+    if (!t && dy) t = mv.find(m => m[0] === P.x && m[1] === P.y + dy);
+  }
+
+  if (t) {
+    const ox = P.x;
+    if (t[0] !== P.x) P.dir = t[0] > P.x ? 1 : -1;
+    P.x = t[0];
+    P.y = t[1];
+    checkFalseBrick(P.x, P.y);
+    const here = at(P.x, P.y);
+    if (fall) {
+      // Esés: gyorsabb, mint a séta; leérkezéskor puffanás az esés magasságával arányosan
+      P.fall++;
+      if (P.fall === 2) sfx.whistle();
+      if (standable(P.x, P.y, P)) { sfx.land(P.fall); P.fall = 0; }
+      wait(75);
+    } else {
+      const climbing = t[0] === ox && here === 'H';
+      const below = at(P.x, P.y + 1);
+      sfx.foot(here === 'H' ? 'L' : here === '-' ? 'r' : (trappedAt(P.x, P.y + 1, P) || gAt(P.x, P.y + 1, P)) ? 'h' : below === 'S' ? 's' : 'b');
+      wait(climbing ? 125 : here === '-' ? 135 : 105);
+    }
+  } else if (P.fall && !fall) {
+    P.fall = 0;
+  }
+
+  if (at(P.x, P.y) === 'G') {
+    grid[P.y][P.x] = ' ';
+    score += 250;
+    addPopup(P.x, P.y, '+250', '#ffcf3a');
+    sfx.gold();
+    reveal();
+    hud();
+  }
+
+  if (rev && P.y === 0) win();
+}
+
+// Útvonalkeresés az őrök számára (BFS)
+function bfs(o) {
+  const gx = P.x, gy = P.y, s = o.y * W + o.x;
+  if (s === gy * W + gx) return null;
+  const pv = new Int16Array(W * H).fill(-1), q = [s];
+  pv[s] = s;
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i], cx = c % W, cy = (c / W) | 0;
+    if (cx === gx && cy === gy) {
+      let k = c;
+      while (pv[k] !== s) k = pv[k];
+      return [k % W, (k / W) | 0];
+    }
+    for (const [nx, ny] of moves(cx, cy, o, true)) {
+      const n = ny * W + nx;
+      if (pv[n] < 0) {
+        pv[n] = c;
+        q.push(n);
+      }
+    }
+  }
+  const mv = moves(o.x, o.y, o, true);
+  return mv[(Math.random() * mv.length) | 0] || null;
+}
+
+function respawn(o) {
+  o.trap = 0;
+  if (o.carry) {
+    placeDroppedGold(o.x, o.y);
+    o.carry = 0;
+  }
+  for (let i = 0; i < 80; i++) {
+    const x = (Math.random() * W) | 0;
+    if (at(x, 0) === ' ' && !gAt(x, 0, o)) {
+      o.x = o.vx = x;
+      o.y = o.vy = 0;
+      addSparks(x, 0, '#55aaff', 10);
+      return;
+    }
+  }
+}
+
+function stepG() {
+  for (const o of gs) {
+    // Ha csapdába esett egy kiásott gödörben
+    if (o.trap) {
+      // Idő leteltével kimászik, ha nincs felette akadály (vagy a játékos épp a fején áll)
+      if (now - o.trap > 3400 && !solid(at(o.x, o.y - 1)) && !gAt(o.x, o.y - 1, o) && !(P.x === o.x && P.y === o.y - 1)) {
+        o.y--;
+        o.trap = 0;
+        // Kimászáskor kissé balra vagy jobbra lép, ha van hely, különben visszaesik
+        const side = [o.dir, -o.dir].find(d => !solid(at(o.x + d, o.y)) && solid(at(o.x + d, o.y + 1)));
+        if (side) {
+          o.x += side;
+          o.dir = side;
+        }
+      }
+      continue;
+    }
+
+    const fall = !standable(o.x, o.y, o);
+    const t = fall ? moves(o.x, o.y, o, true)[0] : bfs(o);
+    if (!t || gAt(t[0], t[1], o)) continue;
+
+    if (t[0] !== o.x) o.dir = t[0] > o.x ? 1 : -1;
+    o.x = t[0];
+    o.y = t[1];
+    checkFalseBrick(o.x, o.y);
+    if (!fall) sfx.gfoot(o);
+
+    // Ha gödörbe lép, csapdába esik, és mindig elejti a nála lévő aranyat
+    if (holeAt(o.x, o.y) && solid(at(o.x, o.y + 1))) {
+      o.trap = now;
+      score += 75;
+      addPopup(o.x, o.y, '+75', '#5ee0d0');
+      sfx.trap(o.x, o.y);
+      if (o.carry) {
+        o.carry = 0;
+        placeDroppedGold(o.x, o.y);
+      }
+    }
+  }
+  hud();
+}
+
+function holeUpd() {
+  for (let i = holes.length - 1; i >= 0; i--) {
+    const h = holes[i], a = now - h.t;
+    if (a > 4400 && !h.w) { h.w = 1; sfx.crumble(h.x, h.y); }
+    if (a > 5400) {
+      grid[h.y][h.x] = '#';
+      holes.splice(i, 1);
+      sfx.refill(h.x, h.y);
+      // A bezáruló tégla összezúzza az őrt (újraszületik felül), a játékos életét veszti
+      gs.forEach(o => { if (o.x === h.x && o.y === h.y) { addPopup(o.x, o.y, 'ZÚZVA!', '#5ee0d0'); respawn(o); } });
+      if (P.x === h.x && P.y === h.y) die();
+      reveal();
+      hud();
+    }
+  }
+}
+
+function die() {
+  if (state !== 'play') return;
+  lives--;
+  state = 'dead';
+  stT = now;
+  sfx.die();
+  hud();
+}
+
+function win() {
+  if (state !== 'play') return;
+  state = 'win';
+  stT = now;
+  score += 1000;
+  lives = Math.min(lives + 1, 9);
+  addPopup(P.x, P.y, '+1000', '#ffcf3a');
+  sfx.win();
+  hud();
+}
+
+function showModal(title, desc, mode = 'start') {
+  $('ov').style.display = 'flex';
+  $('ot').textContent = title;
+  $('os').textContent = desc;
+  const btns = $('m-btns');
+  btns.innerHTML = '';
+
+  if (mode === 'pause') {
+    const bResume = document.createElement('button');
+    bResume.className = 'mbtn primary';
+    bResume.textContent = 'Folytatás (Esc)';
+    bResume.onclick = resumeGame;
+
+    const bRestartLvl = document.createElement('button');
+    bRestartLvl.className = 'mbtn';
+    bRestartLvl.textContent = 'Pálya újrakezdése (-1 ♥)';
+    bRestartLvl.onclick = () => {
+      $('ov').style.display = 'none';
+      state = 'play';
+      die();
+    };
+
+    const bNew = document.createElement('button');
+    bNew.className = 'mbtn';
+    bNew.textContent = 'Új játék';
+    bNew.onclick = startGame;
+
+    btns.append(bResume, bRestartLvl, bNew);
+  } else {
+    const bStart = document.createElement('button');
+    bStart.className = 'mbtn primary';
+    bStart.textContent = mode === 'start' ? 'Játék indítása (Enter)' : 'Új játék (Enter)';
+    bStart.onclick = startGame;
+    btns.append(bStart);
+  }
+}
+
+function pauseGame() {
+  if (state !== 'play') return;
+  state = 'pause';
+  pauseAt = now;
+  K.l = K.r = K.u = K.d = 0;
+  digQ = 0;
+  snd(320, 0.08, 'triangle', 220);
+  showModal(
+    'Főmenü – Szünet',
+    `Aktuális pálya: ${lvl + 1} · Pontszám: ${String(score).padStart(6, '0')} · Hátralévő arany: ${left()}`,
+    'pause'
+  );
+}
+
+function resumeGame() {
+  if (state !== 'pause') return;
+  const pausedDur = now - pauseAt;
+  // Minden időbélyeg eltolása a szünet idejével, hogy a gödrök, csapdák és effektek ne teljenek le szünet alatt
+  holes.forEach(h => { h.t += pausedDur; });
+  gs.forEach(o => { if (o.trap) o.trap += pausedDur; });
+  if (P.busy > pauseAt) P.busy += pausedDur;
+  lasers.forEach(l => { l.t += pausedDur; });
+  popups.forEach(p => { p.t += pausedDur; });
+  sparks.forEach(s => { s.t += pausedDur; });
+
+  state = 'play';
+  $('ov').style.display = 'none';
+  snd(440, 0.08, 'triangle', 620);
+}
+
+function begin() {
+  load(lvl);
+  state = 'play';
+  $('ov').style.display = 'none';
+  pA = gA = 0;
+}
+
+function startGame() {
+  lvl = 0;
+  score = 0;
+  lives = 5;
+  begin();
+}
+
+function frame(t) {
+  const dt = Math.min(50, t - last || 16);
+  last = t;
+  now = t;
+
+  if (state === 'play') {
+    stepP();
+    gA += dt;
+    while (gA >= guardStepInterval()) {
+      gA -= guardStepInterval();
+      stepG();
+    }
+    holeUpd();
+
+    // Ütközésvizsgálat csak a NEM csapdába esett (szabadon mozgó) őrökkel!
+    // A gödörbe esett őrök (o.trap) fején biztonságosan át lehet sétálni.
+    if (state === 'play') {
+      for (const o of gs) {
+        if (!o.trap) {
+          if ((o.x === P.x && o.y === P.y) || Math.hypot(o.vx - P.vx, o.vy - P.vy) < 0.48) {
+            die();
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (state === 'dead' && now - stT > 1100) {
+    if (lives > 0) begin();
+    else {
+      state = 'over';
+      showModal('Vége a játéknak', 'Végső pontszám: ' + score, 'over');
+    }
+  }
+
+  if (state === 'win' && now - stT > 1400) {
+    lvl++;
+    if (lvl >= LEVELS) {
+      state = 'done';
+      lvl = LEVELS - 1;
+      showModal('Gratulálunk!', 'Mind a ' + LEVELS + ' pályát teljesítetted! Pontszám: ' + score, 'done');
+    } else {
+      begin();
+    }
+  }
+
+  if (state !== 'pause') {
+    // Sima pozíció-interpoláció (a lassabb őrök kicsit lágyabb interpolációt kapnak)
+    const kp = 1 - Math.exp(-dt / 26);
+    P.vx += (P.x - P.vx) * kp;
+    P.vy += (P.y - P.vy) * kp;
+
+    const kg = 1 - Math.exp(-dt / 55);
+    gs.forEach(e => {
+      e.vx += (e.x - e.vx) * kg;
+      e.vy += (e.y - e.vy) * kg;
+    });
+
+    // Részecskék frissítése
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      if (now - sp.t > sp.life) {
+        sparks.splice(i, 1);
+      } else {
+        sp.x += sp.vx * (dt / 1000);
+        sp.y += sp.vy * (dt / 1000);
+        sp.vy += 260 * (dt / 1000);
+      }
+    }
+  }
+
+  draw();
+  requestAnimationFrame(frame);
+}
+
+const rr = (x, y, w, h, r) => {
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+};
+
+function brick(x, y, isFalse = false) {
+  const f = g.createLinearGradient(0, y, 0, y + T);
+  f.addColorStop(0, isFalse ? '#f0ad4e' : '#e0804f');
+  f.addColorStop(1, isFalse ? '#a64c2e' : '#963f2c');
+  g.fillStyle = f;
+  rr(x + 1, y + 1, T - 2, T - 2, 5);
+  g.fill();
+
+  g.strokeStyle = isFalse ? 'rgba(65,24,12,.8)' : 'rgba(60,15,10,.55)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x + 2, y + T / 2);
+  g.lineTo(x + T - 2, y + T / 2);
+  g.moveTo(x + T / 2, y + 3);
+  g.lineTo(x + T / 2, y + T / 2);
+  g.moveTo(x + T / 4, y + T / 2);
+  g.lineTo(x + T / 4, y + T - 3);
+  g.moveTo(x + 3 * T / 4, y + T / 2);
+  g.lineTo(x + 3 * T / 4, y + T - 3);
+  g.stroke();
+
+  g.fillStyle = 'rgba(255,255,255,.22)';
+  rr(x + 4, y + 2, T - 8, 3, 2);
+  g.fill();
+
+  if (isFalse) {
+    g.strokeStyle = '#572517';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(x + 27, y + 4);
+    g.lineTo(x + 21, y + 13);
+    g.lineTo(x + 26, y + 19);
+    g.lineTo(x + 18, y + 27);
+    g.lineTo(x + 22, y + 36);
+    g.moveTo(x + 23, y + 21);
+    g.lineTo(x + 31, y + 24);
+    g.stroke();
+  }
+}
+
+function stone(x, y) {
+  const f = g.createLinearGradient(x, y, x + T, y + T);
+  f.addColorStop(0, '#4d5c9c');
+  f.addColorStop(1, '#232b52');
+  g.fillStyle = f;
+  rr(x + 1, y + 1, T - 2, T - 2, 4);
+  g.fill();
+  g.strokeStyle = 'rgba(180,195,255,.25)';
+  g.lineWidth = 2;
+  rr(x + 5, y + 5, T - 10, T - 10, 3);
+  g.stroke();
+}
+
+function ladder(x, y) {
+  g.strokeStyle = '#5ee0d0';
+  g.lineCap = 'round';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(x + 9, y);
+  g.lineTo(x + 9, y + T);
+  g.moveTo(x + T - 9, y);
+  g.lineTo(x + T - 9, y + T);
+  g.stroke();
+
+  g.lineWidth = 3;
+  g.strokeStyle = '#2fa598';
+  g.beginPath();
+  for (let k = 4; k < T; k += 10) {
+    g.moveTo(x + 9, y + k);
+    g.lineTo(x + T - 9, y + k);
+  }
+  g.stroke();
+}
+
+// Klasszikus vízszintes kapaszkodókötél / neon rúd ('-')
+function bar(x, y) {
+  g.save();
+  g.shadowColor = '#4fd1ff';
+  g.shadowBlur = 8;
+  const f = g.createLinearGradient(0, y + 4, 0, y + 10);
+  f.addColorStop(0, '#e8f7ff');
+  f.addColorStop(1, '#58b8e8');
+  g.fillStyle = f;
+  rr(x, y + 5, T, 5, 2.5);
+  g.fill();
+  g.shadowBlur = 0;
+  // Rögzítő gyűrűk a szegmensek szélén
+  g.fillStyle = '#9be4ff';
+  g.fillRect(x + 2, y + 4, 3, 7);
+  g.fillRect(x + T - 5, y + 4, 3, 7);
+  g.restore();
+}
+
+function gold(x, y) {
+  g.save();
+  g.shadowColor = '#ffcf3a';
+  g.shadowBlur = 14;
+  const f = g.createLinearGradient(0, y + T - 18, 0, y + T - 6);
+  f.addColorStop(0, '#fff0a0');
+  f.addColorStop(1, '#d99a10');
+  g.fillStyle = f;
+  g.beginPath();
+  g.moveTo(x + 7, y + T - 5);
+  g.lineTo(x + T - 7, y + T - 5);
+  g.lineTo(x + T - 12, y + T - 18);
+  g.lineTo(x + 12, y + T - 18);
+  g.closePath();
+  g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  g.fillRect(x + 14, y + T - 16, T - 28, 2);
+  const s = (Math.sin(now / 260 + x) + 1) / 2 * 4;
+  g.fillStyle = '#fff';
+  g.fillRect(x + T - 14 - s / 2, y + T - 24, s, s);
+  g.restore();
+}
+
+function actor(e, hero) {
+  const t = at(e.x, e.y);
+  const moving = Math.hypot(e.x - e.vx, e.y - e.vy) > 0.04;
+  const s = moving ? Math.sin(now / (hero ? 65 : 95)) : 0;
+  const f = e.dir || 1;
+  const hanging = (t === '-');
+
+  g.save();
+  g.translate(e.vx * T + T / 2, e.vy * T + (hanging ? 4 : 0));
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+
+  if (hero) {
+    // Betörő: csíkos felső, maszk, aranyzsák
+    g.shadowColor = '#ffcf3a';
+    g.shadowBlur = 10;
+    g.fillStyle = '#202536';
+    g.beginPath();
+    g.roundRect(-10, 16, 20, 19, 5);
+    g.fill();
+    g.fillStyle = '#d9e0eb';
+    g.fillRect(-8, 19, 16, 3);
+    g.fillRect(-8, 25, 16, 3);
+    g.strokeStyle = '#202536';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(-5, 32);
+    g.lineTo(-8 + s * 5, 39);
+    g.moveTo(5, 32);
+    g.lineTo(8 - s * 5, 39);
+    g.stroke();
+
+    // Kötélen lógva felemelt karok
+    if (hanging) {
+      g.strokeStyle = '#202536';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(-8, 18);
+      g.lineTo(-10 + s * 3, 3);
+      g.moveTo(8, 18);
+      g.lineTo(10 - s * 3, 3);
+      g.stroke();
+    }
+
+    g.fillStyle = '#c99a72';
+    g.beginPath();
+    g.arc(0, 10, 8, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#171923';
+    g.beginPath();
+    g.arc(0, 7, 9, Math.PI, Math.PI * 2);
+    g.lineTo(9, 8);
+    g.lineTo(-9, 8);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#10131b';
+    g.fillRect(-8, 9, 16, 5);
+    g.fillStyle = '#f4f4f4';
+    g.fillRect(f > 0 ? 1 : -6, 10, 4, 2);
+    g.fillStyle = '#d5a52a';
+    g.beginPath();
+    g.arc(-11, 25, 5, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#ffe18a';
+    g.lineWidth = 1.5;
+    g.stroke();
+  } else {
+    // Őr: kék egyenruha, jelvény, sildes sapka
+    g.shadowColor = e.trap ? '#5ee0d0' : '#55aaff';
+    g.shadowBlur = e.trap ? 6 : 12;
+    g.fillStyle = e.trap ? '#1d4487' : '#2455a8';
+    g.beginPath();
+    g.roundRect(-10, 16, 20, 19, 5);
+    g.fill();
+    g.fillStyle = '#8fc6ff';
+    g.fillRect(-8, 18, 16, 3);
+    g.fillStyle = '#f2c84b';
+    g.beginPath();
+    g.arc(0, 25, 3, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#172c59';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(-5, 32);
+    g.lineTo(-8 + s * 5, 39);
+    g.moveTo(5, 32);
+    g.lineTo(8 - s * 5, 39);
+    g.stroke();
+
+    if (hanging) {
+      g.strokeStyle = '#2455a8';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(-8, 18);
+      g.lineTo(-10 + s * 3, 3);
+      g.moveTo(8, 18);
+      g.lineTo(10 - s * 3, 3);
+      g.stroke();
+    }
+
+    g.fillStyle = '#d5a27e';
+    g.beginPath();
+    g.arc(0, 10, 8, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#163c7b';
+    g.beginPath();
+    g.roundRect(-9, 2, 18, 7, 3);
+    g.fill();
+    g.fillRect(-11, 7, 22, 3);
+    g.fillStyle = '#f5d35e';
+    g.fillRect(-2, 3, 4, 3);
+    g.fillStyle = '#24334a';
+    g.fillRect(-6, 11, 12, 3);
+    g.strokeStyle = '#172c59';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-5, 16);
+    g.lineTo(5, 16);
+    g.stroke();
+  }
+
+  if (t === 'H') {
+    g.strokeStyle = hero ? '#f4c94d' : '#8fc6ff';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-13, 25);
+    g.lineTo(-17, 35);
+    g.moveTo(13, 25);
+    g.lineTo(17, 35);
+    g.stroke();
+  }
+
+  if (e.carry) {
+    g.fillStyle = '#ffcf3a';
+    g.beginPath();
+    g.arc(0, -5, 4.5, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  g.restore();
+}
+
+function draw() {
+  const bg = g.createLinearGradient(0, 0, 0, 640);
+  bg.addColorStop(0, '#17123a');
+  bg.addColorStop(1, '#0a0d1c');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1120, 640);
+
+  g.fillStyle = 'rgba(200,215,255,.35)';
+  stars.forEach(s => g.fillRect(s[0], s[1], s[2], s[2]));
+
+  // Pályaelemek rajzolása
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const c = grid[y][x], px = x * T, py = y * T;
+      if (c === '#' || c === 'X') brick(px, py, false);
+      else if (c === 'F') brick(px, py, true);
+      else if (c === 'S') stone(px, py);
+      else if (c === 'H') ladder(px, py);
+      else if (c === '-') bar(px, py);
+      else if (c === 'G') gold(px, py);
+    }
+  }
+
+  // Kiásott lyukak és fokozatos visszatöltődésük
+  const effNow = (state === 'pause') ? pauseAt : now;
+  holes.forEach(h => {
+    const px = h.x * T, py = h.y * T;
+    g.fillStyle = 'rgba(0,0,0,.45)';
+    g.fillRect(px, py, T, T);
+    const a = effNow - h.t;
+    if (a > 4400) {
+      const p = Math.min(1, (a - 4400) / 1000);
+      g.save();
+      g.beginPath();
+      g.rect(px, py + T * (1 - p), T, T * p);
+      g.clip();
+      brick(px, py, false);
+      g.restore();
+    }
+  });
+
+  // Lézeres ásási sugár rajzolása
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const l = lasers[i];
+    const age = effNow - l.t;
+    if (age > 220) {
+      lasers.splice(i, 1);
+      continue;
+    }
+    const alpha = 1 - age / 220;
+    g.save();
+    g.globalAlpha = alpha;
+    g.shadowColor = '#4fd1ff';
+    g.shadowBlur = 16;
+    g.strokeStyle = '#8ff0ff';
+    g.lineWidth = 4 * alpha + 1;
+    g.beginPath();
+    g.moveTo(l.x1 * T + T / 2, l.y1 * T + T * 0.55);
+    g.lineTo(l.x2 * T + T / 2, l.y2 * T + T * 0.35);
+    g.stroke();
+    g.restore();
+  }
+
+  // Karakterek rajzolása
+  gs.forEach(o => actor(o, false));
+  actor(P, true);
+
+  // Megnyílt kijárat jelzése a pálya tetején (y = 0)
+  if (rev) {
+    const ex = exitCol * T;
+    const pulse = (Math.sin(effNow / 180) + 1) * 0.5;
+    g.save();
+    g.shadowColor = '#5ee0d0';
+    g.shadowBlur = 14 + pulse * 10;
+    g.strokeStyle = '#5ee0d0';
+    g.lineWidth = 3;
+    g.strokeRect(ex + 5, 4, T - 10, T - 6);
+    g.fillStyle = `rgba(94, 224, 208, ${0.16 + pulse * 0.14})`;
+    g.fillRect(ex + 5, 4, T - 10, T - 6);
+    g.restore();
+  }
+
+  // Szikrák rajzolása
+  sparks.forEach(sp => {
+    const alpha = Math.max(0, 1 - (effNow - sp.t) / sp.life);
+    g.save();
+    g.globalAlpha = alpha;
+    g.fillStyle = sp.color;
+    g.fillRect(sp.x - 2, sp.y - 2, 4, 4);
+    g.restore();
+  });
+
+  // Lebegő pontszám felugrók rajzolása
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const p = popups[i];
+    const age = effNow - p.t;
+    if (age > 950) {
+      popups.splice(i, 1);
+      continue;
+    }
+    const progress = age / 950;
+    g.save();
+    g.globalAlpha = 1 - progress;
+    g.font = '700 18px "Chakra Petch", sans-serif';
+    g.textAlign = 'center';
+    g.fillStyle = '#070914';
+    g.fillText(p.text, p.x + 1, p.y - progress * 32 + 1);
+    g.fillStyle = p.color;
+    g.fillText(p.text, p.x, p.y - progress * 32);
+    g.restore();
+  }
+}
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (state === 'play') pauseGame();
+    else if (state === 'pause') resumeGame();
+    return;
+  }
+  let h = 1;
+  if (k === 'arrowleft' || k === 'a') K.l = 1;
+  else if (k === 'arrowright' || k === 'd') K.r = 1;
+  else if (k === 'arrowup' || k === 'w') K.u = 1;
+  else if (k === 'arrowdown' || k === 's') K.d = 1;
+  else if (k === 'y' || k === 'q') digQ = -1;
+  else if (k === 'x' || k === 'e') digQ = 1;
+  else if ((k === 'enter' || k === ' ') && (state === 'menu' || state === 'over' || state === 'done')) startGame();
+  else if (k === 'm') toggleMute();
+  else h = 0;
+  if (h) e.preventDefault();
+});
+
+addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') K.l = 0;
+  else if (k === 'arrowright' || k === 'd') K.r = 0;
+  else if (k === 'arrowup' || k === 'w') K.u = 0;
+  else if (k === 'arrowdown' || k === 's') K.d = 0;
+});
+
+$('btn-start').addEventListener('click', startGame);
+$('mute').addEventListener('click', toggleMute);
+
+document.querySelectorAll('#pad button').forEach(b => {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (k === 'pause') {
+      if (state === 'play') pauseGame();
+      else if (state === 'pause') resumeGame();
+    } else if (k === 'zl') digQ = -1;
+    else if (k === 'zr') digQ = 1;
+    else K[k] = 1;
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+    b.addEventListener(ev, () => { if (K[k] !== undefined) K[k] = 0; })
+  );
+});
+
+load(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

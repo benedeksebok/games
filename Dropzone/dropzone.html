@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DROPZONE</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='bg' cx='50%25' cy='40%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23101d3b'/%3E%3Cstop offset='100%25' stop-color='%2303050c'/%3E%3C/radialGradient%3E%3Cfilter id='glowCyan' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='2' result='blur'/%3E%3CfeMerge%3E%3CfeMergeNode in='blur'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id='glowMag' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='2.2' result='blur'/%3E%3CfeMerge%3E%3CfeMergeNode in='blur'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23bg)' stroke='%2300f3ff' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Cpath d='M4 50 Q20 42 32 47 T60 45 L60 60 L4 60 Z' fill='%23ff7b00' fill-opacity='0.22' stroke='%23ff7b00' stroke-width='1.8' filter='url(%23glowMag)'/%3E%3Cline x1='22' y1='46' x2='42' y2='46' stroke='%2300ff88' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='21' r='8.5' fill='%23f8fafc' stroke='%2300f3ff' stroke-width='2' filter='url(%23glowCyan)'/%3E%3Cpath d='M28 18.5 A5.5 5.5 0 0 1 38.5 21 A5.5 5.5 0 0 1 28 23.5 Z' fill='%230284c7'/%3E%3Cpath d='M25 30 L39 30 L37 41 L27 41 Z' fill='%23cbd5e1' stroke='%2300f3ff' stroke-width='1.6'/%3E%3Cpath d='M21 31 L25 31 L25 39 L21 39 Z' fill='%231e293b' stroke='%23ff7b00' stroke-width='1.4'/%3E%3Cpath d='M22 41 L18 46 M24 41 L22 46 M40 41 L44 46 M38 41 L40 46' stroke='%23ffaa2b' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff007f;
+            --neon-orange: #ff7b00;
+            --neon-green: #00ff88;
+            --neon-yellow: #ffe600;
+            --neon-ochre: #e09f1f;
+            --bg-void: #03050c;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg-void);
+            font-family: 'Rajdhani', sans-serif;
+            color: #e2e8f0;
+        }
+        .font-display {
+            font-family: 'Orbitron', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .crt-scanlines {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at center, transparent 60%, rgba(2, 4, 12, 0.72) 100%),
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+            background-size: 100% 100%, 100% 4px;
+            z-index: 10;
+        }
+        .overlay-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(3, 6, 16, 0.75);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .hidden {
+            display: none !important;
+        }
+        .panel {
+            position: relative;
+            width: min(680px, 100%);
+            background: rgba(7, 13, 28, 0.92);
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            border-radius: 22px;
+            padding: 28px 32px;
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.16), inset 0 0 24px rgba(0, 243, 255, 0.06);
+            text-align: center;
+            overflow: hidden;
+        }
+        .panel-top-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta), var(--neon-orange));
+        }
+        .title-main {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(2.1rem, 5vw, 3.4rem);
+            font-weight: 900;
+            letter-spacing: 0.16em;
+            margin: 0;
+            color: #ffffff;
+            text-shadow: 0 0 12px rgba(0, 243, 255, 0.85), 0 0 28px rgba(0, 243, 255, 0.45);
+        }
+        .subtitle {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+            letter-spacing: 0.32em;
+            color: var(--neon-magenta);
+            text-shadow: 0 0 10px rgba(255, 0, 127, 0.7);
+            margin: 4px 0 18px;
+        }
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 12px;
+            text-align: left;
+            background: rgba(3, 7, 18, 0.72);
+            border: 1px solid rgba(0, 243, 255, 0.18);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin: 16px 0 22px;
+            font-size: 0.95rem;
+        }
+        .controls-col h3 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.75rem;
+            letter-spacing: 0.14em;
+            margin: 0 0 8px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .ctrl-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 5px 0;
+            color: #cbd5e1;
+        }
+        .kbd {
+            display: inline-block;
+            padding: 2px 7px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            border-radius: 5px;
+        }
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+        }
+        .btn {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 800;
+            font-size: 0.95rem;
+            letter-spacing: 0.14em;
+            padding: 13px 26px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            text-transform: uppercase;
+        }
+        .btn-primary {
+            background: rgba(0, 243, 255, 0.16);
+            border: 1.5px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.25);
+        }
+        .btn-primary:hover {
+            background: var(--neon-cyan);
+            color: #03050c;
+            box-shadow: 0 0 28px rgba(0, 243, 255, 0.8);
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: rgba(255, 0, 127, 0.14);
+            border: 1.5px solid var(--neon-magenta);
+            color: var(--neon-magenta);
+        }
+        .btn-secondary:hover {
+            background: var(--neon-magenta);
+            color: #ffffff;
+            box-shadow: 0 0 24px rgba(255, 0, 127, 0.7);
+        }
+        .hud-controls {
+            position: fixed;
+            top: 12px;
+            right: 14px;
+            z-index: 25;
+            display: flex;
+            gap: 8px;
+        }
+        .hud-btn {
+            background: rgba(7, 13, 28, 0.85);
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            color: var(--neon-cyan);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 7px 11px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .hud-btn:hover {
+            background: rgba(0, 243, 255, 0.2);
+            color: #ffffff;
+        }
+        .stat-boxes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 18px 0 22px;
+        }
+        .stat-box {
+            background: rgba(3, 7, 18, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .stat-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.65rem;
+            color: #94a3b8;
+            letter-spacing: 0.12em;
+        }
+        .stat-val {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.35rem;
+            font-weight: 900;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <canvas id="gameCanvas"></canvas>
+    <div class="crt-scanlines"></div>
+
+    <!-- Top-right quick buttons during gameplay -->
+    <div id="hudButtons" class="hud-controls hidden">
+        <button class="hud-btn" id="btnMouseMode" title="Egér irányítás be/ki">EGÉR: BE</button>
+        <button class="hud-btn" id="btnSound" title="Hang némítása (M)">HANG: BE</button>
+        <button class="hud-btn" id="btnPause" title="Menü / Szünet (Esc)">MENÜ [ESC]</button>
+    </div>
+
+    <!-- START MENU OVERLAY -->
+    <div id="startMenu" class="overlay-backdrop">
+        <div class="panel">
+            <div class="panel-top-bar"></div>
+            <h1 class="title-main">DROPZONE</h1>
+            <div class="subtitle">ORBITAL SECTOR DEFENSE // 1984 NEON EDITION</div>
+            <p style="color:#cbd5e1; font-size:1.02rem; margin:0 0 12px; line-height:1.45;">
+                Védd meg a kutatókat a távoli holdak és bolygók felszínén! Vedd fel a tudósokat, és szállítsd őket a <span style="color:#00ff88; font-weight:700;">DROPZONE</span> leszállózónába, ahol biztonságban evakuálják őket.
+            </p>
+
+            <div class="controls-grid">
+                <div class="controls-col">
+                    <h3 style="color:#00f3ff;">EGÉR IRÁNYÍTÁS</h3>
+                    <div class="ctrl-row"><span>Repülés / Irányváltás</span><span class="kbd">EGÉRKURZOR</span></div>
+                    <div class="ctrl-row"><span>Lézer tüzelés</span><span class="kbd">BAL KLIKK</span></div>
+                    <div class="ctrl-row"><span>Smart Bomba</span><span class="kbd">JOBB KLIKK</span></div>
+                    <div class="ctrl-row"><span>Álcázó pajzs (Cloak)</span><span class="kbd">GÖRGŐ / KÖZÉPSŐ</span></div>
+                </div>
+                <div class="controls-col">
+                    <h3 style="color:#ff7b00;">BILLENTYŰZET & GYORSGOMBOK</h3>
+                    <div class="ctrl-row"><span>Mozgás</span><span><span class="kbd">WASD</span> / <span class="kbd">NYILAK</span></span></div>
+                    <div class="ctrl-row"><span>Lézer / Smart Bomba</span><span><span class="kbd">SPACE</span> / <span class="kbd">B</span></span></div>
+                    <div class="ctrl-row"><span>Játék indítása</span><span class="kbd">ENTER</span></div>
+                    <div class="ctrl-row"><span>Menü / Szünet</span><span class="kbd">ESC</span></div>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button class="btn btn-primary" id="btnStart">JÁTÉK INDÍTÁSA [ENTER]</button>
+            </div>
+            <div style="margin-top:12px; font-size:0.82rem; color:#94a3b8;">
+                REKORD: <span id="menuHighScore" class="font-display" style="color:#ff007f; font-weight:700;">000000</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSE / MENU OVERLAY -->
+    <div id="pauseMenu" class="overlay-backdrop hidden">
+        <div class="panel" style="max-width:460px;">
+            <div class="panel-top-bar"></div>
+            <h2 class="font-display" style="font-size:2rem; margin:0 0 8px; color:#00f3ff; letter-spacing:0.15em;">SZÜNET / MENÜ</h2>
+            <p style="color:#cbd5e1; margin:0 0 22px;">Az orbitális védelmi szektor felfüggesztve.</p>
+            <div class="btn-row" style="flex-direction:column;">
+                <button class="btn btn-primary" id="btnResume">FOLYTATÁS [ENTER / ESC]</button>
+                <button class="btn btn-secondary" id="btnToMainMenu">FŐMENÜ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="gameOverMenu" class="overlay-backdrop hidden">
+        <div class="panel" style="max-width:520px; border-color:rgba(255,0,127,0.45);">
+            <div class="panel-top-bar"></div>
+            <h2 id="gameOverTitle" class="font-display" style="font-size:2.1rem; margin:0 0 6px; color:#ff007f; letter-spacing:0.12em;">VÉGE A KÜLDETÉSNEK</h2>
+            <p id="gameOverMessage" style="color:#94a3b8; margin:0;">A szkafanderes őrszem elpusztult a bevetés során.</p>
+
+            <div class="stat-boxes">
+                <div class="stat-box">
+                    <div class="stat-label">PONTSZÁM</div>
+                    <div class="stat-val" id="finalScore" style="color:#00f3ff;">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">HULLÁM</div>
+                    <div class="stat-val" id="finalWave" style="color:#ff7b00;">1</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">REKORD</div>
+                    <div class="stat-val" id="finalHighScore" style="color:#ff007f;">0</div>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button class="btn btn-primary" id="btnRetry">ÚJRAJÁTSZÁS [ENTER]</button>
+                <button class="btn btn-secondary" id="btnGameOverMenu">FŐMENÜ [ESC]</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+(() => {
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    // --- VILÁG ÉS JÁTÉK PARAMÉTEREK ---
+    const WORLD_WIDTH = 4800;
+    const DROPZONE_X = 2400;
+    const DROPZONE_WIDTH = 280;
+    const STORAGE_KEY = 'dropzone_1984_neon_highscore';
+    const OCHRE_PRIMARY = '#e09f1f';
+    const OCHRE_GLOW = '#f5b82e';
+    const MAX_PARTICLES = 180;
+    const WAVE_INTERMISSION_DURATION = 3;
+
+    // Sebességszorzók: fele alap tempó (0.5x), hullámonként +10% (1.10^(wave - 1))
+    const ENEMY_BASE_SPEED_MULT = 0.5;
+    const ENEMY_WAVE_GROWTH = 1.10;
+
+    function getEnemyWaveMultiplier(w = wave) {
+        return ENEMY_BASE_SPEED_MULT * Math.pow(ENEMY_WAVE_GROWTH, Math.max(0, w - 1));
+    }
+
+    // --- BOLYGÓ / HOLD TÉMÁK (HULLÁMONKÉNT VÁLTAKOZÓ TÁJAK ÉS HÁTTÉRKÉPEK) ---
+    const PLANET_THEMES = [
+        {
+            name: 'IO // VULKANIKUS KÉNMEZŐ',
+            skyTop: '#03050c',
+            skyBottom: '#0c0814',
+            groundStroke: '#ff7b00',
+            groundFillTop: 'rgba(255, 123, 0, 0.22)',
+            groundFillBottom: 'rgba(10, 8, 18, 0.98)',
+            terrainStyle: 'VOLCANIC',
+            backdropType: 'JUPITER',
+            planetPrimary: '#ff9e44',
+            planetSecondary: '#c2410c',
+            ringColor: 'rgba(255, 123, 0, 0.35)'
+        },
+        {
+            name: 'LUNA // KRÁTERES HOLDFELSZÍN',
+            skyTop: '#02040a',
+            skyBottom: '#0a101d',
+            groundStroke: '#94a3b8',
+            groundFillTop: 'rgba(148, 163, 184, 0.24)',
+            groundFillBottom: 'rgba(11, 15, 25, 0.98)',
+            terrainStyle: 'LUNAR',
+            backdropType: 'EARTH',
+            planetPrimary: '#38bdf8',
+            planetSecondary: '#1d4ed8',
+            ringColor: 'rgba(226, 232, 240, 0.3)'
+        },
+        {
+            name: 'EUROPA // JÉGKÁNYONOK',
+            skyTop: '#020813',
+            skyBottom: '#06182c',
+            groundStroke: '#00f3ff',
+            groundFillTop: 'rgba(0, 243, 255, 0.20)',
+            groundFillBottom: 'rgba(5, 16, 32, 0.98)',
+            terrainStyle: 'CRYSTAL',
+            backdropType: 'SATURN',
+            planetPrimary: '#fde047',
+            planetSecondary: '#a16207',
+            ringColor: 'rgba(0, 243, 255, 0.45)'
+        },
+        {
+            name: 'TITAN // METÁN-FENNSÍKOK',
+            skyTop: '#070412',
+            skyBottom: '#160926',
+            groundStroke: '#c084fc',
+            groundFillTop: 'rgba(192, 132, 252, 0.22)',
+            groundFillBottom: 'rgba(14, 7, 26, 0.98)',
+            terrainStyle: 'MESA',
+            backdropType: 'NEBULA_MOON',
+            planetPrimary: '#f472b6',
+            planetSecondary: '#7e22ce',
+            ringColor: 'rgba(192, 132, 252, 0.4)'
+        },
+        {
+            name: 'MARS // VÖRÖS SZIKLASZIRTEK',
+            skyTop: '#090306',
+            skyBottom: '#1a080c',
+            groundStroke: '#f43f5e',
+            groundFillTop: 'rgba(244, 63, 94, 0.22)',
+            groundFillBottom: 'rgba(18, 6, 10, 0.98)',
+            terrainStyle: 'CANYON',
+            backdropType: 'BINARY_SUNS',
+            planetPrimary: '#fb7185',
+            planetSecondary: '#9f1239',
+            ringColor: 'rgba(251, 113, 133, 0.35)'
+        }
+    ];
+
+    let currentTheme = PLANET_THEMES[0];
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let GROUND_BASE_Y = H - 68;
+    const SCANNER_HEIGHT = 76;
+
+    // Állapotok: 'MENU', 'PLAYING', 'PAUSED', 'GAMEOVER'
+    let gameState = 'MENU';
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+    let lives = 3;
+    let smartBombs = 3;
+    let wave = 1;
+    let nextExtraLife = 15000;
+    let screenShake = 0;
+    let screenFlash = 0;
+    let flashColor = '#00f3ff';
+
+    // Gyorsítótárazott gradiensek
+    let skyGrad = null;
+    let groundGrad = null;
+    let dropzoneBeamGrad = null;
+
+    // Bemenet (Billentyűzet + Egér)
+    const keys = {};
+    const mouse = {
+        x: W / 2,
+        y: H / 2,
+        leftDown: false,
+        active: false,
+        enabled: true,
+        smoothFacing: 1
+    };
+
+    // --- HANGSZINTETIZÁTOR (ASTEROIDS LÉZER + LUNAR LANDER JETPACK) ---
+    class SoundFX {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.initialized = false;
+            this.mainGain = null;
+            this.subGain = null;
+            this.rcsGain = null;
+            this.masterGain = null;
+        }
+        init() {
+            if (this.initialized) {
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+                return;
+            }
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.muted ? 0 : 0.75;
+            this.masterGain.connect(this.ctx.destination);
+
+            const bufferSize = this.ctx.sampleRate * 2;
+            const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            let lastOut = 0.0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                output[i] = (lastOut + (0.045 * white)) / 1.045;
+                lastOut = output[i];
+                output[i] *= 3.2;
+            }
+
+            const mainNoise = this.ctx.createBufferSource();
+            mainNoise.buffer = noiseBuffer;
+            mainNoise.loop = true;
+
+            const mainFilter = this.ctx.createBiquadFilter();
+            mainFilter.type = 'lowpass';
+            mainFilter.frequency.value = 195;
+            mainFilter.Q.value = 1.4;
+
+            this.mainGain = this.ctx.createGain();
+            this.mainGain.gain.value = 0;
+
+            mainNoise.connect(mainFilter);
+            mainFilter.connect(this.mainGain);
+            this.mainGain.connect(this.masterGain);
+            mainNoise.start();
+
+            const subOsc = this.ctx.createOscillator();
+            subOsc.type = 'sawtooth';
+            subOsc.frequency.value = 44;
+
+            const subFilter = this.ctx.createBiquadFilter();
+            subFilter.type = 'lowpass';
+            subFilter.frequency.value = 95;
+
+            this.subGain = this.ctx.createGain();
+            this.subGain.gain.value = 0;
+
+            subOsc.connect(subFilter);
+            subFilter.connect(this.subGain);
+            this.subGain.connect(this.masterGain);
+            subOsc.start();
+
+            const rcsBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const rcsData = rcsBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) rcsData[i] = Math.random() * 2 - 1;
+
+            const rcsNoise = this.ctx.createBufferSource();
+            rcsNoise.buffer = rcsBuffer;
+            rcsNoise.loop = true;
+
+            const rcsFilter = this.ctx.createBiquadFilter();
+            rcsFilter.type = 'bandpass';
+            rcsFilter.frequency.value = 2800;
+            rcsFilter.Q.value = 2.2;
+
+            this.rcsGain = this.ctx.createGain();
+            this.rcsGain.gain.value = 0;
+
+            rcsNoise.connect(rcsFilter);
+            rcsFilter.connect(this.rcsGain);
+            this.rcsGain.connect(this.masterGain);
+            rcsNoise.start();
+
+            this.initialized = true;
+        }
+        updateJetpack(mainActive, rcsActive) {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const active = !this.muted && gameState === 'PLAYING';
+            const mainTarget = (active && mainActive) ? 0.55 : 0.0;
+            const subTarget = (active && mainActive) ? 0.24 : 0.0;
+            const rcsTarget = (active && rcsActive) ? 0.16 : 0.0;
+
+            this.mainGain.gain.setTargetAtTime(mainTarget, now, mainActive ? 0.03 : 0.06);
+            this.subGain.gain.setTargetAtTime(subTarget, now, mainActive ? 0.04 : 0.07);
+            this.rcsGain.gain.setTargetAtTime(rcsTarget, now, rcsActive ? 0.015 : 0.03);
+        }
+        toggleMute() {
+            this.init();
+            this.muted = !this.muted;
+            if (this.masterGain && this.ctx) {
+                this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.75, this.ctx.currentTime, 0.02);
+            }
+            if (this.muted) this.updateJetpack(false, false);
+            return this.muted;
+        }
+        playLaser(isEnemy = false) {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = isEnemy ? 'sawtooth' : 'triangle';
+            const startFreq = isEnemy ? 680 : 980;
+            const endFreq = isEnemy ? 190 : 140;
+
+            osc.frequency.setValueAtTime(startFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+            gain.gain.setValueAtTime(isEnemy ? 0.09 : 0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+            osc.connect(gain);
+            gain.connect(this.masterGain || this.ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.15);
+        }
+        playExplosion(big = false) {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const dur = big ? 0.55 : 0.25;
+            const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < data.length; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.5);
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(big ? 280 : 520, now);
+            filter.frequency.exponentialRampToValueAtTime(55, now + dur);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(big ? 0.28 : 0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain || this.ctx.destination);
+            src.start(now);
+        }
+        playPickup(isRescue = false) {
+            if (this.muted || !this.ctx) return;
+            const notes = isRescue ? [523.25, 659.25, 783.99, 1046.5] : [440, 660];
+            notes.forEach((f, idx) => {
+                const now = this.ctx.currentTime + idx * 0.065;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, now);
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                osc.connect(gain);
+                gain.connect(this.masterGain || this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            });
+        }
+        playSmartBomb() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.6);
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+            osc.connect(gain);
+            gain.connect(this.masterGain || this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.64);
+            this.playExplosion(true);
+        }
+    }
+    const sfx = new SoundFX();
+
+    // --- KÖRBEÉRŐ KOORDINÁTA SEGÉDFÜGGVÉNYEK ---
+    function wrapX(x) {
+        return ((x % WORLD_WIDTH) + WORLD_WIDTH) % WORLD_WIDTH;
+    }
+
+    function shortestDeltaX(fromX, toX) {
+        let dx = wrapX(toX) - wrapX(fromX);
+        if (dx > WORLD_WIDTH / 2) dx -= WORLD_WIDTH;
+        if (dx < -WORLD_WIDTH / 2) dx += WORLD_WIDTH;
+        return dx;
+    }
+
+    function worldToScreenX(worldX, camX) {
+        const dx = shortestDeltaX(camX, worldX);
+        return W / 2 + dx;
+    }
+
+    // --- DOMBORZAT GENERÁLÁS (VÁLTOZATOS FORMÁK: HOLDI KRÁTEREK, VULKÁNOK, KÁNYONOK, JÉGCSÚCSOK) ---
+    const TERRAIN_POINTS = 180;
+    let terrainHeights = [];
+
+    function generateTerrain(style = currentTheme.terrainStyle) {
+        terrainHeights = [];
+        const seed1 = Math.random() * 100;
+        const seed2 = Math.random() * 100;
+        const seed3 = Math.random() * 100;
+
+        // Véletlenszerű kráterek vagy kanyonok előkészítése a terepre
+        const features = [];
+        const featureCount = 14 + Math.floor(Math.random() * 8);
+        for (let k = 0; k < featureCount; k++) {
+            features.push({
+                pos: Math.random() * TERRAIN_POINTS,
+                width: 4 + Math.random() * 8,
+                depth: 22 + Math.random() * 36
+            });
+        }
+
+        for (let i = 0; i <= TERRAIN_POINTS; i++) {
+            const wx = (i / TERRAIN_POINTS) * WORLD_WIDTH;
+            const distToBase = Math.abs(shortestDeltaX(wx, DROPZONE_X));
+            if (distToBase < DROPZONE_WIDTH * 0.65) {
+                terrainHeights.push(12);
+                continue;
+            }
+
+            let h = 46;
+            if (style === 'LUNAR') {
+                // Holdi táj: lágy dűnék + markáns becsapódási kráterek kiemelkedő peremmel
+                h = 44 + Math.sin(i * 0.16 + seed1) * 16 + Math.cos(i * 0.42 + seed2) * 8;
+                for (let f = 0; f < features.length; f++) {
+                    const d = Math.abs(i - features[f].pos);
+                    const r = features[f].width;
+                    if (d < r * 1.45) {
+                        const norm = d / r;
+                        if (norm < 1.0) {
+                            // Kráter belseje (homorú medence)
+                            h -= (1 - norm * norm) * features[f].depth * 0.72;
+                        } else {
+                            // Kráter pereme (enyhe gyűrű)
+                            h += Math.sin(((norm - 1.0) / 0.45) * Math.PI) * 11;
+                        }
+                    }
+                }
+            } else if (style === 'CRYSTAL') {
+                // Jégkanyonok: éles, fűrészfogas jégcsúcsok
+                const saw = Math.abs(((i * 0.35 + seed1) % 2) - 1) * 46;
+                const spike = Math.pow(Math.abs(Math.sin(i * 0.55 + seed2)), 2) * 34;
+                h = 22 + saw + spike;
+            } else if (style === 'MESA') {
+                // Lapos tetejű fennsíkok és meredek szakadékok
+                const waveVal = Math.sin(i * 0.22 + seed1) + Math.cos(i * 0.11 + seed2) * 0.7;
+                const stepped = Math.tanh(waveVal * 3.2) * 34;
+                h = 52 + stepped + Math.sin(i * 0.9 + seed3) * 5;
+            } else if (style === 'CANYON') {
+                // Mély vörös sziklaszirtek és hasadékok
+                h = 54 + Math.sin(i * 0.28 + seed1) * 28 + Math.cos(i * 0.71 + seed2) * 16;
+                for (let f = 0; f < features.length; f++) {
+                    const d = Math.abs(i - features[f].pos);
+                    if (d < features[f].width * 0.8) {
+                        h -= (1 - d / (features[f].width * 0.8)) * 34;
+                    }
+                }
+            } else {
+                // VOLCANIC: klasszikus vulkanikus hegyláncok új véletlen fázissal
+                const h1 = Math.sin(i * 0.24 + seed1) * 34;
+                const h2 = Math.cos(i * 0.61 + seed2) * 19;
+                const h3 = Math.sin(i * 1.38 + seed3) * 10;
+                h = 48 + h1 + h2 + h3;
+            }
+
+            terrainHeights.push(Math.max(10, Math.min(118, h)));
+        }
+        // Záró pont szinkronizálása a tökéletes körbeéréshez
+        terrainHeights[TERRAIN_POINTS] = terrainHeights[0];
+    }
+
+    function getGroundYAt(worldX) {
+        const wx = wrapX(worldX);
+        const exactIdx = (wx / WORLD_WIDTH) * TERRAIN_POINTS;
+        const i0 = Math.floor(exactIdx) % TERRAIN_POINTS;
+        const i1 = (i0 + 1) % TERRAIN_POINTS;
+        const t = exactIdx - Math.floor(exactIdx);
+        const h = terrainHeights[i0] * (1 - t) + terrainHeights[i1] * t;
+        return GROUND_BASE_Y - h;
+    }
+
+    function rebuildVisualCaches() {
+        skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+        skyGrad.addColorStop(0, currentTheme.skyTop);
+        skyGrad.addColorStop(1, currentTheme.skyBottom);
+
+        groundGrad = ctx.createLinearGradient(0, GROUND_BASE_Y - 105, 0, H);
+        groundGrad.addColorStop(0, currentTheme.groundFillTop);
+        groundGrad.addColorStop(1, currentTheme.groundFillBottom);
+
+        dropzoneBeamGrad = ctx.createLinearGradient(0, GROUND_BASE_Y - 130, 0, GROUND_BASE_Y);
+        dropzoneBeamGrad.addColorStop(0, 'rgba(0, 255, 136, 0)');
+        dropzoneBeamGrad.addColorStop(1, 'rgba(0, 255, 136, 0.22)');
+    }
+
+    function applyWaveEnvironment(w) {
+        const idx = (w - 1) % PLANET_THEMES.length;
+        currentTheme = PLANET_THEMES[idx];
+        generateTerrain(currentTheme.terrainStyle);
+        rebuildVisualCaches();
+    }
+
+    // --- ENTITÁSOK ---
+    let player = null;
+    let cameraX = DROPZONE_X;
+    let scientists = [];
+    let enemies = [];
+    let lasers = [];
+    let enemyBullets = [];
+    let particles = [];
+    let floatingTexts = [];
+    let stars = [];
+    let waveBannerTimer = 0;
+    let waveBannerDuration = 2.4;
+    let scientistsPerWave = 10;
+    let rescuedThisWave = 0;
+    let deadScientistsThisWave = 0;
+    let waveLandingTimer = 0;
+    let waveLandingDuration = 1.4;
+    let waveIntermissionTimer = 0;
+    let landingStartX = 0;
+    let landingStartY = 0;
+    let missionCompleted = false;
+
+    function initStars() {
+        stars = [];
+        for (let i = 0; i < 120; i++) {
+            stars.push({
+                x: Math.random() * W,
+                y: SCANNER_HEIGHT + Math.random() * (H - SCANNER_HEIGHT - 120),
+                size: Math.random() * 1.8 + 0.5,
+                speed: Math.random() * 0.25 + 0.05,
+                color: i % 5 === 0 ? '#00f3ff' : (i % 7 === 0 ? '#ff007f' : '#ffffff'),
+                alpha: Math.random() * 0.7 + 0.25
+            });
+        }
+    }
+
+    function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W;
+        canvas.height = H;
+        GROUND_BASE_Y = H - 68;
+        initStars();
+        rebuildVisualCaches();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function createPlayer() {
+        mouse.smoothFacing = 1;
+        return {
+            x: DROPZONE_X,
+            y: H * 0.45,
+            vx: 0,
+            vy: 0,
+            facing: 1,
+            hp: 2,
+            maxHp: 2,
+            carrying: 0,
+            cloakEnergy: 100,
+            cloaked: false,
+            fireCooldown: 0,
+            invuln: 2.5,
+            dead: false,
+            respawnTimer: 0,
+            thrusting: false,
+            rcsActive: false,
+            hidden: false,
+            landingAlpha: 1
+        };
+    }
+
+    function spawnScientists(count) {
+        scientists = [];
+        for (let i = 0; i < count; i++) {
+            let wx;
+            do {
+                wx = Math.random() * WORLD_WIDTH;
+            } while (Math.abs(shortestDeltaX(wx, DROPZONE_X)) < 380);
+
+            scientists.push({
+                x: wx,
+                y: getGroundYAt(wx) - 18,
+                vy: 0,
+                state: 'GROUND',
+                abductor: null,
+                walkDir: Math.random() < 0.5 ? 1 : -1,
+                walkTimer: Math.random() * 3,
+                suitTint: i % 3 === 0 ? '#00ff88' : (i % 3 === 1 ? '#38e8ff' : '#e2e8f0')
+            });
+        }
+    }
+
+    function getScientistsToRescue() {
+        const abductedScientists = scientists.filter(s => s.state === 'ABDUCTED').length;
+        return Math.max(0, scientistsPerWave - rescuedThisWave - deadScientistsThisWave - abductedScientists);
+    }
+
+    // Változatos ellenségtípusok: PLANTER, NEMESIS, BLUNDERBUSS, STALKER, MANTIS
+    function spawnWaveEnemies(w) {
+        enemies = [];
+        const planterCount = 4 + w * 2;
+        const nemesisCount = Math.min(2 + Math.floor(w * 1.1), 8);
+        const blunderCount = w >= 2 ? Math.min(1 + Math.floor(w * 0.8), 4) : 1;
+        const stalkerCount = 2 + Math.min(w, 5);
+        const mantisCount = w >= 2 ? Math.min(1 + Math.floor(w * 0.9), 5) : 1;
+
+        for (let i = 0; i < planterCount; i++) enemies.push(makeEnemy('PLANTER'));
+        for (let i = 0; i < nemesisCount; i++) enemies.push(makeEnemy('NEMESIS'));
+        for (let i = 0; i < blunderCount; i++) enemies.push(makeEnemy('BLUNDERBUSS'));
+        for (let i = 0; i < stalkerCount; i++) enemies.push(makeEnemy('STALKER'));
+        for (let i = 0; i < mantisCount; i++) enemies.push(makeEnemy('MANTIS'));
+    }
+
+    function makeEnemy(type, xOverride, yOverride) {
+        let wx = xOverride !== undefined ? xOverride : Math.random() * WORLD_WIDTH;
+        if (xOverride === undefined && player) {
+            while (Math.abs(shortestDeltaX(wx, player.x)) < 500) {
+                wx = Math.random() * WORLD_WIDTH;
+            }
+        }
+        const wy = yOverride !== undefined ? yOverride : SCANNER_HEIGHT + 50 + Math.random() * (H * 0.45);
+        const dirX = Math.random() < 0.5 ? -1 : 1;
+        const baseVx = type === 'STALKER' ? 115 : (type === 'MANTIS' ? 95 : 85);
+        return {
+            type,
+            x: wx,
+            y: wy,
+            vx: dirX * (baseVx + Math.random() * 55),
+            vy: (Math.random() - 0.5) * 55,
+            radius: type === 'BLUNDERBUSS' ? 19 : (type === 'STALKER' ? 16 : 15),
+            targetScientist: null,
+            fireTimer: 1.4 + Math.random() * 2.2,
+            phase: Math.random() * Math.PI * 2,
+            dashTimer: 1.2 + Math.random() * 2.0
+        };
+    }
+
+    // --- PARTIKULÁK ÉS SZÖVEGEK ---
+    function spawnExplosion(wx, wy, color, count = 18, speedMult = 1) {
+        const available = Math.max(0, MAX_PARTICLES - particles.length);
+        const actualCount = Math.min(count, available);
+        for (let i = 0; i < actualCount; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = (40 + Math.random() * 220) * speedMult;
+            particles.push({
+                x: wx,
+                y: wy,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                life: 0.35 + Math.random() * 0.4,
+                maxLife: 0.75,
+                color: i % 4 === 0 ? '#ffffff' : color,
+                size: 1.5 + Math.random() * 2.2
+            });
+        }
+    }
+
+    function addScore(pts, wx, wy, color = '#00f3ff') {
+        score += pts;
+        if (wx !== undefined && wy !== undefined) {
+            floatingTexts.push({
+                x: wx,
+                y: wy,
+                text: `+${pts}`,
+                color,
+                life: 1.1
+            });
+        }
+        if (score >= nextExtraLife) {
+            lives++;
+            nextExtraLife += 15000;
+            sfx.playPickup(true);
+            if (player) {
+                floatingTexts.push({ x: player.x, y: player.y - 30, text: '+1 EXTRA ÉLET!', color: '#00ff88', life: 1.6 });
+            }
+        }
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem(STORAGE_KEY, highScore.toString());
+        }
+        document.getElementById('menuHighScore').textContent = highScore.toString().padStart(6, '0');
+    }
+
+    // --- JÁTÉK INDÍTÁSA / VEZÉRLÉSE ---
+    function startNewGame() {
+        sfx.init();
+        score = 0;
+        lives = 3;
+        smartBombs = 3;
+        wave = 1;
+        nextExtraLife = 15000;
+        lasers = [];
+        enemyBullets = [];
+        particles = [];
+        floatingTexts = [];
+        scientistsPerWave = 10;
+        rescuedThisWave = 0;
+        deadScientistsThisWave = 0;
+        waveLandingTimer = 0;
+        waveIntermissionTimer = 0;
+        missionCompleted = false;
+
+        applyWaveEnvironment(wave);
+        player = createPlayer();
+        cameraX = player.x;
+        spawnScientists(scientistsPerWave);
+        spawnWaveEnemies(wave);
+
+        waveBannerTimer = 2.4;
+        waveBannerDuration = 2.4;
+        setGameState('PLAYING');
+    }
+
+    function startNextWave() {
+        wave++;
+        rescuedThisWave = 0;
+        deadScientistsThisWave = 0;
+        lasers = [];
+        enemyBullets = [];
+        particles = [];
+        floatingTexts = [];
+        waveIntermissionTimer = 0;
+        missionCompleted = false;
+
+        applyWaveEnvironment(wave);
+        player = createPlayer();
+        cameraX = player.x;
+        spawnScientists(scientistsPerWave);
+        spawnWaveEnemies(wave);
+        waveBannerTimer = 2.4;
+        waveBannerDuration = 2.4;
+    }
+
+    function setGameState(newState) {
+        gameState = newState;
+        document.getElementById('startMenu').classList.toggle('hidden', newState !== 'MENU');
+        document.getElementById('pauseMenu').classList.toggle('hidden', newState !== 'PAUSED');
+        document.getElementById('gameOverMenu').classList.toggle('hidden', newState !== 'GAMEOVER');
+        document.getElementById('hudButtons').classList.toggle('hidden', newState !== 'PLAYING');
+
+        if (newState !== 'PLAYING') {
+            sfx.updateJetpack(false, false);
+        }
+
+        if (newState === 'GAMEOVER') {
+            document.getElementById('gameOverTitle').textContent = missionCompleted ? 'KÜLDETÉS TELJESÍTVE' : 'VÉGE A KÜLDETÉSNEK';
+            document.getElementById('gameOverTitle').style.color = missionCompleted ? '#00ff88' : '#ff007f';
+            document.getElementById('gameOverMessage').textContent = missionCompleted
+                ? 'Minden tudós megmenekült, és az ellenséges erőket legyőzted.'
+                : 'A szkafanderes őrszem elpusztult a bevetés során.';
+            document.getElementById('finalScore').textContent = score.toLocaleString('hu-HU');
+            document.getElementById('finalWave').textContent = wave;
+            document.getElementById('finalHighScore').textContent = highScore.toLocaleString('hu-HU');
+        }
+    }
+
+    function triggerSmartBomb() {
+        if (gameState !== 'PLAYING' || !player || player.dead || smartBombs <= 0) return;
+        smartBombs--;
+        sfx.playSmartBomb();
+        screenShake = 22;
+        screenFlash = 0.65;
+        flashColor = '#ffffff';
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            if (Math.abs(shortestDeltaX(cameraX, e.x)) <= W * 0.55) {
+                if (e.targetScientist) {
+                    e.targetScientist.state = 'FALLING';
+                    e.targetScientist.abductor = null;
+                }
+                spawnExplosion(e.x, e.y, '#ff007f', 20, 1.2);
+                addScore(250, e.x, e.y, '#ffe600');
+                enemies.splice(i, 1);
+            }
+        }
+        enemyBullets = [];
+    }
+
+    function fireLaser() {
+        if (gameState !== 'PLAYING' || !player || player.dead || player.fireCooldown > 0) return;
+        player.fireCooldown = 0.13;
+        sfx.playLaser(false);
+
+        const muzzleX = wrapX(player.x + player.facing * 24);
+        lasers.push({
+            x: muzzleX,
+            y: player.y + 2,
+            dir: player.facing,
+            speed: 1350,
+            life: 0.65
+        });
+    }
+
+    function damagePlayer() {
+        if (!player || player.dead || player.invuln > 0) return;
+
+        player.hp--;
+        if (player.hp > 0) {
+            player.invuln = 1.35;
+            sfx.playExplosion(false);
+            screenShake = 11;
+            screenFlash = 0.35;
+            flashColor = OCHRE_GLOW;
+            spawnExplosion(player.x, player.y, OCHRE_GLOW, 16, 0.9);
+            floatingTexts.push({
+                x: player.x,
+                y: player.y - 28,
+                text: 'PÁNCÉL SÉRÜLT! (1/2)',
+                color: OCHRE_GLOW,
+                life: 1.2
+            });
+            return;
+        }
+
+        player.dead = true;
+        player.respawnTimer = 2.0;
+        player.thrusting = false;
+        player.rcsActive = false;
+        sfx.updateJetpack(false, false);
+        sfx.playExplosion(true);
+        screenShake = 20;
+        screenFlash = 0.55;
+        flashColor = '#ff007f';
+        spawnExplosion(player.x, player.y, '#00f3ff', 30, 1.3);
+        spawnExplosion(player.x, player.y, '#ff7b00', 20, 1.1);
+
+        scientists.forEach(s => {
+            if (s.state === 'CARRIED') {
+                s.state = 'FALLING';
+                s.vy = 0;
+            }
+        });
+        player.carrying = 0;
+
+        lives--;
+    }
+
+    // --- GYORSGOMBOK ÉS ESEMÉNYKEZELŐK ---
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Escape') {
+            e.preventDefault();
+            if (gameState === 'PLAYING') {
+                setGameState('PAUSED');
+            } else if (gameState === 'PAUSED') {
+                setGameState('PLAYING');
+            } else if (gameState === 'GAMEOVER') {
+                setGameState('MENU');
+            }
+            return;
+        }
+
+        if (e.code === 'Enter') {
+            e.preventDefault();
+            if (gameState === 'MENU' || gameState === 'GAMEOVER') {
+                startNewGame();
+            } else if (gameState === 'PAUSED') {
+                setGameState('PLAYING');
+            }
+            return;
+        }
+
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+            if (gameState === 'PLAYING') e.preventDefault();
+        }
+
+        keys[e.code] = true;
+
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+            mouse.active = false;
+        }
+        if (e.code === 'KeyB' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+            triggerSmartBomb();
+        }
+        if (e.code === 'KeyM') {
+            toggleAudioUI();
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+        if (mouse.enabled && gameState === 'PLAYING') {
+            mouse.active = true;
+        }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        sfx.init();
+        if (mouse.enabled) mouse.active = true;
+
+        if (e.button === 0) {
+            mouse.leftDown = true;
+            fireLaser();
+        } else if (e.button === 2) {
+            e.preventDefault();
+            triggerSmartBomb();
+        } else if (e.button === 1) {
+            e.preventDefault();
+            if (player && !player.dead && player.cloakEnergy > 15) {
+                player.cloaked = !player.cloaked;
+            }
+        }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+        if (e.button === 0) mouse.leftDown = false;
+    });
+
+    canvas.addEventListener('wheel', () => {
+        if (gameState !== 'PLAYING' || !player || player.dead) return;
+        if (player.cloakEnergy > 15) {
+            player.cloaked = !player.cloaked;
+        }
+    }, { passive: true });
+
+    document.getElementById('btnStart').onclick = startNewGame;
+    document.getElementById('btnResume').onclick = () => setGameState('PLAYING');
+    document.getElementById('btnToMainMenu').onclick = () => setGameState('MENU');
+    document.getElementById('btnRetry').onclick = startNewGame;
+    document.getElementById('btnGameOverMenu').onclick = () => setGameState('MENU');
+    document.getElementById('btnPause').onclick = () => setGameState('PAUSED');
+
+    function toggleAudioUI() {
+        const muted = sfx.toggleMute();
+        document.getElementById('btnSound').textContent = muted ? 'HANG: KI' : 'HANG: BE';
+    }
+    document.getElementById('btnSound').onclick = toggleAudioUI;
+
+    document.getElementById('btnMouseMode').onclick = () => {
+        mouse.enabled = !mouse.enabled;
+        mouse.active = mouse.enabled;
+        document.getElementById('btnMouseMode').textContent = mouse.enabled ? 'EGÉR: BE' : 'EGÉR: KI';
+    };
+
+    // --- FŐ FIZIKA ÉS JÁTÉKLOGIKA ---
+    function update(dt) {
+        if (screenShake > 0) screenShake = Math.max(0, screenShake - 45 * dt);
+        if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - 1.8 * dt);
+        if (waveBannerTimer > 0) waveBannerTimer = Math.max(0, waveBannerTimer - dt);
+
+        if (waveLandingTimer > 0) {
+            if (gameState !== 'PLAYING') return;
+            waveLandingTimer = Math.max(0, waveLandingTimer - dt);
+            if (player) {
+                const progress = 1 - (waveLandingTimer / waveLandingDuration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const dx = shortestDeltaX(landingStartX, DROPZONE_X);
+                player.x = wrapX(landingStartX + dx * eased);
+                const groundY = getGroundYAt(DROPZONE_X) - 18;
+                player.y = landingStartY + (groundY - landingStartY) * eased;
+                player.vx = 0;
+                player.vy = 0;
+                player.thrusting = progress < 0.78;
+                player.rcsActive = false;
+                player.landingAlpha = progress < 0.82 ? 1 : Math.max(0, 1 - (progress - 0.82) / 0.18);
+                cameraX = wrapX(cameraX + shortestDeltaX(cameraX, DROPZONE_X) * Math.min(1, dt * 4));
+            }
+
+            if (waveLandingTimer <= 0) {
+                if (player) {
+                    player.hidden = true;
+                    player.landingAlpha = 0;
+                    player.thrusting = false;
+                    player.x = DROPZONE_X;
+                    player.y = getGroundYAt(DROPZONE_X) - 18;
+                }
+                waveIntermissionTimer = WAVE_INTERMISSION_DURATION;
+            }
+            return;
+        }
+
+        if (waveIntermissionTimer > 0) {
+            if (gameState !== 'PLAYING') return;
+            waveIntermissionTimer = Math.max(0, waveIntermissionTimer - dt);
+            if (waveIntermissionTimer <= 0) {
+                startNextWave();
+            }
+            return;
+        }
+
+        let pWrite = 0;
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.x = wrapX(p.x + p.vx * dt);
+            p.y += p.vy * dt;
+            p.vx *= 0.96;
+            p.vy *= 0.96;
+            p.life -= dt;
+            if (p.life > 0) {
+                particles[pWrite++] = p;
+            }
+        }
+        particles.length = pWrite;
+
+        let ftWrite = 0;
+        for (let i = 0; i < floatingTexts.length; i++) {
+            const ft = floatingTexts[i];
+            ft.y -= 35 * dt;
+            ft.life -= dt;
+            if (ft.life > 0) {
+                floatingTexts[ftWrite++] = ft;
+            }
+        }
+        floatingTexts.length = ftWrite;
+
+        if (gameState !== 'PLAYING') return;
+
+        // --- JÁTÉKOS IRÁNYÍTÁSA ---
+        if (player) {
+            if (player.dead) {
+                player.respawnTimer -= dt;
+                if (player.respawnTimer <= 0) {
+                    if (lives <= 0) {
+                        setGameState('GAMEOVER');
+                        return;
+                    }
+                    player = createPlayer();
+                    cameraX = player.x;
+                }
+            } else {
+                if (player.invuln > 0) player.invuln -= dt;
+                if (player.fireCooldown > 0) player.fireCooldown -= dt;
+
+                if (keys['KeyC']) {
+                    keys['KeyC'] = false;
+                    if (player.cloakEnergy > 15) player.cloaked = !player.cloaked;
+                }
+                if (player.cloaked) {
+                    player.cloakEnergy -= 26 * dt;
+                    if (player.cloakEnergy <= 0) {
+                        player.cloakEnergy = 0;
+                        player.cloaked = false;
+                    }
+                } else {
+                    player.cloakEnergy = Math.min(100, player.cloakEnergy + 14 * dt);
+                }
+
+                const prevFacing = player.facing;
+                let thrustX = 0;
+                let thrustY = 0;
+
+                if (keys['ArrowLeft'] || keys['KeyA']) thrustX -= 1;
+                if (keys['ArrowRight'] || keys['KeyD']) thrustX += 1;
+                if (keys['ArrowUp'] || keys['KeyW']) thrustY -= 1;
+                if (keys['ArrowDown'] || keys['KeyS']) thrustY += 1;
+
+                if (mouse.enabled && mouse.active && thrustX === 0 && thrustY === 0) {
+                    const playerScreenX = worldToScreenX(player.x, cameraX);
+                    const dx = mouse.x - playerScreenX;
+                    const dy = mouse.y - player.y;
+
+                    const deadzoneX = 36;
+                    if (Math.abs(dx) > deadzoneX) {
+                        const signedDx = dx - Math.sign(dx) * deadzoneX;
+                        thrustX = Math.max(-1, Math.min(1, signedDx / 280));
+                        const targetFacing = signedDx > 0 ? 1 : -1;
+                        mouse.smoothFacing += (targetFacing - mouse.smoothFacing) * Math.min(1, 5.5 * dt);
+                        if (Math.abs(mouse.smoothFacing) > 0.35) {
+                            player.facing = mouse.smoothFacing > 0 ? 1 : -1;
+                        }
+                    } else {
+                        thrustX = 0;
+                        mouse.smoothFacing += (player.facing - mouse.smoothFacing) * Math.min(1, 4 * dt);
+                    }
+
+                    if (Math.abs(dy) > 14) {
+                        const signedDy = dy - Math.sign(dy) * 14;
+                        thrustY = Math.max(-1, Math.min(1, signedDy / 165));
+                    }
+                } else {
+                    if (thrustX !== 0) {
+                        player.facing = thrustX > 0 ? 1 : -1;
+                        mouse.smoothFacing = player.facing;
+                    }
+                }
+
+                const accelX = mouse.enabled && mouse.active ? 980 : 1250;
+                const accelY = 1050;
+                player.vx += thrustX * accelX * dt;
+                player.vy += thrustY * accelY * dt;
+
+                const dampX = mouse.enabled && mouse.active ? 0.14 : 0.06;
+                player.vx *= Math.pow(dampX, dt);
+                player.vy *= Math.pow(0.04, dt);
+
+                const maxVx = 640;
+                const maxVy = 460;
+                player.vx = Math.max(-maxVx, Math.min(maxVx, player.vx));
+                player.vy = Math.max(-maxVy, Math.min(maxVy, player.vy));
+
+                player.x = wrapX(player.x + player.vx * dt);
+                player.y += player.vy * dt;
+
+                const isJetActive = Math.hypot(thrustX, thrustY) > 0.14 || Math.hypot(player.vx, player.vy) > 95;
+                const isRcsActive = (prevFacing !== player.facing) || (Math.abs(thrustY) > 0.25 && Math.abs(thrustX) < 0.2);
+                player.thrusting = isJetActive;
+                player.rcsActive = isRcsActive;
+                sfx.updateJetpack(isJetActive, isRcsActive);
+
+                if (isJetActive && particles.length < MAX_PARTICLES && Math.random() < 0.75) {
+                    particles.push({
+                        x: wrapX(player.x - player.facing * 16),
+                        y: player.y + (Math.random() - 0.5) * 6,
+                        vx: -player.facing * (140 + Math.random() * 110) + player.vx * 0.2,
+                        vy: (Math.random() - 0.5) * 45 + 30,
+                        life: 0.22,
+                        maxLife: 0.22,
+                        color: Math.random() < 0.5 ? '#ffaa2b' : '#38e8ff',
+                        size: 2.2
+                    });
+                }
+
+                const minY = SCANNER_HEIGHT + 24;
+                const maxY = getGroundYAt(player.x) - 16;
+                if (player.y < minY) { player.y = minY; player.vy = 0; }
+                if (player.y > maxY) { player.y = maxY; player.vy = 0; }
+
+                if (keys['Space'] || mouse.leftDown) {
+                    fireLaser();
+                }
+
+                const targetCamX = wrapX(player.x + mouse.smoothFacing * 140);
+                const camDiff = shortestDeltaX(cameraX, targetCamX);
+                cameraX = wrapX(cameraX + camDiff * Math.min(1, 5.5 * dt));
+
+                // --- TUDÓSOK FELVÉTELE ÉS LEADÁSA (A LERAKOTT EMBEREK ELTŰNNEK A KÉPERNYŐRŐL) ---
+                for (let i = 0; i < scientists.length; i++) {
+                    const s = scientists[i];
+                    if ((s.state === 'GROUND' || s.state === 'FALLING') && player.carrying < 3) {
+                        const dx = Math.abs(shortestDeltaX(player.x, s.x));
+                        const dy = Math.abs(player.y - s.y);
+                        if (dx < 30 && dy < 32) {
+                            const wasFalling = s.state === 'FALLING';
+                            s.state = 'CARRIED';
+                            player.carrying++;
+                            sfx.playPickup(false);
+                            addScore(wasFalling ? 500 : 250, s.x, s.y, '#00ff88');
+                        }
+                    }
+                }
+
+                if (player.carrying > 0) {
+                    const distToDrop = Math.abs(shortestDeltaX(player.x, DROPZONE_X));
+                    const groundAtDrop = getGroundYAt(DROPZONE_X);
+                    if (distToDrop < DROPZONE_WIDTH * 0.48 && player.y > groundAtDrop - 90) {
+                        let rescuedCount = 0;
+                        for (let i = 0; i < scientists.length; i++) {
+                            const s = scientists[i];
+                            if (s.state === 'CARRIED') {
+                                s.state = 'RESCUED';
+                                spawnExplosion(player.x + (Math.random() - 0.5) * 24, groundAtDrop - 12, '#00ff88', 10, 0.55);
+                                rescuedCount++;
+                            }
+                        }
+                        if (rescuedCount > 0) {
+                            rescuedThisWave += rescuedCount;
+                            player.carrying = 0;
+                            sfx.playPickup(true);
+                            const bonus = rescuedCount * 1000;
+                            addScore(bonus, player.x, player.y - 20, '#00ff88');
+                            floatingTexts.push({
+                                x: player.x,
+                                y: player.y - 42,
+                                text: `${rescuedCount} TUDÓS EVAKUÁLVA!`,
+                                color: '#00ff88',
+                                life: 1.5
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- TUDÓSOK MOZGÁSA A FELSZÍNEN / ZUHANÁSKOR (RESCUED és DEAD törlése) ---
+        let sWrite = 0;
+        for (let i = 0; i < scientists.length; i++) {
+            const s = scientists[i];
+            if (s.state === 'GROUND') {
+                s.walkTimer -= dt;
+                if (s.walkTimer <= 0) {
+                    s.walkTimer = 2 + Math.random() * 3;
+                    s.walkDir = Math.random() < 0.5 ? 1 : -1;
+                }
+                s.x = wrapX(s.x + s.walkDir * 14 * dt);
+                s.y = getGroundYAt(s.x) - 18;
+            } else if (s.state === 'FALLING') {
+                s.vy += 240 * dt;
+                s.y += s.vy * dt;
+                const gY = getGroundYAt(s.x) - 18;
+                if (s.y >= gY) {
+                    s.y = gY;
+                    if (s.vy > 310) {
+                        spawnExplosion(s.x, s.y, '#ff007f', 14, 0.7);
+                        s.state = 'DEAD';
+                        deadScientistsThisWave++;
+                    } else {
+                        s.state = 'GROUND';
+                        s.vy = 0;
+                    }
+                }
+            }
+            if (s.state !== 'DEAD' && s.state !== 'RESCUED') {
+                scientists[sWrite++] = s;
+            }
+        }
+        scientists.length = sWrite;
+
+        // --- JÁTÉKOS LÉZEREI ---
+        for (let i = lasers.length - 1; i >= 0; i--) {
+            const l = lasers[i];
+            l.x = wrapX(l.x + l.dir * l.speed * dt);
+            l.life -= dt;
+            if (l.life <= 0) {
+                lasers.splice(i, 1);
+                continue;
+            }
+
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const e = enemies[j];
+                const dx = Math.abs(shortestDeltaX(l.x, e.x));
+                const dy = Math.abs(l.y - e.y);
+                if (dx < e.radius + 14 && dy < e.radius + 8) {
+                    lasers.splice(i, 1);
+                    if (e.targetScientist) {
+                        e.targetScientist.state = 'FALLING';
+                        e.targetScientist.vy = 0;
+                        e.targetScientist.abductor = null;
+                    }
+                    const pts = e.type === 'NEMESIS' ? 400 : (e.type === 'BLUNDERBUSS' ? 500 : (e.type === 'STALKER' ? 350 : 250));
+                    const col = e.type === 'NEMESIS' ? '#ff007f' : (e.type === 'MANTIS' ? '#38bdf8' : (e.type === 'STALKER' ? '#fb7185' : '#ff7b00'));
+                    spawnExplosion(e.x, e.y, col, 18, 1.0);
+                    sfx.playExplosion(false);
+                    screenShake = Math.max(screenShake, 6);
+                    addScore(pts, e.x, e.y, col);
+                    enemies.splice(j, 1);
+                    break;
+                }
+            }
+        }
+
+        // --- ELLENSÉGEK AI ÉS MOZGÁS (0.5x alaptempó, hullámonként +10%) ---
+        const waveSpdMult = getEnemyWaveMultiplier(wave);
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            e.phase += 4 * waveSpdMult * dt;
+            e.dashTimer -= dt;
+
+            if (e.type === 'PLANTER') {
+                if (!e.targetScientist) {
+                    e.x = wrapX(e.x + e.vx * waveSpdMult * dt);
+                    e.y += Math.sin(e.phase) * 45 * waveSpdMult * dt;
+                    if (Math.random() < 0.02) {
+                        const freeSci = scientists.find(s => s.state === 'GROUND' && Math.abs(shortestDeltaX(e.x, s.x)) < 350);
+                        if (freeSci) {
+                            e.targetScientist = freeSci;
+                        }
+                    }
+                } else {
+                    const s = e.targetScientist;
+                    if (s.state === 'GROUND') {
+                        const dx = shortestDeltaX(e.x, s.x);
+                        e.x = wrapX(e.x + Math.sign(dx) * Math.min(Math.abs(dx), 140 * waveSpdMult * dt));
+                        e.y += (s.y - 22 - e.y) * 2.5 * waveSpdMult * dt;
+                        if (Math.abs(dx) < 14 && Math.abs(e.y - (s.y - 22)) < 16) {
+                            s.state = 'ABDUCTED';
+                            s.abductor = e;
+                        }
+                    } else if (s.state === 'ABDUCTED' && s.abductor === e) {
+                        e.y -= 75 * waveSpdMult * dt;
+                        s.x = e.x;
+                        s.y = e.y + 24;
+                        if (e.y <= SCANNER_HEIGHT + 24) {
+                            s.state = 'DEAD';
+                            deadScientistsThisWave++;
+                            e.targetScientist = null;
+                            e.type = 'NEMESIS';
+                            spawnExplosion(e.x, e.y, '#ff007f', 18, 1.1);
+                        }
+                    } else {
+                        e.targetScientist = null;
+                    }
+                }
+            } else if (e.type === 'NEMESIS') {
+                if (player && !player.dead && !player.cloaked) {
+                    const dx = shortestDeltaX(e.x, player.x);
+                    const dy = player.y - e.y;
+                    const dist = Math.hypot(dx, dy) || 1;
+                    const speed = 220 * waveSpdMult;
+                    e.vx += (dx / dist) * 420 * waveSpdMult * dt;
+                    e.vy += (dy / dist) * 420 * waveSpdMult * dt;
+                    const curSpd = Math.hypot(e.vx, e.vy);
+                    if (curSpd > speed) {
+                        e.vx = (e.vx / curSpd) * speed;
+                        e.vy = (e.vy / curSpd) * speed;
+                    }
+                } else {
+                    e.vx += Math.cos(e.phase) * 120 * waveSpdMult * dt;
+                    e.vy += Math.sin(e.phase) * 120 * waveSpdMult * dt;
+                }
+                e.x = wrapX(e.x + e.vx * dt);
+                e.y += e.vy * dt;
+            } else if (e.type === 'STALKER') {
+                if (e.dashTimer <= 0 && player && !player.dead && !player.cloaked) {
+                    e.dashTimer = 2.1;
+                    const dx = shortestDeltaX(e.x, player.x);
+                    const dy = player.y - e.y;
+                    const dist = Math.hypot(dx, dy) || 1;
+                    const dashSpd = 260 * waveSpdMult;
+                    e.vx = (dx / dist) * dashSpd;
+                    e.vy = (dy / dist) * dashSpd;
+                }
+                e.y += Math.cos(e.phase * 1.8) * 65 * waveSpdMult * dt;
+                e.x = wrapX(e.x + e.vx * dt);
+                e.y += e.vy * 0.45 * dt;
+            } else if (e.type === 'MANTIS') {
+                e.x = wrapX(e.x + e.vx * waveSpdMult * dt);
+                e.y += Math.sin(e.phase * 1.5) * 105 * waveSpdMult * dt;
+            } else if (e.type === 'BLUNDERBUSS') {
+                e.x = wrapX(e.x + e.vx * waveSpdMult * dt);
+                e.y += Math.sin(e.phase * 1.4) * 90 * waveSpdMult * dt;
+            }
+
+            const minEY = SCANNER_HEIGHT + 20;
+            const maxEY = getGroundYAt(e.x) - 20;
+            if (e.y < minEY) { e.y = minEY; e.vy = Math.abs(e.vy); }
+            if (e.y > maxEY) { e.y = maxEY; e.vy = -Math.abs(e.vy); }
+
+            e.fireTimer -= dt;
+            if (e.fireTimer <= 0 && player && !player.dead && !player.cloaked) {
+                const screenDx = shortestDeltaX(e.x, player.x);
+                if (Math.abs(screenDx) < W * 0.48) {
+                    e.fireTimer = e.type === 'NEMESIS' ? 1.5 : 2.4;
+                    const dy = player.y - e.y;
+                    const ang = Math.atan2(dy, screenDx);
+                    const bSpd = 380 * waveSpdMult;
+                    enemyBullets.push({
+                        x: e.x,
+                        y: e.y,
+                        vx: Math.cos(ang) * bSpd,
+                        vy: Math.sin(ang) * bSpd,
+                        life: 1.8
+                    });
+                    sfx.playLaser(true);
+                } else {
+                    e.fireTimer = 0.8;
+                }
+            }
+
+            if (player && !player.dead && player.invuln <= 0) {
+                const dx = Math.abs(shortestDeltaX(player.x, e.x));
+                const dy = Math.abs(player.y - e.y);
+                if (dx < e.radius + 14 && dy < e.radius + 14) {
+                    damagePlayer();
+                }
+            }
+        }
+
+        // --- ELLENSÉGES LÖVEDÉKEK ---
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+            const b = enemyBullets[i];
+            b.x = wrapX(b.x + b.vx * dt);
+            b.y += b.vy * dt;
+            b.life -= dt;
+            if (b.life <= 0) {
+                enemyBullets.splice(i, 1);
+                continue;
+            }
+            if (player && !player.dead && player.invuln <= 0) {
+                const dx = Math.abs(shortestDeltaX(player.x, b.x));
+                const dy = Math.abs(player.y - b.y);
+                if (dx < 15 && dy < 15) {
+                    enemyBullets.splice(i, 1);
+                    damagePlayer();
+                }
+            }
+        }
+
+        // A hullám minden tudós evakuálása és minden ellenség legyőzése után ér véget.
+        if (!missionCompleted && enemies.length === 0 && getScientistsToRescue() === 0) {
+            missionCompleted = true;
+            if (player) {
+                landingStartX = player.x;
+                landingStartY = player.y;
+                waveLandingDuration = 1.4;
+                waveLandingTimer = waveLandingDuration;
+                player.hidden = false;
+                player.landingAlpha = 1;
+                player.thrusting = true;
+            } else {
+                setGameState('GAMEOVER');
+            }
+            waveBannerTimer = 2;
+        }
+    }
+
+    // --- OPTIMALIZÁLT NEON GRAFIKAI RENDERELÉS ---
+    function draw() {
+        // 1. Égbolt / háttérgradiens az aktuális bolygótémához
+        if (skyGrad) {
+            ctx.fillStyle = skyGrad;
+        } else {
+            ctx.fillStyle = '#03050c';
+        }
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        if (screenShake > 0.2) {
+            ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        }
+
+        // 2. Mélyűri csillagok (parallax)
+        for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            const sx = ((s.x - cameraX * s.speed) % W + W) % W;
+            ctx.fillStyle = s.color;
+            ctx.globalAlpha = s.alpha;
+            ctx.fillRect(sx, s.y, s.size, s.size);
+        }
+        ctx.globalAlpha = 1;
+
+        // 3. Felszín domborzata és a DROPZONE leszállóbázis
+        drawTerrainAndDropzone();
+
+        // 4. Tudósok kirajzolása (a CARRIED és RESCUED állapotúak nem látszanak a felszínen)
+        for (let i = 0; i < scientists.length; i++) {
+            const s = scientists[i];
+            if (s.state === 'CARRIED' || s.state === 'RESCUED') continue;
+            const sx = worldToScreenX(s.x, cameraX);
+            if (sx < -50 || sx > W + 50) continue;
+            drawScientist(sx, s.y, s);
+        }
+
+        // 5. Ellenségek kirajzolása
+        for (let i = 0; i < enemies.length; i++) {
+            const e = enemies[i];
+            const sx = worldToScreenX(e.x, cameraX);
+            if (sx < -60 || sx > W + 60) continue;
+            drawEnemy(sx, e.y, e);
+        }
+
+        // 6. Játékos (Szkafanderes űrhajós)
+        if (player && !player.dead && !player.hidden && gameState !== 'MENU') {
+            const px = worldToScreenX(player.x, cameraX);
+            drawPlayerJetpack(px, player.y, player);
+        }
+
+        // 7. Lézersugarak
+        if (lasers.length > 0) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (let i = 0; i < lasers.length; i++) {
+                const l = lasers[i];
+                const sx = worldToScreenX(l.x, cameraX);
+                if (sx < -120 || sx > W + 120) continue;
+
+                ctx.strokeStyle = OCHRE_PRIMARY;
+                ctx.lineWidth = 4.2;
+                ctx.beginPath();
+                ctx.moveTo(sx - l.dir * 40, l.y);
+                ctx.lineTo(sx + l.dir * 13, l.y);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#ffd166';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(sx - l.dir * 34, l.y);
+                ctx.lineTo(sx + l.dir * 11, l.y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Ellenséges lövedékek
+        if (enemyBullets.length > 0) {
+            ctx.save();
+            ctx.fillStyle = '#ff007f';
+            ctx.beginPath();
+            for (let i = 0; i < enemyBullets.length; i++) {
+                const b = enemyBullets[i];
+                const sx = worldToScreenX(b.x, cameraX);
+                if (sx < -30 || sx > W + 30) continue;
+                ctx.moveTo(sx + 4.5, b.y);
+                ctx.arc(sx, b.y, 4.5, 0, Math.PI * 2);
+            }
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 8. Részecskék
+        if (particles.length > 0) {
+            ctx.save();
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                const sx = worldToScreenX(p.x, cameraX);
+                if (sx < -30 || sx > W + 30) continue;
+                ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+                ctx.fillStyle = p.color;
+                ctx.fillRect(sx - p.size * 0.5, p.y - p.size * 0.5, p.size * 1.4, p.size * 1.4);
+            }
+            ctx.restore();
+        }
+
+        // 9. Lebegő pontszám feliratok
+        if (floatingTexts.length > 0) {
+            ctx.save();
+            ctx.font = '700 14px "Orbitron", sans-serif';
+            ctx.textAlign = 'center';
+            for (let i = 0; i < floatingTexts.length; i++) {
+                const ft = floatingTexts[i];
+                const sx = worldToScreenX(ft.x, cameraX);
+                if (sx < -120 || sx > W + 120) continue;
+                ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, sx, ft.y);
+            }
+            ctx.restore();
+        }
+
+        ctx.restore();
+
+        // 10. Felső Scanner / Radar és HUD
+        if (gameState !== 'MENU') {
+            drawTopScannerHUD();
+        }
+
+        // Hullám és szektor értesítő banner
+        if (waveBannerTimer > 0 && gameState === 'PLAYING') {
+            const elapsed = waveBannerDuration - waveBannerTimer;
+            const fadeIn = Math.min(1, elapsed / 0.35);
+            const fadeOut = Math.min(1, waveBannerTimer / 0.45);
+            const scale = 0.92 + 0.08 * fadeIn;
+
+            ctx.save();
+            ctx.globalAlpha = fadeIn * fadeOut;
+            ctx.translate(W / 2, H * 0.26);
+            ctx.scale(scale, scale);
+            ctx.font = '900 28px "Orbitron", sans-serif';
+            ctx.fillStyle = '#00f3ff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`HULLÁM ${wave.toString().padStart(2, '0')}`, 0, 0);
+
+            ctx.font = '700 14px "Orbitron", sans-serif';
+            ctx.fillStyle = currentTheme.groundStroke;
+            ctx.fillText(currentTheme.name, 0, 26);
+            ctx.restore();
+        }
+
+        // Képernyő villanás
+        if (screenFlash > 0) {
+            ctx.fillStyle = flashColor;
+            ctx.globalAlpha = screenFlash * 0.35;
+            ctx.fillRect(0, 0, W, H);
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    function drawTerrainAndDropzone() {
+        const step = WORLD_WIDTH / TERRAIN_POINTS;
+        const startWorldX = cameraX - W / 2 - step * 2;
+        const endWorldX = cameraX + W / 2 + step * 2;
+
+        ctx.save();
+        ctx.beginPath();
+        let firstScreenX = null;
+        let lastScreenX = null;
+
+        for (let wx = Math.floor(startWorldX / step) * step; wx <= endWorldX; wx += step) {
+            const sx = W / 2 + (wx - cameraX);
+            const gy = getGroundYAt(wx);
+            if (firstScreenX === null) {
+                firstScreenX = sx;
+                ctx.moveTo(sx, H);
+                ctx.lineTo(sx, gy);
+            } else {
+                ctx.lineTo(sx, gy);
+            }
+            lastScreenX = sx;
+        }
+        ctx.lineTo(lastScreenX, H);
+        ctx.closePath();
+
+        if (groundGrad) {
+            ctx.fillStyle = groundGrad;
+            ctx.fill();
+        }
+
+        ctx.strokeStyle = currentTheme.groundStroke;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.restore();
+
+        const dzScreenX = worldToScreenX(DROPZONE_X, cameraX);
+        if (dzScreenX > -DROPZONE_WIDTH && dzScreenX < W + DROPZONE_WIDTH) {
+            const dzY = getGroundYAt(DROPZONE_X);
+            ctx.save();
+            if (dropzoneBeamGrad) {
+                ctx.fillStyle = dropzoneBeamGrad;
+                ctx.fillRect(dzScreenX - DROPZONE_WIDTH / 2, dzY - 120, DROPZONE_WIDTH, 120);
+            }
+
+            ctx.strokeStyle = '#00ff88';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(dzScreenX - DROPZONE_WIDTH / 2, dzY);
+            ctx.lineTo(dzScreenX + DROPZONE_WIDTH / 2, dzY);
+            ctx.stroke();
+
+            ctx.font = '900 13px "Orbitron", sans-serif';
+            ctx.fillStyle = '#00ff88';
+            ctx.textAlign = 'center';
+            ctx.fillText('▼ DROPZONE EVAKUÁCIÓ ▼', dzScreenX, dzY + 22);
+            ctx.restore();
+        }
+    }
+
+    function drawPlayerJetpack(x, y, p) {
+        if (p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0) return;
+
+        ctx.save();
+        ctx.translate(x, y);
+        if (p.cloaked) {
+            ctx.globalAlpha = 0.34 * (p.landingAlpha ?? 1);
+        } else if (p.landingAlpha !== undefined) {
+            ctx.globalAlpha = p.landingAlpha;
+        }
+        ctx.scale(p.facing, 1);
+
+        const tilt = Math.min(0.28, Math.max(-0.22, p.vx * p.facing * 0.00045));
+        ctx.rotate(tilt);
+
+        const time = performance.now();
+        const isMoving = Math.hypot(p.vx, p.vy) > 40 || p.thrusting;
+        const legSwing = isMoving ? Math.sin(time * 0.012) * 0.16 : 0;
+
+        if (p.thrusting) {
+            const flame = 12 + Math.random() * 14;
+            ctx.fillStyle = '#ffaa2b';
+            ctx.beginPath();
+            ctx.moveTo(-14, 6);
+            ctx.lineTo(-22 - flame * 0.7, 15 + flame * 0.5);
+            ctx.lineTo(-10, 8);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#e0fbff';
+            ctx.beginPath();
+            ctx.moveTo(-14, 6);
+            ctx.lineTo(-18 - flame * 0.35, 11 + flame * 0.3);
+            ctx.lineTo(-11, 7);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#ff7b00';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-16, -9, 9, 17, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(-15, 8, 6, 3);
+        ctx.strokeStyle = '#38e8ff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-13, -9);
+        ctx.lineTo(-15, -17);
+        ctx.stroke();
+        ctx.fillStyle = '#ff007f';
+        ctx.beginPath();
+        ctx.arc(-15, -18, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(-3, 9);
+        ctx.rotate(-0.35 - legSwing);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(-3, 0, 6, 11, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.roundRect(-3, 9, 8, 4.5, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = p.hp === 1 ? OCHRE_GLOW : '#00f3ff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-7, -8, 15, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(1, -4, 6, 7);
+        ctx.fillStyle = p.hp === 2 ? '#00ff88' : OCHRE_GLOW;
+        ctx.fillRect(2.5, -2.5, 2, 2);
+        ctx.fillStyle = '#ff007f';
+        ctx.fillRect(2.5, 0.5, 3, 1.5);
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-7, 5);
+        ctx.lineTo(8, 5);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(1, 9);
+        ctx.rotate(-0.18 + legSwing);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-3.5, 0, 6.5, 12, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.roundRect(-3.5, 10, 9, 5, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(1, -15, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.ellipse(4.2, -15, 5.2, 5.8, 0.1, -Math.PI * 0.55, Math.PI * 0.55);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(4.2, -15, 3.6, -0.9, -0.1);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(2, -4, 11, 5.5, 2.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = OCHRE_PRIMARY;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(12, -4.5, 12, 4.5, 1.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = OCHRE_GLOW;
+        ctx.beginPath();
+        ctx.arc(24, -2.2, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.carrying > 0) {
+            ctx.fillStyle = '#00ff88';
+            ctx.beginPath();
+            for (let c = 0; c < p.carrying; c++) {
+                const cx = -8 + c * 8;
+                ctx.moveTo(cx + 3.5, 22);
+                ctx.arc(cx, 22, 3.5, 0, Math.PI * 2);
+            }
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    function drawScientist(x, y, s) {
+        const abducted = s.state === 'ABDUCTED';
+        const accentColor = abducted ? '#ffe600' : (s.suitTint || '#00ff88');
+        const stride = s.state === 'GROUND' ? Math.sin(performance.now() * 0.008 + s.x * 0.05) * 3.2 : 0;
+        const dir = abducted ? 1 : (s.walkDir || 1);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(dir, 1);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(-7.5, -7, 4, 11, 1.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2, 5);
+        ctx.lineTo(-2.5 - stride, 16);
+        ctx.moveTo(2, 5);
+        ctx.lineTo(2.5 + stride, 16);
+        ctx.stroke();
+
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(-5 - stride, 15, 4.5, 3);
+        ctx.fillRect(0.5 + stride, 15, 4.5, 3);
+
+        ctx.fillStyle = '#f1f5f9';
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-4.2, -7.5, 8.4, 13.5, 3.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-4, 0.5);
+        ctx.lineTo(4, 0.5);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        if (abducted) {
+            ctx.moveTo(-3.5, -5.5);
+            ctx.lineTo(-7.5, -14);
+            ctx.moveTo(3.5, -5.5);
+            ctx.lineTo(7.5, -14);
+        } else {
+            ctx.moveTo(-3.5, -5.5);
+            ctx.lineTo(-6.5, 2 + stride * 0.5);
+            ctx.moveTo(3.5, -5.5);
+            ctx.lineTo(6.5, 2 - stride * 0.5);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0.5, -14, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.ellipse(2.6, -14, 3.3, 4.1, 0, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.fill();
+
+        ctx.strokeStyle = '#38e8ff';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(2.2, -16.5);
+        ctx.lineTo(2.2, -11.5);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawEnemy(x, y, e) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (e.type === 'PLANTER') {
+            ctx.strokeStyle = '#ffe600';
+            ctx.fillStyle = 'rgba(255, 230, 0, 0.16)';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -16);
+            ctx.lineTo(15, -2);
+            ctx.lineTo(9, 10);
+            ctx.lineTo(-9, 10);
+            ctx.lineTo(-15, -2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-7, 10);
+            ctx.lineTo(-11, 16);
+            ctx.moveTo(7, 10);
+            ctx.lineTo(11, 16);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffe600';
+            ctx.beginPath();
+            ctx.arc(0, -2, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (e.type === 'NEMESIS') {
+            ctx.strokeStyle = '#ff007f';
+            ctx.fillStyle = 'rgba(255, 0, 127, 0.2)';
+            ctx.lineWidth = 2.2;
+
+            ctx.beginPath();
+            ctx.moveTo(-19, -8);
+            ctx.lineTo(-4, -15);
+            ctx.lineTo(0, -7);
+            ctx.lineTo(4, -15);
+            ctx.lineTo(19, -8);
+            ctx.lineTo(11, 11);
+            ctx.lineTo(0, 4);
+            ctx.lineTo(-11, 11);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ff5ca8';
+            ctx.beginPath();
+            ctx.moveTo(0, -4);
+            ctx.lineTo(5, 2);
+            ctx.lineTo(0, 7);
+            ctx.lineTo(-5, 2);
+            ctx.closePath();
+            ctx.fill();
+        } else if (e.type === 'STALKER') {
+            ctx.strokeStyle = '#fb7185';
+            ctx.fillStyle = 'rgba(251, 113, 133, 0.18)';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -18);
+            ctx.lineTo(17, 0);
+            ctx.lineTo(0, 18);
+            ctx.lineTo(-17, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-8, 0);
+            ctx.lineTo(8, 0);
+            ctx.moveTo(0, -8);
+            ctx.lineTo(0, 8);
+            ctx.stroke();
+        } else if (e.type === 'MANTIS') {
+            const wing = Math.sin(e.phase * 2.2) * 5;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -6);
+            ctx.quadraticCurveTo(-18, -16 - wing, -20, 2);
+            ctx.quadraticCurveTo(-10, 6, 0, 8);
+            ctx.quadraticCurveTo(10, 6, 20, 2);
+            ctx.quadraticCurveTo(18, -16 - wing, 0, -6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-4, -6);
+            ctx.lineTo(-9, -15);
+            ctx.moveTo(4, -6);
+            ctx.lineTo(9, -15);
+            ctx.stroke();
+        } else {
+            ctx.rotate(e.phase * 0.6);
+            ctx.strokeStyle = '#a855f7';
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.2)';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            for (let k = 0; k < 8; k++) {
+                const a = (k / 8) * Math.PI * 2;
+                const r = k % 2 === 0 ? 20 : 8;
+                const px = Math.cos(a) * r;
+                const py = Math.sin(a) * r;
+                if (k === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#d8b4fe';
+            ctx.beginPath();
+            ctx.arc(0, 0, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    // --- FELSŐ HUD ÉS TELJES BOLYGÓT ÁTFOGÓ ORBITAL SCANNER ---
+    function drawTopScannerHUD() {
+        ctx.fillStyle = 'rgba(4, 9, 22, 0.9)';
+        ctx.fillRect(0, 0, W, SCANNER_HEIGHT);
+
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, SCANNER_HEIGHT);
+        ctx.lineTo(W, SCANNER_HEIGHT);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.font = '700 11px "Orbitron", sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('PONTSZÁM', 18, 20);
+
+        ctx.font = '900 22px "Orbitron", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(score.toString().padStart(6, '0'), 18, 44);
+
+        ctx.font = '700 11px "Orbitron", sans-serif';
+        ctx.fillStyle = '#00f3ff';
+        ctx.fillText(`ÉLET: ${Math.max(0, lives)}`, 18, 64);
+
+        if (player) {
+            ctx.fillStyle = player.hp === 2 ? '#00ff88' : OCHRE_GLOW;
+            ctx.fillText(`PÁNCÉL: ${player.hp}/${player.maxHp}`, 92, 64);
+        }
+
+        ctx.fillStyle = '#ffe600';
+        ctx.fillText(`BOMBA: ${smartBombs}`, 195, 64);
+
+        if (player) {
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('PAJZS', 282, 64);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(325, 55, 58, 9);
+            ctx.fillStyle = player.cloaked ? '#ff007f' : '#00f3ff';
+            ctx.fillRect(325, 55, 58 * (player.cloakEnergy / 100), 9);
+        }
+        ctx.restore();
+
+        const scanW = Math.min(420, W * 0.34);
+        const scanH = 54;
+        const scanX = W - scanW - 210;
+        const scanY = 11;
+
+        ctx.save();
+        ctx.font = '700 10px "Orbitron", sans-serif';
+        ctx.textBaseline = 'middle';
+        const objectiveX = scanW > 160 && scanX > 395 ? scanX + scanW + 8 : 410;
+        if (objectiveX + 200 <= W) {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#00ff88';
+            ctx.fillText(`TUDÓS: ${getScientistsToRescue()}`, objectiveX, 68);
+            ctx.fillStyle = '#ff7b00';
+            ctx.fillText(`ELLENSÉG: ${enemies.length}`, objectiveX + 102, 68);
+        } else {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#00ff88';
+            ctx.fillText(`TUDÓS: ${getScientistsToRescue()}`, 12, SCANNER_HEIGHT + 17);
+            ctx.fillStyle = '#ff7b00';
+            ctx.fillText(`ELLENSÉG: ${enemies.length}`, 12, SCANNER_HEIGHT + 33);
+        }
+        ctx.restore();
+
+        if (scanW > 160 && scanX > 395) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(2, 6, 16, 0.92)';
+            ctx.strokeStyle = 'rgba(0, 243, 255, 0.45)';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(scanX, scanY, scanW, scanH);
+            ctx.fillRect(scanX, scanY, scanW, scanH);
+
+            const dzRel = wrapX(DROPZONE_X - cameraX + WORLD_WIDTH / 2) / WORLD_WIDTH;
+            const dzScanX = scanX + dzRel * scanW;
+            ctx.fillStyle = '#00ff88';
+            ctx.fillRect(dzScanX - 10, scanY + scanH - 4, 20, 4);
+
+            for (let i = 0; i < scientists.length; i++) {
+                const s = scientists[i];
+                if (s.state === 'CARRIED' || s.state === 'RESCUED') continue;
+                const relX = wrapX(s.x - cameraX + WORLD_WIDTH / 2) / WORLD_WIDTH;
+                ctx.fillStyle = s.state === 'ABDUCTED' ? '#ffe600' : '#00ff88';
+                ctx.fillRect(scanX + relX * scanW - 1.5, scanY + scanH - 8, 3, 3);
+            }
+
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                const relX = wrapX(e.x - cameraX + WORLD_WIDTH / 2) / WORLD_WIDTH;
+                const relY = Math.max(0, Math.min(1, (e.y - SCANNER_HEIGHT) / (H - SCANNER_HEIGHT)));
+                ctx.fillStyle = e.type === 'NEMESIS' ? '#ff007f' : '#ff7b00';
+                ctx.fillRect(scanX + relX * scanW - 2, scanY + relY * (scanH - 8), 4, 4);
+            }
+
+            if (player && !player.dead && !player.hidden) {
+                const relY = Math.max(0, Math.min(1, (player.y - SCANNER_HEIGHT) / (H - SCANNER_HEIGHT)));
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(scanX + scanW / 2 - 3, scanY + relY * (scanH - 8), 6, 4);
+            }
+
+            const viewFrac = Math.min(1, W / WORLD_WIDTH);
+            const viewW = scanW * viewFrac;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.strokeRect(scanX + (scanW - viewW) / 2, scanY + 1, viewW, scanH - 2);
+            ctx.restore();
+        }
+    }
+
+    // --- FŐ JÁTÉKCIKLUS ---
+    let lastTime = 0;
+    function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(loop);
+    }
+
+    document.getElementById('menuHighScore').textContent = highScore.toString().padStart(6, '0');
+    applyWaveEnvironment(1);
+    spawnScientists(8);
+    spawnWaveEnemies(1);
+    requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

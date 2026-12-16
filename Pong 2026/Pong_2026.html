@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pong</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23000'/%3E%3Crect x='11' y='8' width='42' height='48' rx='3' fill='none' stroke='%23f2f2f2' stroke-width='2'/%3E%3Cpath d='M32 9v46' stroke='%238a8a8a' stroke-width='2' stroke-dasharray='4 4'/%3E%3Crect x='15' y='23' width='5' height='16' rx='1' fill='%23f2f2f2'/%3E%3Crect x='44' y='17' width='5' height='16' rx='1' fill='%23f2f2f2'/%3E%3Ccircle cx='33' cy='37' r='3' fill='%23f2f2f2'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#000;--fg:#f2f2f2;--dim:#8a8a8a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#111;--fg:#f2f2f2;--dim:#9a9a9a}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font-family:"Courier New",ui-monospace,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+h1{margin:0;font-size:1.1rem;letter-spacing:.3em;font-weight:400}
+canvas{width:100%;max-width:800px;aspect-ratio:8/5;border:3px solid var(--fg);touch-action:none;background:var(--bg)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;max-width:800px}.grp{display:flex;gap:4px;align-items:center;color:var(--dim);font-size:.85rem}button{font:inherit;font-size:.85rem;background:transparent;color:var(--fg);border:1px solid var(--dim);padding:4px 10px;cursor:pointer}button.on{background:var(--fg);color:var(--bg)}
+p{margin:0;color:var(--dim);font-size:.85rem;text-align:center;max-width:800px}
+</style>
+</head>
+<body>
+<h1>PONG</h1>
+<canvas id="c" width="800" height="500"></canvas>
+<div class="opts">
+<div class="grp">Mód: <button data-mode="1">1 játékos</button><button data-mode="2">2 játékos</button></div>
+<div class="grp" id="dg">Nehézség: <button data-diff="0">Könnyű</button><button data-diff="1">Közepes</button><button data-diff="2">Nehéz</button></div>
+</div>
+<p>Jobb játékos: ↑ ↓ nyilak vagy egér (érintés is megy; egyjátékos módban ez a bal ütő) · Bal játékos 2 játékos módban: W / S · Szóköz / kattintás: indítás · P: szünet · M: hang</p>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const W=800,H=500,PW=12,PH=80,R=7,WIN=11,PX=24;
+const FG=getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()||'#fff';
+const p={y:H/2-PH/2},a={y:H/2-PH/2};
+const ball={x:W/2,y:H/2,vx:0,vy:0,s:6};
+const AIS=[2.8,4.3,6.5],AID=[30,8,2];
+let mode=1,diff=1,sp=0,sa=0,state='ready',msg='Kattints vagy nyomj szóközt az indításhoz',keys={},sound=true,ac=null,last=performance.now();
+
+function beep(f,d){
+  if(!sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),v=ac.createGain();
+  o.type='square';o.frequency.value=f;v.gain.value=.06;
+  o.connect(v);v.connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}
+}
+function serve(dir){
+  ball.x=W/2;ball.y=H/2;ball.s=6;
+  const ang=(Math.random()-.5)*.8;
+  ball.vx=dir*ball.s*Math.cos(ang);ball.vy=ball.s*Math.sin(ang);
+}
+function start(){
+  if(state==='over'){sp=sa=0}
+  if(state==='ready'||state==='over'||state==='point'){state='play';msg='';serve(Math.random()<.5?1:-1)}
+  else if(state==='paused'){state='play';msg=''}
+}
+function pause(){
+  if(state==='play'){state='paused';msg='Szünet'}
+  else if(state==='paused')start();
+}
+function clamp(y){return Math.max(0,Math.min(H-PH,y))}
+function hit(pad,px,dir){
+  const off=(ball.y-(pad.y+PH/2))/(PH/2);
+  ball.s=Math.min(ball.s*1.06,14);
+  const ang=off*.9;
+  ball.vx=dir*ball.s*Math.cos(ang);ball.vy=ball.s*Math.sin(ang);
+  ball.x=px;beep(dir>0?480:380,.05);
+}
+function update(k){
+  const h=mode===2?a:p;
+  if(keys.ArrowUp)h.y-=8*k;
+  if(keys.ArrowDown)h.y+=8*k;
+  h.y=clamp(h.y);
+  if(mode===2){
+    if(keys.w||keys.W)p.y-=8*k;
+    if(keys.s||keys.S)p.y+=8*k;
+    p.y=clamp(p.y);
+  }
+  if(state!=='play')return;
+  if(mode===1){
+    const target=ball.vx>0?ball.y-PH/2:H/2-PH/2;
+    const d=target-a.y,m=AIS[diff]*k;
+    if(Math.abs(d)>AID[diff])a.y+=Math.sign(d)*Math.min(Math.abs(d),m);
+    a.y=clamp(a.y);
+  }
+  ball.x+=ball.vx*k;ball.y+=ball.vy*k;
+  if(ball.y<R){ball.y=R;ball.vy=Math.abs(ball.vy);beep(220,.04)}
+  if(ball.y>H-R){ball.y=H-R;ball.vy=-Math.abs(ball.vy);beep(220,.04)}
+  if(ball.vx<0&&ball.x-R<=PX+PW&&ball.x>PX&&ball.y>p.y-R&&ball.y<p.y+PH+R)hit(p,PX+PW+R,1);
+  const AX=W-PX-PW;
+  if(ball.vx>0&&ball.x+R>=AX&&ball.x<AX+PW&&ball.y>a.y-R&&ball.y<a.y+PH+R)hit(a,AX-R,-1);
+  if(ball.x<-R){sa++;point(mode===2?'A jobb játékos pontot szerzett':'A gép pontot szerzett')}
+  if(ball.x>W+R){sp++;point(mode===2?'A bal játékos pontot szerzett':'Pontot szereztél!')}
+}
+function point(t){
+  beep(120,.25);
+  if(sp>=WIN||sa>=WIN){state='over';msg=(mode===2?(sp>sa?'A bal játékos nyert! ':'A jobb játékos nyert! '):(sp>sa?'Nyertél! ':'A gép nyert. '))+'Új játék: szóköz / kattintás'}
+  else{state='point';msg=t+' – szóköz / kattintás a folytatáshoz'}
+  ball.x=W/2;ball.y=H/2;ball.vx=ball.vy=0;
+}
+const digits={0:'1110101010111',1:'0100100100010',2:'1110011100111'};
+function draw(){
+  g.clearRect(0,0,W,H);g.fillStyle=FG;
+  for(let y=10;y<H;y+=30)g.fillRect(W/2-2,y,4,16);
+  g.font='bold 56px "Courier New",monospace';g.textAlign='center';
+  g.fillText(sp,W/2-70,64);g.fillText(sa,W/2+70,64);
+  g.fillRect(PX,p.y,PW,PH);g.fillRect(W-PX-PW,a.y,PW,PH);
+  if(state==='play'||state==='paused')g.fillRect(ball.x-R,ball.y-R,R*2,R*2);
+  if(msg){g.font='18px "Courier New",monospace';g.fillText(msg,W/2,H-30)}
+}
+function loop(t){
+  const k=Math.min((t-last)/16.667,3);last=t;
+  update(k);draw();requestAnimationFrame(loop);
+}
+function moveTo(cy){
+  const r=cv.getBoundingClientRect();
+  (mode===2?a:p).y=clamp((cy-r.top)*(H/r.height)-PH/2);
+}
+cv.addEventListener('pointermove',e=>moveTo(e.clientY));
+cv.addEventListener('pointerdown',e=>{moveTo(e.clientY);start()});
+window.addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
+  keys[e.key]=true;
+  if(e.key===' '||e.key==='Enter')start();
+  if(e.key==='p'||e.key==='P')pause();
+  if(e.key==='m'||e.key==='M')sound=!sound;
+});
+window.addEventListener('keyup',e=>{keys[e.key]=false});
+window.addEventListener('blur',()=>{if(state==='play')pause()});
+function sync(){
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',+b.dataset.mode===mode));
+  document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('on',+b.dataset.diff===diff));
+  document.getElementById('dg').style.visibility=mode===1?'visible':'hidden';
+}
+function reset(){sp=sa=0;state='ready';msg='Kattints vagy nyomj szóközt az indításhoz';ball.vx=ball.vy=0;sync()}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=+b.dataset.mode;b.blur();reset()}));
+document.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{diff=+b.dataset.diff;b.blur();reset()}));
+sync();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

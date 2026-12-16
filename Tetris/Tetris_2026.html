@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="hu" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tetris</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Cpath d='M12 12h16v16H12zM28 12h16v16H28zM44 12h8v16h-8z' fill='%2338bdf8'/%3E%3Cpath d='M12 28h16v16H12zM28 28h16v16H28z' fill='%23a855f7'/%3E%3Cpath d='M28 44h16v8H28zM44 28h8v16h-8z' fill='%23fbbf24'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Sora:wght@400;500;600;700;800&display=swap">
+<style>
+  /* === Téma változók (Cyber Dark & Frosted Light) === */
+  :root, :root[data-theme="dark"] {
+    --bg-base: #070812;
+    --bg-grad-1: rgba(99, 102, 241, 0.22);
+    --bg-grad-2: rgba(14, 165, 233, 0.18);
+    --bg-grad-3: rgba(168, 85, 247, 0.18);
+    --surface: rgba(17, 20, 38, 0.68);
+    --surface-elevated: rgba(26, 31, 58, 0.78);
+    --surface-hover: rgba(38, 45, 82, 0.85);
+    --border: rgba(255, 255, 255, 0.11);
+    --border-highlight: rgba(255, 255, 255, 0.22);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --board-bg: rgba(9, 11, 24, 0.86);
+    --grid-dot: rgba(148, 163, 184, 0.16);
+    --grid-line: rgba(148, 163, 184, 0.045);
+    --kbd-bg: rgba(255, 255, 255, 0.08);
+    --kbd-border: rgba(255, 255, 255, 0.16);
+    --shadow-stage: 0 25px 70px -12px rgba(0, 0, 0, 0.75), 0 0 40px -10px rgba(56, 189, 248, 0.22);
+    --overlay-bg: rgba(7, 9, 20, 0.78);
+    --accent-primary: #38bdf8;
+    --accent-secondary: #a855f7;
+    --gold: #fbbf24;
+  }
+
+  :root[data-theme="light"] {
+    --bg-base: #eef2ff;
+    --bg-grad-1: rgba(99, 102, 241, 0.20);
+    --bg-grad-2: rgba(56, 189, 248, 0.22);
+    --bg-grad-3: rgba(232, 121, 249, 0.16);
+    --surface: rgba(255, 255, 255, 0.72);
+    --surface-elevated: rgba(255, 255, 255, 0.88);
+    --surface-hover: rgba(241, 245, 249, 0.95);
+    --border: rgba(15, 23, 42, 0.09);
+    --border-highlight: rgba(255, 255, 255, 0.9);
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --text-dim: #64748b;
+    --board-bg: rgba(248, 250, 252, 0.88);
+    --grid-dot: rgba(71, 85, 105, 0.22);
+    --grid-line: rgba(71, 85, 105, 0.055);
+    --kbd-bg: rgba(15, 23, 42, 0.05);
+    --kbd-border: rgba(15, 23, 42, 0.14);
+    --shadow-stage: 0 24px 60px -12px rgba(30, 41, 59, 0.18), 0 0 36px -8px rgba(99, 102, 241, 0.18);
+    --overlay-bg: rgba(248, 250, 252, 0.82);
+    --accent-primary: #0284c7;
+    --accent-secondary: #7c3aed;
+    --gold: #d97706;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+    font-family: 'Sora', system-ui, -apple-system, sans-serif;
+    color: var(--text-main);
+    background-color: var(--bg-base);
+    overflow-x: hidden;
+    touch-action: manipulation;
+    transition: background-color 0.35s ease, color 0.35s ease;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+    position: relative;
+  }
+
+  /* === Háttér Aurora fénygömbök === */
+  .ambient-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.85;
+    animation: floatOrb 18s ease-in-out infinite alternate;
+  }
+
+  .orb-1 {
+    width: 440px;
+    height: 440px;
+    top: -10%;
+    left: -8%;
+    background: var(--bg-grad-1);
+  }
+
+  .orb-2 {
+    width: 400px;
+    height: 400px;
+    bottom: -12%;
+    right: -6%;
+    background: var(--bg-grad-2);
+    animation-delay: -6s;
+  }
+
+  .orb-3 {
+    width: 320px;
+    height: 320px;
+    top: 42%;
+    left: 55%;
+    background: var(--bg-grad-3);
+    animation-delay: -12s;
+  }
+
+  @keyframes floatOrb {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(35px, -28px) scale(1.08); }
+  }
+
+  /* === Fő elrendezés === */
+  .shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 660px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* === Felső fejléc sáv === */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-highlight);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 2.5px;
+    padding: 3px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+  }
+
+  .brand-logo span {
+    border-radius: 2px;
+  }
+
+  .brand-logo span:nth-child(1) { background: transparent; }
+  .brand-logo span:nth-child(2) { background: #a855f7; box-shadow: 0 0 8px rgba(168,85,247,.6); }
+  .brand-logo span:nth-child(3) { background: transparent; }
+  .brand-logo span:nth-child(4) { background: #38bdf8; }
+  .brand-logo span:nth-child(5) { background: #a855f7; }
+  .brand-logo span:nth-child(6) { background: #fbbf24; }
+
+  .brand-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    background: linear-gradient(135deg, var(--text-main) 20%, var(--accent-primary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+    color: var(--text-main);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent-primary);
+    transform: translateY(-1px);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  .icon-btn svg {
+    width: 17px;
+    height: 17px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* === Játéktér Bento Grid === */
+  .app {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    width: 128px;
+    flex: none;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-highlight);
+    border-radius: 18px;
+    padding: 12px 13px;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    transition: transform 0.2s ease, border-color 0.25s ease, opacity 0.25s ease;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .card h3 {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .card .v {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .card.record-beaten {
+    border-color: rgba(251, 191, 36, 0.55);
+    box-shadow: inset 0 1px 0 var(--border-highlight), 0 0 20px rgba(251, 191, 36, 0.16);
+  }
+
+  .card.record-beaten .v {
+    color: var(--gold);
+  }
+
+  .trophy-badge {
+    display: none;
+    font-size: 12px;
+    color: var(--gold);
+  }
+
+  .card.record-beaten .trophy-badge {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .hold-card.locked {
+    opacity: 0.52;
+  }
+
+  kbd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    color: var(--text-muted);
+    line-height: 1;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* === Középső Játéktábla === */
+  .stage {
+    position: relative;
+    flex: 1;
+    max-width: 308px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .board-frame {
+    position: relative;
+    padding: 4px;
+    border-radius: 22px;
+    background: linear-gradient(160deg, var(--border-highlight), var(--border));
+    box-shadow: var(--shadow-stage);
+  }
+
+  /* Hard drop: a tábla nem mozdul, csak a keret villan fel neonosan */
+  .board-frame.thud {
+    animation: frameNeon 0.9s ease-in-out;
+  }
+
+  @keyframes frameNeon {
+    0% {
+      box-shadow: var(--shadow-stage), 0 0 0 0 transparent, 0 0 0 0 transparent;
+    }
+    35% {
+      box-shadow: var(--shadow-stage), 0 0 0 1px color-mix(in srgb, var(--accent-primary) 35%, transparent), 0 0 20px 2px color-mix(in srgb, var(--accent-primary) 22%, transparent);
+    }
+    100% {
+      box-shadow: var(--shadow-stage), 0 0 0 0 transparent, 0 0 0 0 transparent;
+    }
+  }
+
+  .board-inner {
+    position: relative;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--board-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  /* Szint előrehaladás sáv a tábla tetején */
+  .level-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.06);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .level-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #a855f7, #fb7185);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #board {
+    outline: none;
+  }
+
+  /* === Start / Szünet / Game Over Overlay === */
+  .over {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    background: var(--overlay-bg);
+    color: var(--text-main);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: 22px 18px;
+    z-index: 10;
+    animation: fadeIn 0.22s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .over[hidden] {
+    display: none;
+  }
+
+  .over-badge {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    color: var(--accent-primary);
+  }
+
+  .over h2 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .over p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    max-width: 230px;
+  }
+
+  .over-stats {
+    display: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    margin: 2px 0;
+  }
+
+  .over-stats.visible {
+    display: grid;
+  }
+
+  .ostat {
+    background: var(--surface-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 6px;
+  }
+
+  .ostat span {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+
+  .ostat strong {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .cta-btn {
+    font-family: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1 55%, #a855f7);
+    box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+
+  .cta-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.07);
+    box-shadow: 0 14px 30px -5px rgba(99, 102, 241, 0.7);
+  }
+
+  .cta-btn:active {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .cta-btn:focus-visible, .icon-btn:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+
+  /* === Irányítás súgó kártya === */
+  .hint-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .hint-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .hint-keys {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  /* === Mobil érintővezérlők === */
+  .pad {
+    display: none;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 7px;
+    margin-top: 12px;
+  }
+
+  .pad button {
+    font-family: inherit;
+    cursor: pointer;
+    padding: 13px 0;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    background: var(--surface-elevated);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-highlight), 0 4px 12px rgba(0, 0, 0, 0.12);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .pad button:active {
+    transform: scale(0.92);
+    background: var(--surface-hover);
+    border-color: var(--accent-primary);
+  }
+
+  .pad button.pad-accent {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(168, 85, 247, 0.25));
+    border-color: rgba(56, 189, 248, 0.35);
+    color: var(--accent-primary);
+  }
+
+  @media (pointer: coarse), (max-width: 600px) {
+    .pad {
+      display: grid;
+    }
+    .hint-card {
+      display: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .shell {
+      gap: 10px;
+    }
+    .app {
+      gap: 8px;
+    }
+    .side {
+      width: 82px;
+      gap: 8px;
+    }
+    .card {
+      padding: 9px 8px;
+      border-radius: 14px;
+    }
+    .card h3 {
+      font-size: 9.5px;
+      letter-spacing: 0.05em;
+    }
+    .card .v {
+      font-size: 16px;
+    }
+    .card-head kbd {
+      display: none;
+    }
+    .board-frame {
+      border-radius: 18px;
+      padding: 3px;
+    }
+    .board-inner, .over {
+      border-radius: 15px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient-bg" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<div class="shell">
+  <!-- Kompakt modern fejléc -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+      <span class="brand-title">TETRIS</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-pause" type="button" aria-label="Szünet (P)" title="Szünet (P)">
+        <svg id="ico-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-sound" type="button" aria-label="Hang ki/be" title="Hang ki/be">
+        <svg id="ico-sound-on" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="ico-sound-off" viewBox="0 0 24 24" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-theme" type="button" aria-label="Téma váltása" title="Világos / Sötét mód">
+        <svg id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg id="ico-moon" viewBox="0 0 24 24" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="app">
+    <!-- Bal oldali Bento oszlop -->
+    <aside class="side">
+      <div class="card hold-card" id="hold-card">
+        <div class="card-head">
+          <h3>Tartalék</h3>
+          <kbd>C</kbd>
+        </div>
+        <canvas id="hold" width="80" height="72"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Pont</h3>
+        </div>
+        <div class="v" id="score">0</div>
+      </div>
+
+      <div class="card" id="best-card">
+        <div class="card-head">
+          <h3>Rekord</h3>
+          <span class="trophy-badge" title="Új rekord!">★</span>
+        </div>
+        <div class="v" id="best">0</div>
+      </div>
+    </aside>
+
+    <!-- Középső Játéktér -->
+    <section class="stage">
+      <div class="board-frame" id="board-frame">
+        <div class="board-inner">
+          <div class="level-progress" aria-hidden="true">
+            <div class="level-progress-fill" id="lvl-bar"></div>
+          </div>
+          <canvas id="board" width="300" height="600" tabindex="0" aria-label="Tetris játéktér"></canvas>
+          <div class="over" id="overlay">
+            <span class="over-badge" id="ov-badge">Neo Arcade</span>
+            <h2 id="ovt">Tetris</h2>
+            <p id="ovp">Nyomj Entert vagy kattints az indításhoz.</p>
+            <div class="over-stats" id="ov-stats">
+              <div class="ostat"><span>Pont</span><strong id="ov-score">0</strong></div>
+              <div class="ostat"><span>Szint</span><strong id="ov-level">1</strong></div>
+              <div class="ostat"><span>Sorok</span><strong id="ov-lines">0</strong></div>
+            </div>
+            <button class="cta-btn" id="go" type="button">Játék indítása</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Érintőképernyős vezérlőpad -->
+      <div class="pad" aria-label="Érintővezérlők">
+        <button type="button" data-a="hold" aria-label="Tartalék" title="Tartalék">⇄</button>
+        <button type="button" data-a="l" aria-label="Balra">◀</button>
+        <button type="button" data-a="r" aria-label="Jobbra">▶</button>
+        <button type="button" data-a="rot" aria-label="Forgatás">⟳</button>
+        <button type="button" data-a="sd" aria-label="Gyors esés">▼</button>
+        <button type="button" class="pad-accent" data-a="hd" aria-label="Ejtés">⤓</button>
+      </div>
+    </section>
+
+    <!-- Jobb oldali Bento oszlop -->
+    <aside class="side">
+      <div class="card">
+        <div class="card-head">
+          <h3>Következő</h3>
+        </div>
+        <canvas id="next" width="80" height="224"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Szint</h3>
+        </div>
+        <div class="v" id="level">1</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Sorok</h3>
+        </div>
+        <div class="v" id="lines">0</div>
+      </div>
+
+      <div class="card hint-card">
+        <div class="card-head">
+          <h3>Irányítás</h3>
+        </div>
+        <div class="hint-list">
+          <div class="hint-row"><span>Mozgatás</span><span class="hint-keys"><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="hint-row"><span>Forgatás</span><span class="hint-keys"><kbd>↑</kbd></span></div>
+          <div class="hint-row"><span>Lassú ejtés</span><span class="hint-keys"><kbd>↓</kbd></span></div>
+          <div class="hint-row"><span>Ejtés</span><span class="hint-keys"><kbd>Space</kbd></span></div>
+          <div class="hint-row"><span>Tartalék</span><span class="hint-keys"><kbd>C</kbd></span></div>
+          <div class="hint-row"><span>Szünet</span><span class="hint-keys"><kbd>P</kbd></span></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+const COLS = 10, ROWS = 20, S = 30;
+const SHAPES = {
+  I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O: [[1,1],[1,1]],
+  T: [[0,1,0],[1,1,1],[0,0,0]],
+  S: [[0,1,1],[1,1,0],[0,0,0]],
+  Z: [[1,1,0],[0,1,1],[0,0,0]],
+  J: [[1,0,0],[1,1,1],[0,0,0]],
+  L: [[0,0,1],[1,1,1],[0,0,0]]
+};
+
+// Modern drágakő / neon árnyalatok
+const COL = {
+  I: '#38bdf8',
+  O: '#fbbf24',
+  T: '#a855f7',
+  S: '#34d399',
+  Z: '#fb7185',
+  J: '#60a5fa',
+  L: '#fb923c'
+};
+
+const $ = id => document.getElementById(id);
+const bc = $('board').getContext('2d');
+const hc = $('hold').getContext('2d');
+const nc = $('next').getContext('2d');
+
+let grid, cur, hold, canHold, queue, bag, score, level, lines, best = 0;
+let state = 'idle', last = 0, acc = 0, flash = null;
+let particles = [];
+let soundEnabled = true;
+let audioCtx = null;
+
+try {
+  best = +localStorage.getItem('tetris-best') || 0;
+} catch (e) {}
+$('best').textContent = best;
+
+/* === Téma kezelés (Sötét / Világos) === */
+const rootEl = document.documentElement;
+let currentTheme = 'dark';
+try {
+  const savedTheme = localStorage.getItem('tetris-theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    currentTheme = savedTheme;
+  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+    currentTheme = 'light';
+  }
+} catch (e) {}
+
+function applyTheme(theme) {
+  currentTheme = theme;
+  rootEl.setAttribute('data-theme', theme);
+  $('ico-sun').style.display = theme === 'dark' ? 'block' : 'none';
+  $('ico-moon').style.display = theme === 'light' ? 'block' : 'none';
+  try { localStorage.setItem('tetris-theme', theme); } catch (e) {}
+  if (grid) draw(performance.now());
+}
+applyTheme(currentTheme);
+
+$('btn-theme').addEventListener('click', () => {
+  applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+});
+
+/* === Web Audio API szintetizált hangeffektek === */
+function playTone(freq, type = 'sine', duration = 0.06, vol = 0.06, slideTo = null) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  } catch (e) {}
+}
+
+const sfx = {
+  move: () => playTone(260, 'triangle', 0.035, 0.035),
+  rotate: () => playTone(380, 'sine', 0.055, 0.05, 520),
+  drop: () => playTone(160, 'sine', 0.09, 0.08, 65),
+  lock: () => playTone(190, 'triangle', 0.05, 0.05, 120),
+  hold: () => playTone(440, 'sine', 0.07, 0.05, 330),
+  clear: (count) => {
+    const base = count === 4 ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25];
+    base.forEach((f, idx) => {
+      setTimeout(() => playTone(f, 'triangle', 0.16, 0.07), idx * 45);
+    });
+  },
+  over: () => {
+    [320, 270, 220, 165].forEach((f, idx) => {
+      setTimeout(() => playTone(f, 'sawtooth', 0.18, 0.045), idx * 95);
+    });
+  }
+};
+
+$('btn-sound').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  $('ico-sound-on').style.display = soundEnabled ? 'block' : 'none';
+  $('ico-sound-off').style.display = soundEnabled ? 'none' : 'block';
+  if (soundEnabled) sfx.rotate();
+});
+
+/* === Színkezelés és modern blokk renderelés === */
+function shade(hex, p) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.max(0, Math.min(255, v + p));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+function hexToRgba(hex, alpha) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+// Kristályos / Neo-Glass tetromino cella rajzolása
+function cell(c, x, y, color, s, a = 1) {
+  c.save();
+  c.globalAlpha = a;
+  const pad = 1.4;
+  const rx = x + pad;
+  const ry = y + pad;
+  const rw = s - pad * 2;
+  const rh = s - pad * 2;
+  const rad = s * 0.25;
+
+  // Finom külső ragyogás fő táblán
+  if (s >= 26 && currentTheme === 'dark') {
+    c.shadowColor = hexToRgba(color, 0.35);
+    c.shadowBlur = 8;
+  }
+
+  // Többlépcsős gradiens kitöltés
+  const g = c.createLinearGradient(rx, ry, rx + rw, ry + rh);
+  g.addColorStop(0, shade(color, 26));
+  g.addColorStop(0.5, color);
+  g.addColorStop(1, shade(color, -45));
+
+  c.fillStyle = g;
+  c.beginPath();
+  c.roundRect(rx, ry, rw, rh, rad);
+  c.fill();
+
+  c.shadowBlur = 0;
+
+  // Belső üveges fényél (bevel)
+  c.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.roundRect(rx + 0.6, ry + 0.6, rw - 1.2, rh - 1.2, Math.max(2, rad - 0.6));
+  c.stroke();
+
+  // Felső fénycsillanás
+  const shine = c.createLinearGradient(rx, ry, rx, ry + rh * 0.48);
+  shine.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+  shine.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+  c.fillStyle = shine;
+  c.beginPath();
+  c.roundRect(rx + 2.2, ry + 2, rw - 4.4, rh * 0.38, rad * 0.65);
+  c.fill();
+
+  c.restore();
+}
+
+// Szellemkocka (Ghost Piece) kirajzolása az érkezési pozíción
+function drawGhostCell(c, x, y, color, s) {
+  c.save();
+  const pad = 2.2;
+  const rx = x + pad;
+  const ry = y + pad;
+  const rw = s - pad * 2;
+  const rh = s - pad * 2;
+  const rad = s * 0.24;
+
+  c.fillStyle = hexToRgba(color, currentTheme === 'dark' ? 0.11 : 0.14);
+  c.beginPath();
+  c.roundRect(rx, ry, rw, rh, rad);
+  c.fill();
+
+  c.strokeStyle = hexToRgba(color, currentTheme === 'dark' ? 0.55 : 0.65);
+  c.lineWidth = 1.5;
+  c.setLineDash([4, 2.5]);
+  c.beginPath();
+  c.roundRect(rx, ry, rw, rh, rad);
+  c.stroke();
+  c.restore();
+}
+
+/* === Részecske rendszer sor törléshez === */
+function spawnRowParticles(rows) {
+  rows.forEach(y => {
+    for (let x = 0; x < COLS; x++) {
+      const color = grid[y][x] || '#38bdf8';
+      for (let i = 0; i < 4; i++) {
+        particles.push({
+          x: (x + 0.5) * S + (Math.random() - 0.5) * 14,
+          y: (y + 0.5) * S + (Math.random() - 0.5) * 10,
+          vx: (Math.random() - 0.5) * 210,
+          vy: (Math.random() - 0.75) * 200,
+          size: 2.5 + Math.random() * 3.5,
+          color,
+          life: 1
+        });
+      }
+    }
+  });
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 420 * dt;
+    p.life -= dt * 2.2;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+/* === Játék logika (7-bag, ütközés, forgatás, tartalék) === */
+function refill() {
+  if (bag.length < 7) {
+    const b = Object.keys(SHAPES);
+    for (let i = b.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      [b[i], b[j]] = [b[j], b[i]];
+    }
+    bag.push(...b);
+  }
+}
+
+function take() {
+  refill();
+  return bag.shift();
+}
+
+function spawn(t) {
+  const m = SHAPES[t].map(r => [...r]);
+  return { t, m, x: ((COLS - m[0].length) / 2) | 0, y: 0 };
+}
+
+function rot(m, d) {
+  const n = m.length;
+  const r = m.map(x => [...x]);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (d > 0) r[x][n - 1 - y] = m[y][x];
+      else r[n - 1 - x][y] = m[y][x];
+    }
+  }
+  return r;
+}
+
+function hit(m, px, py) {
+  for (let y = 0; y < m.length; y++) {
+    for (let x = 0; x < m[y].length; x++) {
+      if (m[y][x]) {
+        const gx = px + x, gy = py + y;
+        if (gx < 0 || gx >= COLS || gy >= ROWS || (gy >= 0 && grid[gy][gx])) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function newGame() {
+  grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  bag = [];
+  queue = [];
+  particles = [];
+  for (let i = 0; i < 4; i++) queue.push(take());
+  hold = null;
+  canHold = true;
+  score = 0;
+  level = 1;
+  lines = 0;
+  flash = null;
+  $('ov-stats').classList.remove('visible');
+  $('best-card').classList.remove('record-beaten');
+  next();
+  state = 'play';
+  $('overlay').hidden = true;
+  ui();
+  last = performance.now();
+  acc = 0;
+  $('board').focus();
+  requestAnimationFrame(loop);
+}
+
+function next() {
+  cur = spawn(queue.shift());
+  queue.push(take());
+  canHold = true;
+  $('hold-card').classList.remove('locked');
+  if (hit(cur.m, cur.x, cur.y)) end();
+}
+
+function end() {
+  state = 'over';
+  sfx.over();
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem('tetris-best', best); } catch (e) {}
+  }
+  ui();
+  $('ov-badge').textContent = 'Játék vége';
+  $('ovt').textContent = 'Vége a játéknak';
+  $('ovp').textContent = 'Nyomj Entert vagy kattints az újraindításhoz.';
+  $('ov-score').textContent = score;
+  $('ov-level').textContent = level;
+  $('ov-lines').textContent = lines;
+  $('ov-stats').classList.add('visible');
+  $('go').textContent = 'Új játék';
+  $('overlay').hidden = false;
+  requestAnimationFrame(() => $('go').focus());
+}
+
+function move(dx) {
+  if (!hit(cur.m, cur.x + dx, cur.y)) {
+    cur.x += dx;
+    sfx.move();
+    return true;
+  }
+  return false;
+}
+
+function turn(d) {
+  const m = rot(cur.m, d);
+  for (const k of [0, -1, 1, -2, 2]) {
+    if (!hit(m, cur.x + k, cur.y)) {
+      cur.m = m;
+      cur.x += k;
+      sfx.rotate();
+      return;
+    }
+    if (!hit(m, cur.x + k, cur.y - 1)) {
+      cur.m = m;
+      cur.x += k;
+      cur.y -= 1;
+      sfx.rotate();
+      return;
+    }
+  }
+}
+
+function drop() {
+  if (!hit(cur.m, cur.x, cur.y + 1)) {
+    cur.y++;
+    return true;
+  }
+  lock();
+  return false;
+}
+
+function hard() {
+  let n = 0;
+  while (!hit(cur.m, cur.x, cur.y + 1)) {
+    cur.y++;
+    n++;
+  }
+  score += n * 2;
+  sfx.drop();
+  // Neonos keretvillanás a táblakereten (a tábla nem mozdul)
+  const frame = $('board-frame');
+  frame.classList.remove('thud');
+  void frame.offsetWidth;
+  frame.classList.add('thud');
+  setTimeout(() => frame.classList.remove('thud'), 920);
+  lock();
+}
+
+function lock() {
+  cur.m.forEach((r, y) => r.forEach((v, x) => {
+    if (v && cur.y + y >= 0) grid[cur.y + y][cur.x + x] = COL[cur.t];
+  }));
+
+  const full = [];
+  grid.forEach((r, y) => {
+    if (r.every(Boolean)) full.push(y);
+  });
+
+  if (full.length) {
+    state = 'clear';
+    flash = { rows: full, t: performance.now() };
+    spawnRowParticles(full);
+    sfx.clear(full.length);
+    cur = null;
+    setTimeout(() => {
+      full.forEach(y => {
+        grid.splice(y, 1);
+        grid.unshift(Array(COLS).fill(null));
+      });
+      score += [0, 100, 300, 500, 800][full.length] * level;
+      lines += full.length;
+      level = 1 + ((lines / 10) | 0);
+      flash = null;
+      state = 'play';
+      next();
+      ui();
+      last = performance.now();
+    }, 200);
+  } else {
+    sfx.lock();
+    next();
+  }
+  ui();
+}
+
+function doHold() {
+  if (!canHold) return;
+  sfx.hold();
+  const t = cur.t;
+  cur = hold ? spawn(hold) : (() => {
+    const n = spawn(queue.shift());
+    queue.push(take());
+    return n;
+  })();
+  hold = t;
+  canHold = false;
+  $('hold-card').classList.add('locked');
+}
+
+function ui() {
+  $('score').textContent = score;
+  $('level').textContent = level;
+  $('lines').textContent = lines;
+  const currentBest = Math.max(best, score);
+  $('best').textContent = currentBest;
+  if (score > best && score > 0) {
+    $('best-card').classList.add('record-beaten');
+  }
+  // Következő szintig hátralévő sorok (0..9 -> 0%..90%)
+  const progress = (lines % 10) * 10;
+  $('lvl-bar').style.width = progress + '%';
+}
+
+const speed = () => Math.max(80, 820 - (level - 1) * 70);
+
+function loop(t) {
+  if (state === 'over' || state === 'idle') return;
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - last) / 1000);
+  if (state === 'play') {
+    acc += t - last;
+    while (acc > speed()) {
+      acc -= speed();
+      if (state !== 'play') break;
+      drop();
+    }
+  }
+  updateParticles(dt);
+  last = t;
+  draw(t);
+}
+
+function mini(c, t, ox, oy, s, boxW = 80, alpha = 1) {
+  const m = SHAPES[t];
+  const top = m.findIndex(r => r.some(Boolean));
+  let minX = 9, maxX = 0;
+  m.forEach(r => r.forEach((v, x) => {
+    if (v) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+    }
+  }));
+  const cw = (maxX - minX + 1) * s;
+  m.forEach((r, y) => r.forEach((v, x) => {
+    if (v) cell(c, ox + (boxW - cw) / 2 + (x - minX) * s, oy + (y - top) * s, COL[t], s, alpha);
+  }));
+}
+
+function draw(t) {
+  bc.clearRect(0, 0, 300, 600);
+  const styles = getComputedStyle(document.documentElement);
+  const gridLine = styles.getPropertyValue('--grid-line').trim();
+  const gridDot = styles.getPropertyValue('--grid-dot').trim();
+
+  // Finom rácsvonalak
+  bc.strokeStyle = gridLine;
+  bc.lineWidth = 1;
+  for (let i = 1; i < COLS; i++) {
+    bc.beginPath();
+    bc.moveTo(i * S, 0);
+    bc.lineTo(i * S, 600);
+    bc.stroke();
+  }
+  for (let i = 1; i < ROWS; i++) {
+    bc.beginPath();
+    bc.moveTo(0, i * S);
+    bc.lineTo(300, i * S);
+    bc.stroke();
+  }
+
+  // Mikropontok a rácspontokban
+  bc.fillStyle = gridDot;
+  for (let y = 1; y < ROWS; y++) {
+    for (let x = 1; x < COLS; x++) {
+      bc.fillRect(x * S - 0.75, y * S - 0.75, 1.5, 1.5);
+    }
+  }
+
+  // Rögzített kockák
+  grid.forEach((r, y) => r.forEach((c, x) => {
+    if (c) cell(bc, x * S, y * S, c, S);
+  }));
+
+  // Sor törlés fényvillanás
+  if (flash) {
+    const p = Math.min(1, (t - flash.t) / 200);
+    const a = 1 - p;
+    flash.rows.forEach(y => {
+      const grad = bc.createLinearGradient(0, y * S, 300, y * S);
+      grad.addColorStop(0, `rgba(56, 189, 248, ${a * 0.4})`);
+      grad.addColorStop(0.5, `rgba(255, 255, 255, ${a * 0.95})`);
+      grad.addColorStop(1, `rgba(168, 85, 247, ${a * 0.4})`);
+      bc.fillStyle = grad;
+      bc.fillRect(0, y * S, 300, S);
+    });
+  }
+
+  // Aktív elem kirajzolása
+  if (cur) {
+    cur.m.forEach((r, y) => r.forEach((v, x) => {
+      if (v) cell(bc, (cur.x + x) * S, (cur.y + y) * S, COL[cur.t], S);
+    }));
+  }
+
+  // Részecskék kirajzolása
+  particles.forEach(p => {
+    bc.save();
+    bc.globalAlpha = Math.max(0, p.life);
+    bc.fillStyle = p.color;
+    bc.beginPath();
+    bc.roundRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, 1.5);
+    bc.fill();
+    bc.restore();
+  });
+
+  // Tartalék (Hold) vászon
+  hc.clearRect(0, 0, 80, 72);
+  if (hold) mini(hc, hold, 0, 14, 19, 80, canHold ? 1 : 0.45);
+
+  // Következő 3 elem vászon (az első kiemelve)
+  nc.clearRect(0, 0, 80, 224);
+  queue.slice(0, 3).forEach((piece, i) => {
+    if (i === 0) {
+      mini(nc, piece, 0, 12, 20, 80, 1);
+    } else {
+      mini(nc, piece, 0, 18 + i * 70, 17, 80, i === 1 ? 0.85 : 0.68);
+    }
+  });
+}
+
+function act(a) {
+  if (state !== 'play') return;
+  ({
+    l: () => move(-1),
+    r: () => move(1),
+    rot: () => turn(1),
+    ccw: () => turn(-1),
+    sd: () => { if (drop()) { score += 1; ui(); } },
+    hd: () => { hard(); },
+    hold: doHold
+  })[a]?.();
+}
+
+function togglePause() {
+  if (state === 'play') {
+    state = 'pause';
+    $('ov-badge').textContent = 'Megállítva';
+    $('ovt').textContent = 'Szünet';
+    $('ovp').textContent = 'Nyomj Entert vagy P-t a folytatáshoz.';
+    $('ov-stats').classList.remove('visible');
+    $('go').textContent = 'Folytatás';
+    $('overlay').hidden = false;
+    requestAnimationFrame(() => $('go').focus());
+  } else if (state === 'pause') {
+    resume();
+  }
+}
+
+document.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'Enter' && !$('overlay').hidden) {
+    e.preventDefault();
+    if (state === 'pause') {
+      resume();
+    } else if (state === 'idle' || state === 'over') {
+      newGame();
+    }
+    return;
+  }
+  if (k === 'p' || k === 'P') {
+    togglePause();
+    return;
+  }
+  const m = {
+    ArrowLeft: 'l',
+    ArrowRight: 'r',
+    ArrowUp: 'rot',
+    x: 'rot',
+    X: 'rot',
+    z: 'ccw',
+    Z: 'ccw',
+    ArrowDown: 'sd',
+    ' ': 'hd',
+    c: 'hold',
+    C: 'hold',
+    Shift: 'hold'
+  }[k];
+  if (m) {
+    e.preventDefault();
+    act(m);
+  }
+});
+
+function resume() {
+  state = 'play';
+  $('overlay').hidden = true;
+  $('board').focus();
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+
+$('go').onclick = () => state === 'pause' ? resume() : newGame();
+$('btn-pause').onclick = () => { if (state === 'play' || state === 'pause') togglePause(); };
+
+document.querySelectorAll('.pad button').forEach(b => {
+  let iv;
+  const a = b.dataset.a;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    act(a);
+    if (a === 'l' || a === 'r' || a === 'sd') iv = setInterval(() => act(a), 85);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(iv)));
+});
+
+grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+queue = [];
+draw(0);
+window.addEventListener('DOMContentLoaded', () => $('go').focus());
+$('go').focus();
+</script>
+</body>
+</html>

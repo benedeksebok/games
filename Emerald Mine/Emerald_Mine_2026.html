@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emerald Mine</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030706'/%3E%3Cpath d='m32 9 19 14-7 27H20l-7-27z' fill='%2310b981' stroke='%2339f5b0' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='m32 9-5 17 5 24 6-24z' fill='%2394ffd5'/%3E%3Cpath d='M13 26h38M20 50l7-24h10l7 24' fill='none' stroke='%230b684d' stroke-width='2'/%3E%3C/svg%3E">
+  <style>
+
+:root{
+  --bg:#050b0a;
+  --bg2:#081513;
+  --panel:rgba(8,20,17,.88);
+  --panel-2:rgba(12,30,24,.72);
+  --line:rgba(126,255,205,.18);
+  --line-strong:rgba(126,255,205,.34);
+  --mint:#39f5b0;
+  --mint-2:#16c784;
+  --cyan:#59d8ff;
+  --gold:#ffd166;
+  --danger:#ff6b6b;
+  --text:#effff8;
+  --muted:#8da9a0;
+  --shadow:0 30px 90px rgba(0,0,0,.62);
+}
+
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{margin:0;min-height:100%;background:
+  radial-gradient(circle at 50% -10%,rgba(28,126,91,.24),transparent 42%),
+  radial-gradient(circle at 0 100%,rgba(16,86,66,.18),transparent 35%),
+  #030706;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{min-height:100vh;height:100vh;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+
+.game-shell{
+  width:min(1180px,100%);height:calc(100vh - 16px);max-height:none;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  background:linear-gradient(145deg,rgba(12,31,25,.94),rgba(4,13,11,.94));
+  border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);
+  overflow:hidden;backdrop-filter:blur(18px);
+}
+
+.hud{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;
+  padding:14px 18px;background:linear-gradient(180deg,rgba(10,28,23,.96),rgba(6,18,15,.86));
+  border-bottom:1px solid var(--line);position:relative;z-index:2
+}
+.brand{display:flex;align-items:center;gap:11px;font-weight:900;letter-spacing:.08em;font-size:clamp(.82rem,1.5vw,1.05rem);color:var(--mint);text-shadow:0 0 22px rgba(57,245,176,.35);white-space:nowrap}
+.brand::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--mint);box-shadow:0 0 18px var(--mint);flex:0 0 auto}
+.stats{display:flex;justify-content:center;gap:8px;min-width:0}
+.stat-box{min-width:82px;padding:7px 11px;border:1px solid rgba(126,255,205,.13);border-radius:12px;background:rgba(255,255,255,.035);box-shadow:inset 0 1px rgba(255,255,255,.03)}
+.stat-label{display:block;font-size:.58rem;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:800}
+.stat-val{display:block;margin-top:2px;font-size:.98rem;font-weight:850;font-variant-numeric:tabular-nums}
+.stat-val.emerald{color:var(--mint)} .stat-val.warning{color:var(--danger);animation:pulse .8s infinite}
+
+.controls-bar{display:flex;align-items:center;gap:7px}
+select,button{
+  appearance:none;background:rgba(255,255,255,.055);color:var(--text);
+  border:1px solid rgba(126,255,205,.16);border-radius:10px;padding:8px 11px;
+  font:700 .78rem/1 Inter,ui-sans-serif,system-ui;cursor:pointer;transition:.16s ease;
+}
+select{max-width:190px}
+select option{background:#000000;color:var(--text)}
+select:hover,button:hover{background:rgba(57,245,176,.10);border-color:var(--line-strong);transform:translateY(-1px)}
+button:active{transform:translateY(0) scale(.98)}
+button.primary{background:linear-gradient(135deg,#27d99b,#13ad75);color:#032218;border-color:#39f5b0;box-shadow:0 0 28px rgba(57,245,176,.18)}
+button.primary:hover{background:linear-gradient(135deg,#48f6b8,#18c987)}
+
+.canvas-wrapper{
+  position:relative;width:100%;height:100%;min-height:0;background:#020605;
+  display:flex;align-items:center;justify-content:center;overflow:hidden
+}
+.canvas-wrapper::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(circle at 50% 45%,transparent 25%,rgba(0,0,0,.24) 100%);
+}
+canvas{display:block;image-rendering:auto}
+
+.overlay{
+  position:absolute;inset:0;background:rgba(2,8,6,.72);backdrop-filter:blur(10px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:24px;z-index:10
+}
+.overlay.hidden{display:none}
+.overlay h2{margin:0 0 10px;font-size:clamp(1.35rem,4vw,2.35rem);letter-spacing:.08em;color:var(--mint);text-shadow:0 0 28px rgba(57,245,176,.35)}
+.overlay p{margin:0 0 20px;color:#aac0b9;max-width:560px;line-height:1.55;font-size:clamp(.8rem,1.7vw,1rem)}
+
+.footer-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;
+  background:rgba(4,15,12,.92);border-top:1px solid var(--line);font-size:.72rem;color:var(--muted)
+}
+.key-hints{display:flex;flex-wrap:wrap;gap:7px 12px}
+.key-hints span{white-space:nowrap}
+kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);border-bottom-color:rgba(126,255,205,.28);border-radius:5px;padding:2px 6px;font:700 .68rem ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text)}
+.touch-pad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,36px);gap:5px;touch-action:none}
+.touch-pad button{padding:0;font-size:.95rem;min-width:0;min-height:0}
+.touch-pad button[data-dir="left"]{grid-column:1;grid-row:2}
+.touch-pad button[data-dir="up"]{grid-column:2;grid-row:1}
+.touch-pad button[data-dir="down"]{grid-column:2;grid-row:2}
+.touch-pad button[data-dir="right"]{grid-column:3;grid-row:2}
+#touch-bomb{grid-column:3;grid-row:1;color:var(--gold)}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+@media (max-width:900px){
+  body{padding:8px;align-items:stretch}
+  .game-shell{height:calc(100vh - 16px);border-radius:18px}
+  .hud{grid-template-columns:1fr auto;gap:10px;padding:12px}
+  .stats{grid-column:1/-1;grid-row:2;justify-content:stretch;overflow:auto}
+  .stat-box{flex:1;min-width:0}
+  .controls-bar{grid-column:2;grid-row:1}
+  .brand{grid-column:1;grid-row:1}
+  .canvas-wrapper{height:100%;aspect-ratio:auto}
+  .footer-bar{padding:10px 12px}
+  .key-hints{display:none}
+}
+@media (max-width:560px){
+  .game-shell{border-radius:14px}
+  .hud{padding:9px;gap:8px}
+  .brand{font-size:.76rem;letter-spacing:.05em}
+  .brand::before{width:8px;height:8px}
+  .controls-bar{gap:4px}
+  select{display:none}
+  button{padding:8px 9px}
+  .stat-box{padding:6px 8px}
+  .stat-label{font-size:.5rem}
+  .stat-val{font-size:.84rem}
+  .canvas-wrapper{height:100%;max-height:none;aspect-ratio:auto}
+  .footer-bar{justify-content:flex-end}
+  .touch-pad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,40px)}
+}
+@media (max-height:700px) and (min-width:561px){
+  body{padding:6px}
+  .game-shell{height:calc(100vh - 12px)}
+  .hud{padding:8px 12px}
+  .footer-bar{padding:7px 12px}
+  .stat-box{padding:5px 9px}
+  .canvas-wrapper{height:100%;aspect-ratio:auto}
+}
+
+  
+    /* Preserve the 24:16 game geometry at every viewport ratio. */
+    html, body {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .game-shell {
+        min-height: 0;
+    }
+
+    .game-area {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .canvas-wrapper {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    @media (max-height: 700px) {
+        .canvas-wrapper canvas {
+            width: min(100%, calc(100dvh - 125px));
+        }
+    }
+
+    @media (max-height: 560px) {
+        .canvas-wrapper canvas {
+            width: min(100%, calc(100dvh - 92px));
+        }
+    }
+
+    @media (max-width: 560px) {
+        .canvas-wrapper canvas {
+            width: min(100%, calc(100dvw - 24px));
+            max-height: 100%;
+        }
+    }
+
+</style>
+</head>
+<body>
+
+<div class="game-shell">
+  <!-- HUD -->
+  <div class="hud">
+    <div class="brand">
+      <span>💎 EMERALD MINE</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <span class="stat-label">Smaragd</span>
+        <span class="stat-val emerald" id="ui-emeralds">0 / 12</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Pontszám</span>
+        <span class="stat-val" id="ui-score">00000</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Idő</span>
+        <span class="stat-val" id="ui-time">120</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Dinamit</span>
+        <span class="stat-val" id="ui-dynamite">1</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Élet</span>
+        <span class="stat-val" id="ui-lives">3</span>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <select id="level-select" title="Pályaválasztás"></select>
+      <button id="btn-restart" title="Újrakezdés (R)">↻ Újra</button>
+      <button id="btn-pause" title="Szünet (P)">⏸</button>
+      <button id="btn-sound" title="Hang ki/be">🔊</button>
+    </div>
+  </div>
+
+  <!-- Játéktér -->
+  <div class="canvas-wrapper">
+    <canvas id="gameCanvas" width="960" height="640"></canvas>
+
+    <div class="overlay" id="overlay">
+      <h2 id="overlay-title">EMERALD MINE</h2>
+      <p id="overlay-desc">
+        Gyűjtsd össze a szükséges mennyiségű smaragdot, kerüld el a lezuhanó sziklákat és a bogarakat, majd érd el a kinyíló kijáratot!
+      </p>
+      <button class="primary" id="overlay-btn">Játék indítása</button>
+    </div>
+  </div>
+
+  <!-- Alsó sáv -->
+  <div class="footer-bar">
+    <div class="key-hints">
+      <span><kbd>WASD</kbd> / <kbd>Nyilak</kbd> Mozgás</span>
+      <span><kbd>Space</kbd> + Irány: Ásás helyben</span>
+      <span><kbd>B</kbd> Dinamit</span>
+      <span><kbd>R</kbd> Újrakezdés</span>
+    </div>
+
+    <div class="touch-pad">
+      <button data-dir="left">◀</button>
+      <button data-dir="up">▲</button>
+      <button data-dir="down">▼</button>
+      <button data-dir="right">▶</button>
+      <button id="touch-bomb" style="color: #f59e0b;">🧨</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const COLS = 24;
+  const ROWS = 16;
+  const TILE = 40;
+  const TICK_MS = 140;
+
+  // Mező típusok
+  const T = {
+    EMPTY: 0,
+    DIRT: 1,
+    WALL: 2,        // Törhető téglafal
+    STEEL: 3,       // Elpusztíthatatlan acélfal
+    BOULDER: 4,     // Szikla
+    EMERALD: 5,     // Smaragd (1 pont a kvótába)
+    DIAMOND: 6,     // Gyémánt (3 pont a kvótába)
+    EXIT_CLOSED: 7, // Zárt kijárat
+    EXIT_OPEN: 8,   // Nyitott kijárat
+    ACID: 9,        // Sav
+    DYNAMITE_ITEM: 10,
+    DYNAMITE_ACTIVE: 11,
+    BUG: 12,
+    EXPLOSION: 13,
+    PLAYER: 14
+  };
+
+  // Pályák definíciója (24x16)
+  // Jelmagyarázat:
+  // # = Acélfal, + = Törhető fal, . = Föld, ' ' = Üres, O = Szikla, * = Smaragd, D = Gyémánt,
+  // P = Játékos, E = Kijárat, B = Bogár, A = Sav, T = Dinamit
+  const LEVELS = [
+    {
+      name: "1. Kezdő tárna",
+      required: 12,
+      time: 120,
+      dynamite: 1,
+      map: [
+        "########################",
+        "#P..*....O...*....+...*#",
+        "#...O....O........+....#",
+        "#..***..*O*..O....+.D..#",
+        "######...O...O....+....#",
+        "#....*.......O....+++++#",
+        "#.O..O..######.........#",
+        "#.O..*.......#..O...*..#",
+        "#.O..O..*....#..O..*.*.#",
+        "#.......O....#..O...*..#",
+        "#..+++++O....#.........#",
+        "#..+T..+.....#####..O..#",
+        "#..+...+.*..........O..#",
+        "#..+++++...O...*....*..#",
+        "#..........O..........E#",
+        "########################"
+      ]
+    },
+    {
+      name: "2. Bogarak fészke",
+      required: 18,
+      time: 150,
+      dynamite: 2,
+      map: [
+        "########################",
+        "#P....O......*....O...*#",
+        "#..*..O..*...O.*..O....#",
+        "#..*..O...*..O....O..D.#",
+        "#..O..*...O...*.....*..#",
+        "#..O..#########..####..#",
+        "#.....#       #..#  #..#",
+        "#..*..#   B   #..#B #..#",
+        "#.....#       #..#  #..#",
+        "#..O..####.####..##.##.#",
+        "#..O...*....*..........#",
+        "#..*...O....O....O.....#",
+        "#......O....*....O..*..#",
+        "#..T...O..*......O.....#",
+        "#................*....E#",
+        "########################"
+      ]
+    },
+    {
+      name: "3. Savmedence",
+      required: 20,
+      time: 160,
+      dynamite: 3,
+      map: [
+        "########################",
+        "#P..*...O...*...O...*..#",
+        "#...O...O...O...O...O..#",
+        "###+#####+#####+#####+##",
+        "#...*.......D.......*..#",
+        "#.O...O...O...O...O...O#",
+        "#.O...O...O...O...O...O#",
+        "#...T.......*.......T..#",
+        "#..+++++.........+++++.#",
+        "#..+***+...O.O...+***+.#",
+        "#..+***+...*.*...+***+.#",
+        "#..+++++.........+++++.#",
+        "#......................#",
+        "#...###############...E#",
+        "#...#AAAAAAAAAAAAA#....#",
+        "########################"
+      ]
+    },
+    {
+      name: "4. Mélybánya labirintus",
+      required: 26,
+      time: 180,
+      dynamite: 3,
+      map: [
+        "########################",
+        "#P.*.#...*...O...*..# D#",
+        "#..O.#.O...O...O....#..#",
+        "#..*...O.*.O.*.O..B....#",
+        "####+#####+#####+#####.#",
+        "#..T.**..#...D...#..*..#",
+        "#.O..O...#..OOO..#..O..#",
+        "#.O..*...#..*.*..#..*..#",
+        "#.O..O...###+#####..O..#",
+        "#..*....*..*...........#",
+        "#.......***............#",
+        "#....B.#.*O.O....B.#...#",
+        "#......#..*.*......#...#",
+        "#...#.##..............E#",
+        "#..*.*.....T..*..*.....#",
+        "########################"
+      ]
+    },
+    {
+      name: "5. Kristálybarlang",
+      required: 19,
+      time: 190,
+      dynamite: 4,
+      map: [
+        "########################",
+        "#P..*..O...*....O...*..#",
+        "#...O......#......O....#",
+        "#..*...O...#...O...*...#",
+        "#..+....+....+....+....#",
+        "#..O.*..#..B...#..*..O.#",
+        "#..O....#......#....O..#",
+        "#..*....+....*....+....#",
+        "#.....O......O......*..#",
+        "#..T....*....D....*....#",
+        "#......................#",
+        "#...B.....O.*.....B....#",
+        "#.........*.*..........#",
+        "#....B....*...*...B....#",
+        "#..*......T......*....E#",
+        "########################"
+      ]
+    },
+    {
+      name: "6. Savhasadék",
+      required: 17,
+      time: 210,
+      dynamite: 5,
+      map: [
+        "########################",
+        "#P..*...O...*....O..*..#",
+        "#...O...#....D....#...O#",
+        "#..*...#..B...#..*...O.#",
+        "#..+....+....+....+....#",
+        "#..O.*..#..A...#..*..O.#",
+        "#..*...#..A..A..#......#",
+        "#..*....+....*....+....#",
+        "#..O...#..T...#..O...*.#",
+        "#..*......O......*.....#",
+        "#..#####........#####..#",
+        "#..#...#..B..A..#...#..#",
+        "#..#...#........#...#..#",
+        "#..*...#..A..A..#..*...#",
+        "#..*....A....T....*...E#",
+        "########################"
+      ]
+    }
+  ];
+
+  function randomizeLevelMaps() {
+    LEVELS.forEach(level => {
+      const map = level.map.map(row => row.split(''));
+      const protectedCells = new Set();
+      const cells = [];
+      const tiles = [];
+
+      for (let y = 1; y < ROWS - 1; y++) {
+        for (let x = 1; x < COLS - 1; x++) {
+          if (map[y][x] === 'P' || map[y][x] === 'E') {
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                protectedCells.add(`${x + dx},${y + dy}`);
+              }
+            }
+          }
+        }
+      }
+
+      for (let y = 1; y < ROWS - 1; y++) {
+        for (let x = 1; x < COLS - 1; x++) {
+          const tile = map[y][x];
+          if (tile === '#' || tile === '+' || protectedCells.has(`${x},${y}`)) continue;
+          cells.push({ x, y });
+          tiles.push(tile);
+        }
+      }
+
+      for (let i = tiles.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+      }
+
+      cells.forEach(({ x, y }, index) => {
+        map[y][x] = tiles[index];
+      });
+      level.map = map.map(row => row.join(''));
+    });
+  }
+
+  randomizeLevelMaps();
+
+  // Hangmotor (Web Audio API szintetizátor)
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+    }
+    init() {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+    play(type) {
+      if (!this.enabled) return;
+      this.init();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      if (type === 'dig') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.06);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else if (type === 'emerald') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === 'diamond') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(659.25, now);
+        osc.frequency.setValueAtTime(987.77, now + 0.06);
+        osc.frequency.setValueAtTime(1318.5, now + 0.12);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'boulder') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'explosion') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(22, now + 0.45);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      } else if (type === 'exit_open') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554.37, now + 0.1);
+        osc.frequency.setValueAtTime(659.25, now + 0.2);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === 'win') {
+        osc.type = 'triangle';
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          osc.frequency.setValueAtTime(f, now + i * 0.1);
+        });
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc.start(now);
+        osc.stop(now + 0.55);
+      }
+    }
+  }
+
+  const sfx = new SoundFX();
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI elemek
+  const uiEmeralds = document.getElementById('ui-emeralds');
+  const uiScore = document.getElementById('ui-score');
+  const uiTime = document.getElementById('ui-time');
+  const uiDynamite = document.getElementById('ui-dynamite');
+  const uiLives = document.getElementById('ui-lives');
+  const levelSelect = document.getElementById('level-select');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayDesc = document.getElementById('overlay-desc');
+  const overlayBtn = document.getElementById('overlay-btn');
+
+  LEVELS.forEach((lvl, idx) => {
+    const opt = document.createElement('option');
+    opt.value = idx;
+    opt.textContent = lvl.name;
+    levelSelect.appendChild(opt);
+  });
+
+  // Játékállapot
+  let state = {
+    levelIdx: 0,
+    grid: [],
+    falling: [],
+    updated: [],
+    bugs: [],
+    dynamites: [],
+    explosions: [],
+    particles: [],
+    player: { x: 1, y: 1, prevX: 1, prevY: 1, dir: 'right', alive: true },
+    score: 0,
+    lives: 3,
+    emeralds: 0,
+    required: 12,
+    timeLeft: 120,
+    dynamiteCount: 1,
+    exitPos: { x: 22, y: 14 },
+    exitOpen: false,
+    paused: true,
+    mode: 'start', // 'start' | 'playing' | 'dead' | 'gameover' | 'win'
+    lastTick: 0,
+    secondTimer: 0
+  };
+
+  const keys = {};
+
+  function loadLevel(idx, keepScore = true) {
+    state.levelIdx = idx;
+    levelSelect.value = idx;
+    const def = LEVELS[idx];
+
+    state.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(T.EMPTY));
+    state.falling = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    state.bugs = [];
+    state.dynamites = [];
+    state.explosions = [];
+    state.particles = [];
+    state.emeralds = 0;
+    state.required = def.required;
+    state.timeLeft = def.time;
+    state.dynamiteCount = def.dynamite;
+    state.exitOpen = false;
+    state.secondTimer = 0;
+
+    if (!keepScore) {
+      state.score = 0;
+      state.lives = 3;
+    }
+
+    for (let y = 0; y < ROWS; y++) {
+      const row = def.map[y];
+      for (let x = 0; x < COLS; x++) {
+        const ch = row[x];
+        switch (ch) {
+          case '#': state.grid[y][x] = T.STEEL; break;
+          case '+': state.grid[y][x] = T.WALL; break;
+          case '.': state.grid[y][x] = T.DIRT; break;
+          case 'O': state.grid[y][x] = T.BOULDER; break;
+          case '*': state.grid[y][x] = T.EMERALD; break;
+          case 'D': state.grid[y][x] = T.DIAMOND; break;
+          case 'A': state.grid[y][x] = T.ACID; break;
+          case 'T': state.grid[y][x] = T.DYNAMITE_ITEM; break;
+          case 'E':
+            state.grid[y][x] = T.EXIT_CLOSED;
+            state.exitPos = { x, y };
+            break;
+          case 'P':
+            state.grid[y][x] = T.PLAYER;
+            state.player = { x, y, prevX: x, prevY: y, dir: 'right', alive: true };
+            break;
+          case 'B':
+            state.grid[y][x] = T.BUG;
+            state.bugs.push({ x, y, dir: 0 }); // 0: fel, 1: jobb, 2: le, 3: bal
+            break;
+          default:
+            state.grid[y][x] = T.EMPTY;
+        }
+      }
+    }
+    updateHUD();
+  }
+
+  function updateHUD() {
+    uiEmeralds.textContent = `${state.emeralds} / ${state.required}`;
+    uiScore.textContent = String(state.score).padStart(5, '0');
+    uiTime.textContent = state.timeLeft;
+    uiTime.className = state.timeLeft <= 20 ? 'stat-val warning' : 'stat-val';
+    uiDynamite.textContent = state.dynamiteCount;
+    uiLives.textContent = state.lives;
+  }
+
+  function spawnParticles(gx, gy, color, count = 10) {
+    const cx = gx * TILE + TILE / 2;
+    const cy = gy * TILE + TILE / 2;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1 + Math.random() * 3.5;
+      state.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1.0,
+        color
+      });
+    }
+  }
+
+  function triggerExplosion(cx, cy, makeEmeralds = false) {
+    sfx.play('explosion');
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx <= 0 || nx >= COLS - 1 || ny <= 0 || ny >= ROWS - 1) continue;
+        const cell = state.grid[ny][nx];
+        if (cell === T.STEEL || cell === T.EXIT_CLOSED || cell === T.EXIT_OPEN) continue;
+
+        if (cell === T.PLAYER) {
+          killPlayer();
+        }
+        if (cell === T.BUG) {
+          state.bugs = state.bugs.filter(b => !(b.x === nx && b.y === ny));
+        }
+
+        state.falling[ny][nx] = false;
+        state.grid[ny][nx] = makeEmeralds ? T.EMERALD : T.EXPLOSION;
+        state.explosions.push({ x: nx, y: ny, timer: 3, toEmerald: makeEmeralds });
+        spawnParticles(nx, ny, makeEmeralds ? '#10b981' : '#f97316', 8);
+      }
+    }
+  }
+
+  function killPlayer() {
+    if (!state.player.alive) return;
+    state.player.alive = false;
+    sfx.play('explosion');
+    spawnParticles(state.player.x, state.player.y, '#ef4444', 24);
+    state.grid[state.player.y][state.player.x] = T.EMPTY;
+    state.lives--;
+    updateHUD();
+
+    setTimeout(() => {
+      if (state.lives > 0) {
+        showOverlay('Baleset történt!', 'Egy szikla, sav vagy bogár végzett veled. Próbáld újra a pályát!', 'Pálya újrakezdése', 'dead');
+      } else {
+        showOverlay('Játék vége', `Elfogytak az életeid. Végső pontszám: ${state.score}`, 'Új játék indítása', 'gameover');
+      }
+    }, 650);
+  }
+
+  function showOverlay(title, desc, btnText, mode) {
+    state.paused = true;
+    state.mode = mode;
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    overlayBtn.textContent = btnText;
+    overlay.classList.remove('hidden');
+  }
+
+  function hideOverlay() {
+    overlay.classList.add('hidden');
+    state.paused = false;
+    state.mode = 'playing';
+  }
+
+  function activateOverlayButton() {
+    sfx.init();
+    if (state.mode === 'start') {
+      loadLevel(state.levelIdx, false);
+      hideOverlay();
+    } else if (state.mode === 'dead') {
+      loadLevel(state.levelIdx, true);
+      hideOverlay();
+    } else if (state.mode === 'gameover') {
+      loadLevel(0, false);
+      hideOverlay();
+    } else if (state.mode === 'win') {
+      const next = (state.levelIdx + 1) % LEVELS.length;
+      loadLevel(next, true);
+      hideOverlay();
+    }
+  }
+
+  overlayBtn.addEventListener('click', activateOverlayButton);
+
+  // Dinamit lerakása
+  function placeDynamite() {
+    if (state.paused || !state.player.alive || state.dynamiteCount <= 0) return;
+    const { x, y } = state.player;
+    if (state.dynamites.some(d => d.x === x && d.y === y)) return;
+    state.dynamiteCount--;
+    state.dynamites.push({ x, y, timer: 16 }); // ~2.2 másodperc
+    updateHUD();
+  }
+
+  // Játékos mozgatása / helyben ásás
+  function handlePlayerInput() {
+    if (!state.player.alive) return;
+
+    let dx = 0, dy = 0;
+    if (keys['ArrowUp'] || keys['KeyW']) { dy = -1; state.player.dir = 'up'; }
+    else if (keys['ArrowDown'] || keys['KeyS']) { dy = 1; state.player.dir = 'down'; }
+    else if (keys['ArrowLeft'] || keys['KeyA']) { dx = -1; state.player.dir = 'left'; }
+    else if (keys['ArrowRight'] || keys['KeyD']) { dx = 1; state.player.dir = 'right'; }
+
+    state.player.prevX = state.player.x;
+    state.player.prevY = state.player.y;
+
+    if (dx === 0 && dy === 0) return;
+
+    const tx = state.player.x + dx;
+    const ty = state.player.y + dy;
+    if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return;
+
+    const target = state.grid[ty][tx];
+    const snapDig = Boolean(keys['Space']);
+
+    // Helyben ásás (Space + irány)
+    if (snapDig) {
+      if (target === T.DIRT) {
+        state.grid[ty][tx] = T.EMPTY;
+        sfx.play('dig');
+        spawnParticles(tx, ty, '#92400e', 6);
+      } else if (target === T.EMERALD) {
+        state.grid[ty][tx] = T.EMPTY;
+        collectGem(1, tx, ty);
+      } else if (target === T.DIAMOND) {
+        state.grid[ty][tx] = T.EMPTY;
+        collectGem(3, tx, ty);
+      } else if (target === T.DYNAMITE_ITEM) {
+        state.grid[ty][tx] = T.EMPTY;
+        state.dynamiteCount++;
+        sfx.play('emerald');
+        updateHUD();
+      }
+      return;
+    }
+
+    // Normál lépés
+    if (target === T.EMPTY || target === T.DIRT || target === T.EMERALD || target === T.DIAMOND || target === T.DYNAMITE_ITEM) {
+      if (target === T.DIRT) {
+        sfx.play('dig');
+        spawnParticles(tx, ty, '#92400e', 6);
+      } else if (target === T.EMERALD) {
+        collectGem(1, tx, ty);
+      } else if (target === T.DIAMOND) {
+        collectGem(3, tx, ty);
+      } else if (target === T.DYNAMITE_ITEM) {
+        state.dynamiteCount++;
+        sfx.play('emerald');
+      }
+
+      state.grid[state.player.y][state.player.x] = T.EMPTY;
+      state.player.x = tx;
+      state.player.y = ty;
+      state.grid[ty][tx] = T.PLAYER;
+      updateHUD();
+    } else if (target === T.BOULDER && dy === 0) {
+      // Szikla tolása vízszintesen
+      const beyondX = tx + dx;
+      if (beyondX > 0 && beyondX < COLS - 1 && state.grid[ty][beyondX] === T.EMPTY && !state.falling[ty][tx]) {
+        state.grid[ty][beyondX] = T.BOULDER;
+        state.grid[ty][tx] = T.PLAYER;
+        state.grid[state.player.y][state.player.x] = T.EMPTY;
+        state.player.x = tx;
+        state.player.y = ty;
+        sfx.play('boulder');
+      }
+    } else if (target === T.ACID || target === T.BUG) {
+      killPlayer();
+    } else if (target === T.EXIT_OPEN) {
+      sfx.play('win');
+      const bonus = state.timeLeft * 5;
+      state.score += bonus;
+      updateHUD();
+      const isLast = state.levelIdx === LEVELS.length - 1;
+      showOverlay(
+        isLast ? 'Gratulálok, teljesítetted a játékot!' : 'Pálya teljesítve!',
+        `Időbónusz: +${bonus} pont. Összpontszám: ${state.score}`,
+        isLast ? 'Újrakezdés az elejéről' : 'Következő pálya',
+        'win'
+      );
+    }
+  }
+
+  function collectGem(val, gx, gy) {
+    state.emeralds += val;
+    state.score += val * 25;
+    sfx.play(val === 3 ? 'diamond' : 'emerald');
+    spawnParticles(gx, gy, val === 3 ? '#38bdf8' : '#10b981', 10);
+
+    if (!state.exitOpen && state.emeralds >= state.required) {
+      state.exitOpen = true;
+      state.grid[state.exitPos.y][state.exitPos.x] = T.EXIT_OPEN;
+      sfx.play('exit_open');
+      spawnParticles(state.exitPos.x, state.exitPos.y, '#facc15', 18);
+    }
+    updateHUD();
+  }
+
+  // Rácsfizika (sziklák, drágakövek, robbanások, bogarak)
+  function stepSimulation() {
+    // Idő visszaszámlálás
+    state.secondTimer += TICK_MS;
+    if (state.secondTimer >= 1000) {
+      state.secondTimer -= 1000;
+      state.timeLeft--;
+      updateHUD();
+      if (state.timeLeft <= 0) {
+        killPlayer();
+        return;
+      }
+    }
+
+    // Aktív dinamitok frissítése
+    for (let i = state.dynamites.length - 1; i >= 0; i--) {
+      const d = state.dynamites[i];
+      d.timer--;
+      if (d.timer <= 0) {
+        state.dynamites.splice(i, 1);
+        triggerExplosion(d.x, d.y, false);
+      }
+    }
+
+    // Robbanás animációk tisztítása
+    for (let i = state.explosions.length - 1; i >= 0; i--) {
+      const ex = state.explosions[i];
+      ex.timer--;
+      if (ex.timer <= 0) {
+        state.grid[ex.y][ex.x] = ex.toEmerald ? T.EMERALD : T.EMPTY;
+        state.explosions.splice(i, 1);
+      }
+    }
+
+    handlePlayerInput();
+
+    // Zuhanó objektumok kiértékelése (alulról felfelé)
+    const moved = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    const isRound = (t) => t === T.BOULDER || t === T.EMERALD || t === T.DIAMOND;
+
+    for (let y = ROWS - 2; y >= 1; y--) {
+      for (let x = 1; x < COLS - 1; x++) {
+        if (moved[y][x]) continue;
+        const item = state.grid[y][x];
+        if (!isRound(item)) continue;
+
+        const below = state.grid[y + 1][x];
+        const wasFalling = state.falling[y][x];
+
+        // 1. Szabadesés lefelé
+        if (below === T.EMPTY) {
+          state.grid[y + 1][x] = item;
+          state.grid[y][x] = T.EMPTY;
+          state.falling[y + 1][x] = true;
+          state.falling[y][x] = false;
+          moved[y + 1][x] = true;
+        }
+        // 2. Savba esés
+        else if (below === T.ACID) {
+          state.grid[y][x] = T.EMPTY;
+          state.falling[y][x] = false;
+          spawnParticles(x, y + 1, '#4ade80', 10);
+          sfx.play('dig');
+        }
+        // 3. Becsapódás játékosba vagy bogárba
+        else if (wasFalling && below === T.PLAYER) {
+          state.grid[y][x] = T.EMPTY;
+          state.falling[y][x] = false;
+          killPlayer();
+        } else if (wasFalling && below === T.BUG) {
+          state.grid[y][x] = T.EMPTY;
+          state.falling[y][x] = false;
+          triggerExplosion(x, y + 1, true); // Bogár szétzúzása -> smaragdok!
+        }
+        // 4. Legurulás kerekded felületről
+        else if (isRound(below) || below === T.WALL || below === T.STEEL) {
+          let rolled = false;
+          // Balra gurulás
+          if (state.grid[y][x - 1] === T.EMPTY && state.grid[y + 1][x - 1] === T.EMPTY) {
+            state.grid[y][x - 1] = item;
+            state.grid[y][x] = T.EMPTY;
+            state.falling[y][x - 1] = true;
+            state.falling[y][x] = false;
+            moved[y][x - 1] = true;
+            rolled = true;
+          }
+          // Jobbra gurulás
+          else if (state.grid[y][x + 1] === T.EMPTY && state.grid[y + 1][x + 1] === T.EMPTY) {
+            state.grid[y][x + 1] = item;
+            state.grid[y][x] = T.EMPTY;
+            state.falling[y][x + 1] = true;
+            state.falling[y][x] = false;
+            moved[y][x + 1] = true;
+            rolled = true;
+          }
+
+          if (!rolled && wasFalling) {
+            state.falling[y][x] = false;
+            if (item === T.BOULDER) sfx.play('boulder');
+          }
+        } else {
+          state.falling[y][x] = false;
+        }
+      }
+    }
+
+    // Bogarak mozgása (bal kéz szabály / falak követése)
+    const dirs = [
+      { dx: 0, dy: -1 }, // 0: fel
+      { dx: 1, dy: 0 },  // 1: jobb
+      { dx: 0, dy: 1 },  // 2: le
+      { dx: -1, dy: 0 }  // 3: bal
+    ];
+
+    for (let i = state.bugs.length - 1; i >= 0; i--) {
+      const b = state.bugs[i];
+      if (state.grid[b.y][b.x] !== T.BUG) {
+        state.bugs.splice(i, 1);
+        continue;
+      }
+
+      // Ha szomszédos a játékossal, felrobban
+      if (Math.abs(b.x - state.player.x) + Math.abs(b.y - state.player.y) === 1 && state.player.alive) {
+        triggerExplosion(b.x, b.y, false);
+        continue;
+      }
+
+      const tryOrder = [(b.dir + 3) % 4, b.dir, (b.dir + 1) % 4, (b.dir + 2) % 4];
+      for (const nd of tryOrder) {
+        const nx = b.x + dirs[nd].dx;
+        const ny = b.y + dirs[nd].dy;
+        if (nx > 0 && nx < COLS - 1 && ny > 0 && ny < ROWS - 1) {
+          const dest = state.grid[ny][nx];
+          if (dest === T.EMPTY) {
+            state.grid[b.y][b.x] = T.EMPTY;
+            b.x = nx;
+            b.y = ny;
+            b.dir = nd;
+            state.grid[ny][nx] = T.BUG;
+            break;
+          } else if (dest === T.PLAYER) {
+            triggerExplosion(b.x, b.y, false);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Kirajzolás (Canvas 2D vektoros sprite-ok)
+  function render(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+    const W = canvas.width, H = canvas.height;
+
+    // Deep, modern mine background.
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#06100d');
+    bg.addColorStop(1, '#020605');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle ambient grid / scanline texture.
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = '#1d4d3d';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += TILE) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += TILE) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    function roundedTile(x, y, pad, radius) {
+      ctx.beginPath();
+      ctx.roundRect(x * TILE + pad, y * TILE + pad, TILE - pad * 2, TILE - pad * 2, radius);
+    }
+
+    function drawGlow(cx, cy, color, blur, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = blur;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, TILE * .12), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const cell = state.grid[y][x];
+        const px = x * TILE, py = y * TILE;
+        const cx = px + TILE / 2, cy = py + TILE / 2;
+
+        if (cell === T.EMPTY) {
+          // Dark excavated cavity with a soft inner edge.
+          ctx.fillStyle = (x + y) % 2 ? '#07120f' : '#06100d';
+          ctx.fillRect(px, py, TILE, TILE);
+        } else if (cell === T.DIRT) {
+          const g = ctx.createLinearGradient(px, py, px, py + TILE);
+          g.addColorStop(0, '#4a3020'); g.addColorStop(1, '#241810');
+          ctx.fillStyle = g; roundedTile(x, y, 1.5, 5); ctx.fill();
+          ctx.fillStyle = 'rgba(255,210,145,.13)';
+          ctx.fillRect(px + 6, py + 7, 3, 3);
+          ctx.fillRect(px + 24, py + 22, 4, 3);
+          ctx.fillRect(px + 13, py + 30, 2, 2);
+        } else if (cell === T.STEEL) {
+          const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
+          g.addColorStop(0, '#344944'); g.addColorStop(.5, '#1c2d29'); g.addColorStop(1, '#101d1a');
+          ctx.fillStyle = g; roundedTile(x, y, 1, 5); ctx.fill();
+          ctx.strokeStyle = 'rgba(143,255,218,.23)'; ctx.lineWidth = 1.2;
+          roundedTile(x, y, 2, 4); ctx.stroke();
+          ctx.fillStyle = '#668078';
+          [[6,6],[TILE-9,6],[6,TILE-9],[TILE-9,TILE-9]].forEach(([ox,oy])=>{
+            ctx.beginPath();ctx.arc(px+ox,py+oy,1.7,0,Math.PI*2);ctx.fill();
+          });
+        } else if (cell === T.WALL) {
+          const g = ctx.createLinearGradient(px, py, px, py + TILE);
+          g.addColorStop(0, '#92562d'); g.addColorStop(1, '#4c2919');
+          ctx.fillStyle = g; roundedTile(x, y, 1, 5); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,191,112,.28)'; ctx.lineWidth = 1;
+          roundedTile(x, y, 2, 4); ctx.stroke();
+          ctx.strokeStyle = 'rgba(40,18,8,.65)'; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px + 4, py + 20); ctx.lineTo(px + 36, py + 20);
+          ctx.moveTo(px + 20, py + 3); ctx.lineTo(px + 20, py + 20);
+          ctx.stroke();
+        } else if (cell === T.BOULDER) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+          const g = ctx.createRadialGradient(px+14, py+12, 3, cx, cy, 18);
+          g.addColorStop(0, '#d8e4df'); g.addColorStop(.35, '#7d918b'); g.addColorStop(1, '#263936');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx,cy,TILE*.42,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle = 'rgba(207,255,235,.28)'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.restore();
+        } else if (cell === T.EMERALD) {
+          ctx.save(); ctx.translate(cx,cy); ctx.rotate(Math.sin(now/900+x+y)*.025);
+          ctx.shadowColor = '#39f5b0'; ctx.shadowBlur = 12 + pulse * 10;
+          const g = ctx.createLinearGradient(-10,-14,10,15);
+          g.addColorStop(0,'#b7ffe5'); g.addColorStop(.25,'#39f5b0'); g.addColorStop(1,'#07885e');
+          ctx.fillStyle = g;
+          ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(13,-5);ctx.lineTo(9,13);ctx.lineTo(-9,13);ctx.lineTo(-13,-5);ctx.closePath();ctx.fill();
+          ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.moveTo(-4,-10);ctx.lineTo(2,-6);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();
+          ctx.restore();
+        } else if (cell === T.DIAMOND) {
+          ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.PI/4);
+          ctx.shadowColor='#59d8ff';ctx.shadowBlur=14+pulse*8;
+          const g=ctx.createLinearGradient(-11,-11,12,12);g.addColorStop(0,'#e8fbff');g.addColorStop(.25,'#59d8ff');g.addColorStop(1,'#147ea4');
+          ctx.fillStyle=g;ctx.fillRect(-11,-11,22,22);
+          ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(-7,-7,7,7);ctx.restore();
+        } else if (cell === T.ACID) {
+          const g=ctx.createLinearGradient(px,py+6,px,py+TILE);g.addColorStop(0,'#59f28e');g.addColorStop(1,'#07552d');
+          ctx.fillStyle=g;ctx.fillRect(px,py+6,TILE,TILE-6);
+          ctx.fillStyle='rgba(196,255,216,.55)';
+          ctx.beginPath();ctx.moveTo(px,py+8+Math.sin(now/170+x)*2);
+          for(let i=0;i<=8;i++)ctx.lineTo(px+i*TILE/8,py+8+Math.sin(now/170+x+i)*2);
+          ctx.lineTo(px+TILE,py+13);ctx.lineTo(px,py+13);ctx.closePath();ctx.fill();
+        } else if (cell === T.DYNAMITE_ITEM) {
+          ctx.save();ctx.translate(cx,cy);ctx.rotate(-.35);
+          ctx.shadowColor='#ff4d4d';ctx.shadowBlur=10;ctx.fillStyle='#c93434';ctx.fillRect(-12,-6,24,12);
+          ctx.fillStyle='#f7d37a';ctx.fillRect(-7,-6,2,12);
+          ctx.strokeStyle='#ffd166';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,0);ctx.quadraticCurveTo(18,-8,15,-10);ctx.stroke();
+          ctx.restore();
+        } else if (cell === T.EXIT_CLOSED || cell === T.EXIT_OPEN) {
+          const open=cell===T.EXIT_OPEN;
+          ctx.save();ctx.shadowColor=open?'#ffd166':'#4b5e58';ctx.shadowBlur=open?16:0;
+          ctx.fillStyle=open?'#9c741e':'#263632';ctx.fillRect(px+4,py+4,TILE-8,TILE-8);
+          ctx.strokeStyle=open?'#ffe39a':'#70847d';ctx.lineWidth=2;ctx.strokeRect(px+8,py+8,TILE-16,TILE-16);
+          ctx.fillStyle=open?'#fff0ae':'#3e514b';ctx.fillRect(px+13,py+13,TILE-26,TILE-26);
+          ctx.fillStyle=open?'#ffd166':'#91a59e';ctx.fillRect(px+18,py+16,4,8);
+          ctx.restore();
+        } else if (cell === T.BUG) {
+          ctx.save();ctx.translate(cx,cy);ctx.shadowColor='#ff7b54';ctx.shadowBlur=10;
+          ctx.fillStyle='#d84d31';ctx.beginPath();ctx.ellipse(0,0,12,9,0,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#ff8d66';ctx.beginPath();ctx.ellipse(0,-7,8,5,0,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#ffb39a';ctx.lineWidth=1.6;const leg=Math.sin(now/70)*3;
+          for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(-9,i*6);ctx.lineTo(-15,i*6+leg);ctx.moveTo(9,i*6);ctx.lineTo(15,i*6-leg);ctx.stroke();}
+          ctx.fillStyle='#08100d';ctx.beginPath();ctx.arc(-3,-8,1.5,0,Math.PI*2);ctx.arc(3,-8,1.5,0,Math.PI*2);ctx.fill();
+          ctx.restore();
+        } else if (cell === T.EXPLOSION) {
+          ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=.82;
+          ctx.shadowColor='#ff8c42';ctx.shadowBlur=18;ctx.fillStyle=pulse>.5?'#ff7a32':'#ffd166';
+          ctx.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?10:20;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore();
+        }
+      }
+    }
+
+    // Active dynamites.
+    for (const d of state.dynamites) {
+      const px=d.x*TILE+TILE/2,py=d.y*TILE+TILE/2;
+      ctx.save();ctx.translate(px,py);ctx.shadowColor='#ff5d5d';ctx.shadowBlur=10;
+      ctx.fillStyle=d.timer%2===0?'#ff5252':'#fff';ctx.fillRect(-11,-5,22,10);
+      ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(14,-5,3+pulse*2,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+
+    // Modern miner character.
+    if (state.player.alive) {
+      const px=state.player.x*TILE+TILE/2,py=state.player.y*TILE+TILE/2;
+      ctx.save();ctx.translate(px,py);
+      ctx.shadowColor='rgba(57,245,176,.28)';ctx.shadowBlur=8;
+      ctx.fillStyle='#1e8a69';ctx.beginPath();ctx.roundRect(-12,-2,24,17,6);ctx.fill();
+      ctx.fillStyle='#d9a87a';ctx.beginPath();ctx.arc(0,-8,8,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#f1c453';ctx.beginPath();ctx.roundRect(-10,-14,20,7,4);ctx.fill();
+      ctx.fillStyle='#fff4c4';ctx.beginPath();ctx.arc(state.player.dir==='left'?-7:state.player.dir==='right'?7:0,-11,3,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#07120f';ctx.beginPath();ctx.arc(state.player.dir==='left'?-3:state.player.dir==='right'?3:0,-7,1.4,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+
+    // Particles.
+    for (let i=state.particles.length-1;i>=0;i--) {
+      const p=state.particles[i];p.x+=p.vx;p.y+=p.vy;p.life-=.04;
+      if(p.life<=0){state.particles.splice(i,1);continue}
+      ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=6;
+      ctx.fillRect(p.x-1.5,p.y-1.5,3,3);ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }
+  }
+
+  // Fő játékhurok
+  function loop(now) {
+    if (!state.paused && now - state.lastTick >= TICK_MS) {
+      state.lastTick = now;
+      stepSimulation();
+    }
+    render(now);
+    requestAnimationFrame(loop);
+  }
+
+  // Eseménykezelők
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(e.code)) {
+      e.preventDefault();
+    }
+
+    // Enter ugyanazt teszi, mint a képernyőn lévő fő gomb.
+    if (e.code === 'Enter' && state.mode !== 'playing') {
+      activateOverlayButton();
+      return;
+    }
+
+    // A lenyomott irány azonnal érvényesüljön, ne kelljen megvárni a következő tick-et.
+    const directionCodes = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'];
+    if (directionCodes.includes(e.code)) {
+      // Irányváltáskor az előző irány ne maradjon aktív, mert az megakadályozhatja a váltást.
+      for (const code of directionCodes) keys[code] = false;
+      keys[e.code] = true;
+      if (!e.repeat && state.mode === 'playing' && !state.paused) {
+        stepSimulation();
+        state.lastTick = performance.now();
+      }
+      return;
+    }
+
+    keys[e.code] = true;
+
+    if (e.code === 'KeyB') placeDynamite();
+    if (e.code === 'KeyR' && !state.paused) loadLevel(state.levelIdx, true);
+    if (e.code === 'KeyP' && state.mode === 'playing') {
+      state.paused = !state.paused;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  // Érintő / egérvezérlés
+  const dirMap = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+  document.querySelectorAll('.touch-pad button[data-dir]').forEach(btn => {
+    const code = dirMap[btn.dataset.dir];
+    const release = () => { keys[code] = false; };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture?.(e.pointerId); keys[code] = true; });
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+  });
+  window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
+
+  document.getElementById('touch-bomb').addEventListener('click', placeDynamite);
+
+  levelSelect.addEventListener('change', (e) => {
+    loadLevel(Number(e.target.value), true);
+    if (state.mode !== 'playing') hideOverlay();
+  });
+
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    loadLevel(state.levelIdx, true);
+    if (state.mode !== 'playing') hideOverlay();
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', (e) => {
+    if (state.mode !== 'playing') return;
+    state.paused = !state.paused;
+    e.target.textContent = state.paused ? '▶' : '⏸';
+  });
+
+  document.getElementById('btn-sound').addEventListener('click', (e) => {
+    sfx.enabled = !sfx.enabled;
+    e.target.textContent = sfx.enabled ? '🔊' : '🔇';
+  });
+
+  // Indítás
+  loadLevel(0, false);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
