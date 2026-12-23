@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Future Cop: LAPD</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050814'/%3E%3Cpath d='M10 42 22 12h20l12 30-22-9z' fill='%2300e5ff' stroke='%23ffb000' stroke-width='3'/%3E%3Ccircle cx='32' cy='29' r='7' fill='%23ff2d95'/%3E%3C/svg%3E">
@@ -24,14 +24,14 @@ button.sec:hover{box-shadow:0 0 22px #00e5ff88}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="ui"><div class="card">
-<button id="closeModal" title="Ablak bezárása (pálya bejárása)">X</button>
+<button id="closeModal" title="Close window (explore the map)">X</button>
 <h1 id="t">FUTURE COP: LAPD</h1><h2 id="st">Los Angeles, 2098</h2>
-<p id="tx">A Bűnháború tombol az éjszakai Los Angelesben! Te vagy az <b>X1-Alpha</b> pilótája. Semmisítsd meg a <b>3 generátort</b>, majd a megőrült <b>szuperszámítógép magját</b>!</p>
-<p><kbd>jobb klikk</kbd> navigáció · <kbd>W A S D</kbd> kézi mozgás · <kbd>egér</kbd> célzás<br><kbd>bal klikk</kbd> / <kbd>Space</kbd> lövés · <kbd>középső egérgomb</kbd> / <kbd>R</kbd> nehéz rakéta · <kbd>Shift</kbd> / <kbd>Tab</kbd> átalakítás<br><kbd>P</kbd> szünet · <kbd>Enter</kbd> indítás</p>
-<p style="font-size:13px;color:#94a3b8">Lépegető: nehézpáncélzat, külön forgó lövegtorony, rakétavető. Sikló: nagy sebesség, könnyebb páncél.</p>
+<p id="tx">The Crime War rages in nighttime Los Angeles! You are the pilot of the <b>X1-Alpha</b>. Destroy the <b>3 generators</b>, then the <b>core of the rogue supercomputer</b>!</p>
+<p><kbd>right click</kbd> navigate · <kbd>W A S D</kbd> manual movement · <kbd>mouse</kbd> aim<br><kbd>left click</kbd> / <kbd>Space</kbd> fire · <kbd>middle click</kbd> / <kbd>R</kbd> rocket · <kbd>Shift</kbd> / <kbd>Tab</kbd> transform<br><kbd>P</kbd> pause · <kbd>Enter</kbd> start</p>
+<p style="font-size:13px;color:#94a3b8">Walker: heavy armor, rotating turret, rocket launcher. Hovercraft: fast, lighter armor.</p>
 <div class="btn-row">
-  <button id="go">JÁTÉK INDÍTÁSA</button>
-  <button id="exploreBtn" class="sec" style="display:none">PÁLYA BEJÁRÁSA</button>
+  <button id="go">START GAME</button>
+  <button id="exploreBtn" class="sec" style="display:none">EXPLORE MAP</button>
 </div>
 </div></div>
 <script>
@@ -483,7 +483,7 @@ function start(){
     do{x=rnd(350,2250);y=rnd(200,1500);k++}while(!free(x,y,24)&&k<50);
     PK.push({x,y});
   }
-  say('Pusztítsd el a 3 energia-generátort!',3);
+  say('Destroy the 3 power generators!',3);
 }
 
 function say(s,t=2.5){msg=s;msgT=t}
@@ -492,10 +492,10 @@ function pause(){
   state='paused';ui.style.display='flex';
   closeModalBtn.style.display='none';
   exploreBtn.style.display='none';
-  document.getElementById('t').textContent='SZÜNET';
-  document.getElementById('st').textContent='Éjszakai őrjárat felfüggesztve';
-  document.getElementById('tx').textContent='Nyomd meg az Entert vagy a Folytatás gombot a visszatéréshez.';
-  document.getElementById('go').textContent='FOLYTATÁS';
+  document.getElementById('t').textContent='PAUSED';
+  document.getElementById('st').textContent='Night patrol suspended';
+  document.getElementById('tx').textContent='Press Enter or the Resume button to return.';
+  document.getElementById('go').textContent='RESUME';
   document.querySelectorAll('.card p')[1].style.display='none';
   document.querySelectorAll('.card p')[2].style.display='none';
 }
@@ -504,7 +504,7 @@ function resume(){
   state='play';ui.style.display='none';
   document.getElementById('t').textContent='FUTURE COP: LAPD';
   document.getElementById('st').textContent='NEON NIGHT EDITION – Los Angeles, 2098';
-  document.getElementById('go').textContent='JÁTÉK INDÍTÁSA';
+  document.getElementById('go').textContent='START GAME';
 }
 function toggle(){
   if(state!='play'&&state!='win')return;
@@ -512,7 +512,7 @@ function toggle(){
   wave(P.x,P.y,68,P.mech?'#00e5ff':'#ff2d95',.35);
   boom(P.x,P.y,14,['#ffffff','#00e5ff','#ff2d95']);
   snd(P.mech?180:480,.28,'sawtooth',.06);
-  say(P.mech?'X1-ALPHA: HARCI LÉPEGETŐ MÓD':'X1-ALPHA: NAGY SEBESSÉGŰ SIKLÓ',1.4);
+  say(P.mech?'X1-ALPHA: COMBAT WALKER MODE':'X1-ALPHA: HIGH-SPEED HOVERCRAFT',1.4);
 }
 function addPA(p){
   if(PA.length>=MAX_PA)PA.shift();
@@ -579,12 +579,12 @@ function dmg(e,d){
     shake=e.t=='boss'?1.1:.3;
     score+=TY[e.t][2];
     snd(75,.45,'sawtooth',.08);
-    if(e.t=='gen')say('Generátor megsemmisítve! Hátra: '+(gl()-1),2.5);
+    if(e.t=='gen')say('Generator destroyed! Remaining: '+(gl()-1),2.5);
     const wasBoss=e.t=='boss';
     E.splice(E.indexOf(e),1);
     if(wasBoss){end(true)}
     else if(Math.random()<.32)PK.push({x:e.x,y:e.y});
-    if(e.t=='gen'&&gl()==0)say('A mag pajzsa leállt! Támadd a szuperszámítógépet!',4);
+    if(e.t=='gen'&&gl()==0)say('The core shield is down! Attack the supercomputer!',4);
   }
 }
 function push(o,r){
@@ -615,14 +615,14 @@ function steerAvoid(x,y,vx,vy,r,dir){
 }
 
 function showEndModal(win){
-  document.getElementById('t').textContent=win?'KÜLDETÉS TELJESÍTVE':'X1-ALPHA MEGSEMMISÜLT';
-  document.getElementById('st').textContent='Végső pontszám: '+score;
+  document.getElementById('t').textContent=win?'MISSION ACCOMPLISHED':'X1-ALPHA DESTROYED';
+  document.getElementById('st').textContent='Final score: '+score;
   document.getElementById('tx').textContent=win
-    ?'A szuperszámítógép magja leállt, a rend helyreállt az éjszakai Los Angelesben!'
-    :'A páncélzat átszakadt. A bűnszindikátus átvette az irányítást az éjszaka felett…';
+    ?'The supercomputer core has shut down and order is restored in nighttime Los Angeles!'
+    :'Your armor has been breached. The crime syndicate has taken control of the night…';
   document.querySelector('.card p:nth-of-type(2)').style.display='none';
   document.querySelector('.card p:nth-of-type(3)').style.display='none';
-  document.getElementById('go').textContent='ÚJ JÁTÉK';
+  document.getElementById('go').textContent='NEW GAME';
   closeModalBtn.style.display=win?'block':'none';
   exploreBtn.style.display=win?'inline-block':'none';
   ui.style.display='flex';
@@ -631,7 +631,7 @@ function showEndModal(win){
 function hideWinModal(){
   if(state!=='win')return;
   ui.style.display='none';
-  say('Szabad bejárás mód · [M] gomb: új játék menü',3.2);
+  say('Free roam mode · [M] key: new game menu',3.2);
 }
 
 closeModalBtn.onclick=hideWinModal;
@@ -641,7 +641,7 @@ function end(win){
   state=win?'win':'dying';
   if(win){
     playWinSfx();
-    say('SZUPERSZÁMÍTÓGÉP MEGSEMMISÍTVE – GYŐZELEM!',2.2);
+    say('SUPERCOMPUTER DESTROYED – VICTORY!',2.2);
     if(winTimer)clearTimeout(winTimer);
     winTimer=setTimeout(()=>{
       if(state==='win')showEndModal(true);
@@ -656,7 +656,7 @@ function end(win){
     for(let i=0;i<4;i++)fireBurst(P.x,P.y,i*Math.PI/2,8);
     wave(P.x,P.y,170,'#ff2d95',.7);
     wave(P.x,P.y,95,'#ffd000',.4);
-    say('X1-ALPHA MEGSEMMISÜLT',3.65);
+    say('X1-ALPHA DESTROYED',3.65);
   }
 }
 
@@ -843,7 +843,7 @@ function update(dt){
       wave(PK[i].x,PK[i].y,45,'#4ade80',.3);
       PK.splice(i,1);
       snd(820,.22,'sine',.05);
-      say('+25 PÁNCÉL JAVÍTVA',1.1);
+      say('+25 ARMOR REPAIRED',1.1);
     }
   }
   for(let i=PA.length-1;i>=0;i--){
@@ -1245,16 +1245,16 @@ function hud(){
   rr(16,16,236,24,6,'#070d1c','#00e5ff',2);
   const hpCol=P.hp>40?'#00e5ff':P.hp>20?'#ffd000':'#ff2d95';
   if(P.hp>0)rr(20,20,Math.max(0,228*P.hp/100),16,4,hpCol,null);
-  txt('PÁNCÉL: '+Math.max(0,Math.ceil(P.hp))+'%',28,33,13,'left','#ffffff');
+  txt('ARMOR: '+Math.max(0,Math.ceil(P.hp))+'%',28,33,13,'left','#ffffff');
 
-  txt(P.mech?'MOD: HARCI LÉPEGETŐ [SHIFT]':'MOD: GYORS SIKLÓ [SHIFT]',16,60,15,'left','#00e5ff');
-  txt(P.rcd>0?'RAKÉTA TÖLTÉS: '+P.rcd.toFixed(1)+'s':'RAKÉTA: KÉSZ [R]',16,80,13,'left',P.rcd>0?'#ff2d95':'#ffd000');
+  txt(P.mech?'MODE: COMBAT WALKER [SHIFT]':'MODE: FAST HOVERCRAFT [SHIFT]',16,60,15,'left','#00e5ff');
+  txt(P.rcd>0?'ROCKET RELOAD: '+P.rcd.toFixed(1)+'s':'ROCKET: READY [R]',16,80,13,'left',P.rcd>0?'#ff2d95':'#ffd000');
 
-  txt('PONTSZÁM: '+score,W-18,34,20,'right','#ffd000');
+  txt('SCORE: '+score,W-18,34,20,'right','#ffd000');
   if(state==='win'){
-    txt('SZEKTOR TISZTA · [M] ÚJ JÁTÉK MENÜ',W/2,32,16,'center','#4ade80');
+    txt('SECTOR CLEAR · [M] NEW GAME MENU',W/2,32,16,'center','#4ade80');
   }else{
-    txt(gl()>0?'GENERÁTOROK HÁTRA: '+gl()+' / 3':'CÉLPONT: SZUPERSZÁMÍTÓGÉP MAGJA',W/2,32,16,'center','#ffffff');
+    txt(gl()>0?'GENERATORS LEFT: '+gl()+' / 3':'TARGET: SUPERCOMPUTER CORE',W/2,32,16,'center','#ffffff');
   }
   if(msgT>0)txt(msg,W/2,H*.2,24,'center','#ffd000');
 
@@ -1272,7 +1272,7 @@ document.getElementById('go').onclick=()=>{
   start();state='play';ui.style.display='none';
   document.getElementById('t').textContent='FUTURE COP: LAPD';
   document.getElementById('st').textContent='NEON NIGHT EDITION – Los Angeles, 2098';
-  document.getElementById('go').textContent='JÁTÉK INDÍTÁSA';
+  document.getElementById('go').textContent='START GAME';
 };
 
 let last=0;

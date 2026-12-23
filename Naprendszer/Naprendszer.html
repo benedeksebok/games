@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Naprendszer</title>
+<title>Solar System</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2303040d'/%3E%3Cellipse cx='32' cy='32' rx='25' ry='12' transform='rotate(-35 32 32)' fill='none' stroke='%235fd0ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ffd166'/%3E%3Ccircle cx='52' cy='21' r='3.5' fill='%235fd0ff'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#03040d;--panel:rgba(10,14,28,.74);--line:rgba(120,170,255,.18);--text:#e8f0ff;--muted:#93a5c8;--accent:#5fd0ff}
@@ -39,15 +39,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </head>
 <body>
 <canvas id="sky"></canvas><canvas id="scene"></canvas>
-<header class="ui panel"><h1>Naprendszer <span>· <select id="year" aria-label="Év kiválasztása"></select></span></h1><div class="sub">Görgővel vagy csippentéssel nagyíthatsz, húzással mozgathatod a nézetet. A keringés aktuális naptári napja a vezérlőpulton is látható.</div></header>
-<div class="ui panel legend"><b>Nagyítás</b><br>Görgő: nagyítás / kicsinyítés<br>Húzás: nézet mozgatása<br>Kettős koppintás vagy csippentés: nagyítás<br><br><b>Nézet</b><br>Távolságarányos vagy méret-összehasonlító megjelenítés.</div>
+<header class="ui panel"><h1>Solar System <span>· <select id="year" aria-label="Select year"></select></span></h1><div class="sub">Zoom with the scroll wheel or by pinching, and drag to move the view. The current calendar day of the orbit is also shown on the control panel.</div></header>
+<div class="ui panel legend"><b>Zoom</b><br>Scroll wheel: zoom in / out<br>Drag: move the view<br>Double tap or pinch: zoom<br><br><b>View</b><br>Distance-scaled or size-comparison display.</div>
 <div class="ui panel controls">
 <div class="control-row">
-<button id="mode" class="active">Távolságarányos</button>
-<div class="slider"><input id="time" type="range" min="0" max="364" value="0"><div class="date-nav"><button id="previous-day" type="button" aria-label="Előző nap">‹</button><span class="date" id="date">Aktuális dátum<small>1. keringési nap</small></span><button id="next-day" type="button" aria-label="Következő nap">›</button></div></div>
+<button id="mode" class="active">Distance scale</button>
+<div class="slider"><input id="time" type="range" min="0" max="364" value="0"><div class="date-nav"><button id="previous-day" type="button" aria-label="Previous day">‹</button><span class="date" id="date">Current date<small>Orbit day 1</small></span><button id="next-day" type="button" aria-label="Next day">›</button></div></div>
 </div>
 <div class="control-row">
-<button id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 3h3v10H4zM9 3h3v10H9z"></path></svg><span id="play-label">Szünet</span></button><button data-speed="1" class="active">1×</button><button data-speed="4">4×</button><button data-speed="16">16×</button>
+<button id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="play-icon" d="M4 3h3v10H4zM9 3h3v10H9z"></path></svg><span id="play-label">Pause</span></button><button data-speed="1" class="active">1×</button><button data-speed="4">4×</button><button data-speed="16">16×</button>
 <div class="zoom"><button id="zout">－</button><b id="zoomval">1.4×</b><button id="zin">＋</button></div>
 </div>
 </div>
@@ -62,14 +62,14 @@ const starWeights=[.12,.20,.30,.20,.12,.06];
 function randomStar(){const roll=Math.random();let total=0,color=starColors[2];for(let i=0;i<starWeights.length;i++){total+=starWeights[i];if(roll<total){color=starColors[i];break}}return{x:Math.random()*2.3-1.15,y:Math.random()*2.3-1.15,z:.05+Math.random()*.95,color,tw:2+Math.random()*5,phase:Math.random()*6.28}}
 const stars=Array.from({length:1200},randomStar);
 const planets=[
-{name:'Merkúr',a:38.7,e:.206,T:87.97,r:3.4,kind:'rock',facts:'A Naphoz legközelebbi bolygó; kráteres felszínű, légköre gyakorlatilag nincs.'},
-{name:'Vénusz',a:72.3,e:.007,T:224.7,r:6.0,kind:'venus',facts:'Sűrű üvegházhatású légkör és a Naprendszer legforróbb bolygófelszíne.'},
-{name:'Föld',a:100,e:.017,T:365.25,r:6.4,kind:'earth',facts:'Egyetlen ismert lakható bolygó; holdja a Hold.'},
-{name:'Mars',a:152.1,e:.093,T:686.98,r:4.2,kind:'mars',facts:'Vörös, poros felszínű bolygó; két kis holdja van.'},
-{name:'Jupiter',a:520.3,e:.048,T:4332.6,r:15.5,kind:'jupiter',facts:'Óriásbolygó, gyűrűrendszerrel és több mint 90 ismert holdjal.'},
-{name:'Szaturnusz',a:953.7,e:.054,T:10759,r:13.1,kind:'saturn',ring:true,facts:'Kiterjedt jégrészecske-gyűrűivel a Naprendszer egyik leglátványosabb bolygója.'},
-{name:'Uránusz',a:1918.9,e:.047,T:30688,r:9.2,kind:'uranus',facts:'Jégóriás, tengelye szinte a pályasíkjában fekszik.'},
-{name:'Neptunusz',a:3007,e:.009,T:60182,r:8.9,kind:'neptune',facts:'A Naprendszer legtávolabbi bolygója; erős szelek jellemzik.'}];
+{name:'Mercury',a:38.7,e:.206,T:87.97,r:3.4,kind:'rock',facts:'The closest planet to the Sun; it has a cratered surface and virtually no atmosphere.'},
+{name:'Venus',a:72.3,e:.007,T:224.7,r:6.0,kind:'venus',facts:'A dense greenhouse atmosphere and the hottest planetary surface in the Solar System.'},
+{name:'Earth',a:100,e:.017,T:365.25,r:6.4,kind:'earth',facts:'The only known habitable planet; its natural satellite is the Moon.'},
+{name:'Mars',a:152.1,e:.093,T:686.98,r:4.2,kind:'mars',facts:'A planet with a red, dusty surface; it has two small moons.'},
+{name:'Jupiter',a:520.3,e:.048,T:4332.6,r:15.5,kind:'jupiter',facts:'A giant planet with a ring system and more than 90 known moons.'},
+{name:'Saturn',a:953.7,e:.054,T:10759,r:13.1,kind:'saturn',ring:true,facts:'With its extensive rings of icy particles, it is one of the most spectacular planets in the Solar System.'},
+{name:'Uranus',a:1918.9,e:.047,T:30688,r:9.2,kind:'uranus',facts:'An ice giant whose axis lies almost in its orbital plane.'},
+{name:'Neptune',a:3007,e:.009,T:60182,r:8.9,kind:'neptune',facts:'The most distant planet in the Solar System, known for its strong winds.'}];
 /* Keplerian pályaelemek (JPL, 1800–2050): [a, a', e, e', I, I', L, L', ϖ, ϖ', Ω, Ω'] – érték J2000-re és változás/évszázad (AU, fok) */
 const ELEMENTS=[
 [0.38709927,0.00000037,0.20563593,0.00001906,7.00497902,-0.00594749,252.25032350,149472.67411175,77.45779628,0.16047689,48.33076593,-0.12534081],
@@ -84,16 +84,16 @@ planets.forEach((p,i)=>{p.el=ELEMENTS[i];p.phase=[.8,2.1,4.7,1.3,5.6,2.9,.4,3.8]
 const today=new Date();
 const initialDay=Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(today.getFullYear(),0,1))/864e5);
 let day=initialDay,playing=true,speed=1,mode='distance',zoom=1.4,minZoom=.45,maxZoom=14,view={x:0,y:0},mouse={x:-1,y:-1},hover=null,drag=null,pinch=null;
-const months=['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
+const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const yearSelect=document.getElementById('year'),timeInput=document.getElementById('time');
 let selectedYear=today.getFullYear();
 function daysInYear(year){return (Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/864e5}
-function dateLabel(d){const dt=new Date(Date.UTC(selectedYear,0,1)+Math.floor(d)*864e5);return `${dt.getUTCFullYear()}. ${months[dt.getUTCMonth()]} ${dt.getUTCDate()}.`}
+function dateLabel(d){const dt=new Date(Date.UTC(selectedYear,0,1)+Math.floor(d)*864e5);return `${months[dt.getUTCMonth()]} ${dt.getUTCDate()}, ${dt.getUTCFullYear()}`}
 function ensureYearOption(year){if(!yearSelect.querySelector(`option[value="${year}"]`)){const option=document.createElement('option');option.value=year;option.textContent=year;yearSelect.append(option);Array.from(yearSelect.options).sort((a,b)=>Number(a.value)-Number(b.value)).forEach(option=>yearSelect.append(option));}}
 for(let year=selectedYear-10;year<=selectedYear+100;year++)ensureYearOption(year);
 function baseScale(){return Math.min(W,H)*.44}
 function orbitRadius(p){return mode==='distance'?46+p.a/3007*baseScale():52+planets.indexOf(p)*Math.min(W,H)*.052}
-const REAL_R={'Merkúr':2439.7,'Vénusz':6051.8,'Föld':6371.0,'Mars':3389.5,'Jupiter':69911,'Szaturnusz':58232,'Uránusz':25362,'Neptunusz':24622};/* egyenlítői sugár, km */
+const REAL_R={'Mercury':2439.7,'Venus':6051.8,'Earth':6371.0,'Mars':3389.5,'Jupiter':69911,'Saturn':58232,'Uranus':25362,'Neptune':24622};/* egyenlítői sugár, km */
 function planetRadius(p){return mode==='distance'?Math.max(2.1,p.r*.42*zoom):Math.max(.9,REAL_R[p.name]/69911*20*zoom)}/* méret-nézet: a sugarak valódi aránya (Jupiter = 20 px/zoom) */
 const RAD=Math.PI/180;
 function julianDay(d){return Date.UTC(selectedYear,0,1)/864e5+2440587.5+d}
@@ -105,8 +105,8 @@ function pos(p){return posAt(p,day)}
 function screenPoint(wx,wy){return{x:W*.5+view.x+wx*zoom,y:H*.52+view.y+wy*zoom}}
 function worldPoint(px,py){return{x:(px-W*.5-view.x)/zoom,y:(py-H*.52-view.y)/zoom}}
 function updateZoomLabel(){document.getElementById('zoomval').textContent=zoom.toFixed(1)+'×'}
-function updateDate(){const el=document.getElementById('date');el.innerHTML=dateLabel(day)+'<small>'+(Math.floor(day)+1)+'. keringési nap</small>'}
-function updatePlayButton(){document.getElementById('play-icon').setAttribute('d',playing?'M4 3h3v10H4zM9 3h3v10H9z':'M5 3l8 5-8 5z');document.getElementById('play-label').textContent=playing?'Szünet':'Indítás'}
+function updateDate(){const el=document.getElementById('date');el.innerHTML=dateLabel(day)+'<small>Orbit day '+(Math.floor(day)+1)+'</small>'}
+function updatePlayButton(){document.getElementById('play-icon').setAttribute('d',playing?'M4 3h3v10H4zM9 3h3v10H9z':'M5 3l8 5-8 5z');document.getElementById('play-label').textContent=playing?'Pause':'Play'}
 function drawStars(t){
 sx.clearRect(0,0,W,H);
 sx.fillStyle='#030409';sx.fillRect(0,0,W,H);
@@ -210,7 +210,7 @@ updateDate();
 }
 document.getElementById('previous-day').onclick=()=>stepDay(-1);
 document.getElementById('next-day').onclick=()=>stepDay(1);
-document.getElementById('mode').onclick=e=>{mode=mode==='distance'?'size':'distance';e.target.textContent=mode==='distance'?'Távolságarányos':'Méret-összehasonlítás';e.target.classList.toggle('active',mode==='distance')};
+document.getElementById('mode').onclick=e=>{mode=mode==='distance'?'size':'distance';e.target.textContent=mode==='distance'?'Distance scale':'Size comparison';e.target.classList.toggle('active',mode==='distance')};
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(z=>z.classList.remove('active'));b.classList.add('active')});
 yearSelect.onchange=()=>{selectedYear=Number(yearSelect.value);timeInput.max=daysInYear(selectedYear)-1;day=Math.min(day,timeInput.max);timeInput.value=Math.floor(day);updateDate()};
 timeInput.oninput=e=>{day=+e.target.value;playing=false;updatePlayButton()};

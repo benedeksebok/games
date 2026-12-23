@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -27,13 +27,13 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#71839c;font-si
   <div class="stat"><small>BEST</small><strong id="best">000000</strong></div>
  </section>
  <div class="stage"><div class="canvas-wrap">
-  <canvas id="game" width="960" height="540" aria-label="Hunchback játékmező"></canvas>
-  <div class="overlay" id="overlay"><div class="modal"><div class="icon">🏰</div><h2 id="ovTitle">THE BELLS! THE BELLS!</h2><p id="ovText">Vezesd Quasimodót a várfalon át, kerüld el a veszélyeket <br>és érd el a harangtornyot, hogy megmentsd Esmeraldát!</p><button class="btn" id="startBtn">JÁTÉK INDÍTÁSA</button></div></div>
+  <canvas id="game" width="960" height="540" aria-label="Hunchback playfield"></canvas>
+  <div class="overlay" id="overlay"><div class="modal"><div class="icon">🏰</div><h2 id="ovTitle">THE BELLS! THE BELLS!</h2><p id="ovText">Guide Quasimodo across the castle wall, avoid the dangers <br>and reach the bell tower to save Esmeralda!</p><button class="btn" id="startBtn">START GAME</button></div></div>
  </div></div>
- <div class="below"><div class="tips"><span><b class="key">←</b><b class="key">→</b> Mozgás</span><span><b class="key">SPACE</b> Ugrás / Elengedés</span><span><b class="key">↓</b> Lehajolás</span><span><b class="key">P</b> Szünet</span></div><div class="actions"><button class="btn secondary" id="restartBtn">↻ Újrakezdés</button><button class="btn secondary" id="soundBtn">♫ Hang: be</button></div></div>
- <div class="mobile-controls"><button class="touch" data-key="left">◀</button><button class="touch" data-key="down">▼</button><button class="touch jump" data-key="jump">UGRÁS</button><button class="touch" data-key="right">▶</button></div>
+ <div class="below"><div class="tips"><span><b class="key">←</b><b class="key">→</b> Move</span><span><b class="key">SPACE</b> Jump / Let go</span><span><b class="key">↓</b> Duck</span><span><b class="key">P</b> Pause</span></div><div class="actions"><button class="btn secondary" id="restartBtn">↻ Restart</button><button class="btn secondary" id="soundBtn">♫ Sound: on</button></div></div>
+ <div class="mobile-controls"><button class="touch" data-key="left">◀</button><button class="touch" data-key="down">▼</button><button class="touch jump" data-key="jump">JUMP</button><button class="touch" data-key="right">▶</button></div>
 </main>
-<footer><span>INSPIRÁLTA: HUNCHBACK · 1983</span></footer>
+<footer><span>INSPIRED BY: HUNCHBACK · 1983</span></footer>
 </div>
 <script>
 (()=>{
@@ -82,8 +82,8 @@ function jump(){
   beep(300,.07);
  }
 }
-function loseLife(){if(player.inv>0)return;lives--;beep(120,.28,'sawtooth');for(let i=0;i<18;i++)particles.push({x:player.x+16,y:player.y+20,vx:rand(-4,4),vy:rand(-6,2),life:35,color:'#f5bd62'});if(lives<=0){state='over';showOverlay('VÉGE A JÁTÉKNAK','Quasimodo most nem jutott el Esmeraldához. Próbáld újra – a következő nekifutás sikerülhet!','ÚJ JÁTÉK')}else{makeLevel();player.inv=100;hud()}}
-function nextLevel(){score+=500+Math.max(0,1200-screenTime)*2;beep(880,.18);for(let i=0;i<28;i++)particles.push({x:850,y:250,vx:rand(-5,2),vy:rand(-6,5),life:45,color:'#f6d27e'});if(level===5){state='won';best=Math.max(best,score);localStorage.setItem('hunchbackBest',best);hud();showOverlay('ESMERALDA MEGMENEKÜLT!','Sikeresen végigjutottál a várfalakon! A harangok érted szólnak. Újra nekivághatsz egy gyorsabb körnek.','ÚJRAJÁTSZÁS');return}level++;makeLevel();hud()}
+function loseLife(){if(player.inv>0)return;lives--;beep(120,.28,'sawtooth');for(let i=0;i<18;i++)particles.push({x:player.x+16,y:player.y+20,vx:rand(-4,4),vy:rand(-6,2),life:35,color:'#f5bd62'});if(lives<=0){state='over';showOverlay('GAME OVER','Quasimodo did not reach Esmeralda this time. Try again – the next attempt may succeed!','NEW GAME')}else{makeLevel();player.inv=100;hud()}}
+function nextLevel(){score+=500+Math.max(0,1200-screenTime)*2;beep(880,.18);for(let i=0;i<28;i++)particles.push({x:850,y:250,vx:rand(-5,2),vy:rand(-6,5),life:45,color:'#f6d27e'});if(level===5){state='won';best=Math.max(best,score);localStorage.setItem('hunchbackBest',best);hud();showOverlay('ESMERALDA IS SAVED!','You made it across the castle walls! The bells toll for you. Ready for another, faster round?','PLAY AGAIN');return}level++;makeLevel();hud()}
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 function getRopeTip(o){
  let anchorX = o.x + o.w / 2;
@@ -282,11 +282,11 @@ function draw(){drawBackground();drawObstacles();drawGuard();drawBell();
  ctx.fillStyle='#a8b8cb';ctx.font='11px system-ui';ctx.fillText('RING THE BELL →',790,32);
 }
 function loop(){update();draw();requestAnimationFrame(loop)}
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true;if(k==='arrowdown'||k==='s')keys.down=true;if(k===' '||k==='arrowup'||k==='w'){if(!e.repeat)jump()}if(k==='p'&&state==='playing'){state='paused';showOverlay('SZÜNET','A játék megállt. Ha készen állsz, folytasd a várfalak meghódítását.','FOLYTATÁS')}});
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true;if(k==='arrowdown'||k==='s')keys.down=true;if(k===' '||k==='arrowup'||k==='w'){if(!e.repeat)jump()}if(k==='p'&&state==='playing'){state='paused';showOverlay('PAUSED','The game is paused. When you are ready, carry on conquering the castle walls.','RESUME')}});
 window.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat&&!$('overlay').classList.contains('hidden')&&document.activeElement!==$('startBtn')){$('startBtn').click()}});
 window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')keys.left=false;if(k==='arrowright'||k==='d')keys.right=false;if(k==='arrowdown'||k==='s')keys.down=false});
 $('startBtn').onclick=()=>{if(state==='paused'){state='playing';$('overlay').classList.add('hidden')}else start()};
-$('restartBtn').onclick=()=>start();$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='♫ Hang: '+(sound?'be':'ki');if(sound)beep()};
+$('restartBtn').onclick=()=>start();$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='♫ Sound: '+(sound?'on':'off');if(sound)beep()};
 document.querySelectorAll('.touch').forEach(b=>{let k=b.dataset.key;const down=e=>{e.preventDefault();if(k==='jump')jump();else keys[k]=true},up=e=>{e.preventDefault();if(k!=='jump')keys[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
 makeLevel();draw();loop();
 })();

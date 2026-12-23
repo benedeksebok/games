@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -110,7 +110,7 @@
       <button data-k="3">◀</button><span></span><button data-k="1">▶</button>
       <span></span><button data-k="2">▼</button><span></span>
     </div>
-    <button id="f">LÖVÉS</button>
+    <button id="f">FIRE</button>
   </div>
 
   <script>
@@ -136,7 +136,7 @@
       { n: 'Burwor',   col: '#00b4ff', glow: '#0077ff', sp: 1.95, cd: 3.8, pts: 100,  sides: 6, spike: 0 },
       { n: 'Garwor',   col: '#ffe600', glow: '#ffaa00', sp: 2.55, cd: 2.9, pts: 200,  sides: 4, spike: 1 },
       { n: 'Thorwor',  col: '#ff2d55', glow: '#ff0044', sp: 3.15, cd: 1.8, pts: 1000, sides: 5, spike: 1 },
-      { n: 'Varázsló', col: '#d946ef', glow: '#a855f7', sp: 0,    cd: 1.25,pts: 2500, sides: 8, spike: 1 }
+      { n: 'Wizard', col: '#d946ef', glow: '#a855f7', sp: 0,    cd: 1.25,pts: 2500, sides: 8, spike: 1 }
     ];
 
     // Hullámok összetétele [Burwor, Garwor, Thorwor]
@@ -452,7 +452,7 @@
       });
 
       S.phase = 'fight';
-      say('KÖR ' + S.wave, S.wave === 1 ? 'KÉSZÜLJ A HARCRA!' : 'GYORSABB SZÖRNYEK!', 1.8);
+      say('ROUND ' + S.wave, S.wave === 1 ? 'GET READY TO FIGHT!' : 'FASTER MONSTERS!', 1.8);
     }
 
     function spawnEnemy(ty) {
@@ -517,8 +517,8 @@
 
       if (Math.floor(pl.score / 10000) > prevBonus) {
         pl.lives++;
-        addFloat(x, y - 22, pl.name + ' EXTRA ÉLET!', '#39ff14');
-        say(pl.name + ' EXTRA ÉLET!', '+10.000 PONT BÓNUSZ', 1.6);
+        addFloat(x, y - 22, pl.name + ' EXTRA LIFE!', '#39ff14');
+        say(pl.name + ' EXTRA LIFE!', '+10,000 POINT BONUS', 1.6);
         playFanfare('extralife');
       }
 
@@ -595,13 +595,13 @@
       if (killerPl) {
         addScore(killerPl, 1000, x, y - 16, 'WORRIOR +1000!');
       } else {
-        addFloat(x, y - 10, pl.name + ' ELESETT!', '#ff2d55');
+        addFloat(x, y - 10, pl.name + ' IS DOWN!', '#ff2d55');
       }
 
       if (pl.lives <= 0) {
         pl.out = true;
         if (S.mode === 2 && players.some(other => !other.out)) {
-          say(pl.name + ' KIESETT!', 'A TÁRSAD MÉG HARCOL!', 1.8);
+          say(pl.name + ' IS OUT!', 'YOUR PARTNER IS STILL FIGHTING!', 1.8);
         }
       }
 
@@ -865,7 +865,7 @@
         S.timer = 9.5;
         const w = spawnEnemy(3);
         w.cd = 1.4;
-        say('A VARÁZSLÓ!', 'KAPDD EL, MIELŐTT ELMENEKÜL!', 2.2);
+        say('THE WIZARD!', 'CATCH IT BEFORE IT ESCAPES!', 2.2);
         playFanfare('wizard');
       } else if (S.phase === 'wizard') {
         S.timer -= dt;
@@ -877,7 +877,7 @@
               const [wx, wy] = getPos(w);
               burst(wx, wy, '#d946ef', 30, 180);
             }
-            say('A VARÁZSLÓ ELMENEKÜLT!', '', 1.4);
+            say('THE WIZARD ESCAPED!', '', 1.4);
           }
           en = [];
           S.phase = 'next';
@@ -1334,12 +1334,12 @@
       const p1ScoreStr = p1 ? String(p1.score).padStart(6, '0') : '000000';
       drawText('P1  ' + p1ScoreStr, OX, 34, 18, '#ffb703', 'left', 14);
 
-      drawText(`WIZARD OF WOR  ·  KÖR ${S.wave}`, W / 2, 33, 17, '#ff2bd6', 'center', 14);
+      drawText(`WIZARD OF WOR  ·  ROUND ${S.wave}`, W / 2, 33, 17, '#ff2bd6', 'center', 14);
 
       if (S.mode === 2 && p2) {
         drawText(String(p2.score).padStart(6, '0') + '  P2', W - OX, 34, 18, '#00f0ff', 'right', 14);
       } else {
-        drawText('REKORD ' + String(S.hi).padStart(6, '0'), W - OX, 34, 16, '#c77dff', 'right', 12);
+        drawText('HIGH SCORE ' + String(S.hi).padStart(6, '0'), W - OX, 34, 16, '#c77dff', 'right', 12);
       }
 
       // Alsó sáv: P1 életek (balra) | Taktikai Radar (középen) | P2 életek & Rekord (jobbra)
@@ -1347,34 +1347,34 @@
 
       // P1 maradék életek ikonokkal
       if (p1) {
-        drawText('P1 ÉLETEK', OX, hudBottomY + 18, 12, '#ffb703', 'left', 8);
+        drawText('P1 LIVES', OX, hudBottomY + 18, 12, '#ffb703', 'left', 8);
         if (p1.out) {
-          drawText('KIESETT', OX, hudBottomY + 46, 15, '#ff2d55', 'left', 10);
+          drawText('OUT', OX, hudBottomY + 46, 15, '#ff2d55', 'left', 10);
         } else {
           const rem1 = Math.max(0, p1.lives - (S.state === 'play' && p1.dead ? 0 : 1));
           for (let i = 0; i < rem1; i++) {
             drawWorrior(OX + 16 + i * 36, hudBottomY + 44, 0, '#ffb703', '#ffe600', '#b45309', 11);
           }
-          if (rem1 === 0) drawText('UTOLSÓ ÉLET!', OX, hudBottomY + 46, 12, '#ffe600', 'left', 8);
+          if (rem1 === 0) drawText('LAST LIFE!', OX, hudBottomY + 46, 12, '#ffe600', 'left', 8);
         }
       }
 
       // P2 maradék életek vagy Rekord jobbra
       if (S.mode === 2 && p2) {
-        drawText('P2 ÉLETEK', W - OX, hudBottomY + 18, 12, '#00f0ff', 'right', 8);
+        drawText('P2 LIVES', W - OX, hudBottomY + 18, 12, '#00f0ff', 'right', 8);
         if (p2.out) {
-          drawText('KIESETT', W - OX, hudBottomY + 46, 15, '#ff2d55', 'right', 10);
+          drawText('OUT', W - OX, hudBottomY + 46, 15, '#ff2d55', 'right', 10);
         } else {
           const rem2 = Math.max(0, p2.lives - (S.state === 'play' && p2.dead ? 0 : 1));
           for (let i = 0; i < rem2; i++) {
             drawWorrior(W - OX - 16 - i * 36, hudBottomY + 44, 0, '#00f0ff', '#39ff14', '#0369a1', 11);
           }
-          if (rem2 === 0) drawText('UTOLSÓ ÉLET!', W - OX, hudBottomY + 46, 12, '#39ff14', 'right', 8);
+          if (rem2 === 0) drawText('LAST LIFE!', W - OX, hudBottomY + 46, 12, '#39ff14', 'right', 8);
         }
-        drawText('REKORD: ' + String(S.hi).padStart(6, '0'), W - OX, hudBottomY + 72, 11, '#c77dff', 'right', 8);
+        drawText('HIGH SCORE: ' + String(S.hi).padStart(6, '0'), W - OX, hudBottomY + 72, 11, '#c77dff', 'right', 8);
       } else {
-        drawText(S.muted ? 'HANG: KI (M)' : 'HANG: BE (M)', W - OX, hudBottomY + 22, 12, '#94a3b8', 'right', 6);
-        drawText('1 JÁTÉKOS MÓD', W - OX, hudBottomY + 46, 12, '#00f0ff', 'right', 8);
+        drawText(S.muted ? 'SOUND: OFF (M)' : 'SOUND: ON (M)', W - OX, hudBottomY + 22, 12, '#94a3b8', 'right', 6);
+        drawText('1 PLAYER MODE', W - OX, hudBottomY + 46, 12, '#00f0ff', 'right', 8);
       }
 
       // Középső élő taktikai radar (14x8 arányú minitérkép falakkal, szörnyekkel és játékosokkal)
@@ -1476,10 +1476,10 @@
           ctx.fill();
           ctx.stroke();
           drawWorrior(165, 248, 1, '#ffb703', '#ffe600', '#b45309', 20, tm / 180, 0, 0, tm);
-          drawText('1. JÁTÉKOS (ARANY)', 215, 236, 17, '#ffb703', 'left', 10);
-          drawText('MOZGÁS:  W  A  S  D', 215, 268, 14, '#e8f6ff', 'left', 4);
-          drawText('LÖVÉS:   F  /  TAB  /  BAL SHIFT', 215, 296, 13, '#ffe600', 'left', 6);
-          drawText('INDULÁS: BAL ALSÓ BÁZIS', 215, 326, 12, '#94a3b8', 'left', 0);
+          drawText('PLAYER 1 (GOLD)', 215, 236, 17, '#ffb703', 'left', 10);
+          drawText('MOVE:  W  A  S  D', 215, 268, 14, '#e8f6ff', 'left', 4);
+          drawText('FIRE:   F  /  TAB  /  LEFT SHIFT', 215, 296, 13, '#ffe600', 'left', 6);
+          drawText('START: BOTTOM LEFT BASE', 215, 326, 12, '#94a3b8', 'left', 0);
 
           // P2 Kártya (Jobb)
           ctx.fillStyle = 'rgba(0, 240, 255, 0.08)';
@@ -1489,10 +1489,10 @@
           ctx.roundRect(565, 195, 405, 155, 14);
           ctx.fill();
           ctx.stroke();
-          drawText('2. JÁTÉKOS (CIÁN)', 600, 236, 17, '#00f0ff', 'left', 10);
-          drawText('MOZGÁS:  NYÍLBILLENTYŰK', 600, 268, 14, '#e8f6ff', 'left', 4);
-          drawText('LÖVÉS:   ENTER  /  SPACE  /  JOBB CTRL', 600, 296, 11, '#39ff14', 'left', 6);
-          drawText('INDULÁS: JOBB ALSÓ BÁZIS', 600, 326, 12, '#94a3b8', 'left', 0);
+          drawText('PLAYER 2 (CYAN)', 600, 236, 17, '#00f0ff', 'left', 10);
+          drawText('MOVE:  ARROW KEYS', 600, 268, 14, '#e8f6ff', 'left', 4);
+          drawText('FIRE:   ENTER  /  SPACE  /  RIGHT CTRL', 600, 296, 11, '#39ff14', 'left', 6);
+          drawText('START: BOTTOM RIGHT BASE', 600, 326, 12, '#94a3b8', 'left', 0);
           drawWorrior(915, 248, 3, '#00f0ff', '#39ff14', '#0369a1', 20, tm / 180, 0, 0, tm);
 
           // Interaktív Beállítások a főmenüben (1-es, 2-es gomb vagy kattintás)
@@ -1505,7 +1505,7 @@
           ctx.fill();
           ctx.stroke();
           drawText(
-            `[1] MÓD: ${S.mode === 2 ? '2 JÁTÉKOS (2P)' : '1 JÁTÉKOS (1P)'}`,
+            `[1] MODE: ${S.mode === 2 ? '2 PLAYERS (2P)' : '1 PLAYER (1P)'}`,
             365, optY, 15, S.mode === 2 ? '#00f0ff' : '#ffb703', 'center', 8
           );
 
@@ -1517,13 +1517,13 @@
           ctx.fill();
           ctx.stroke();
           drawText(
-            `[2] BARÁTI TŰZ: ${S.ff ? 'BE (PvP)' : 'KI (CO-OP)'}`,
+            `[2] FRIENDLY FIRE: ${S.ff ? 'ON (PvP)' : 'OFF (CO-OP)'}`,
             715, optY, 15, S.ff ? '#ff2d55' : '#39ff14', 'center', 8
           );
 
           // Szörny pontértékek
           drawText(
-            'BURWOR 100   ·   GARWOR 200 (LÁTHATATLAN)   ·   THORWOR 1000   ·   VARÁZSLÓ 2500',
+            'BURWOR 100   ·   GARWOR 200 (INVISIBLE)   ·   THORWOR 1000   ·   WIZARD 2500',
             W / 2, 466, 13, '#ffe600', 'center', 8
           );
 
@@ -1539,34 +1539,34 @@
           glow('transparent', 0);
 
           if (blink) {
-            drawText('ENTER / SPACE — JÁTÉK INDÍTÁSA', W / 2, 540, 19, '#39ff14', 'center', 14);
+            drawText('ENTER / SPACE — START GAME', W / 2, 540, 19, '#39ff14', 'center', 14);
           }
 
-          drawText('TIPP: AZ 1-ES ÉS 2-ES GOMBBAL VAGY KATTINTÁSSAL VÁLTHATSZ MÓDOT  ·  [M] NÉMÍTÁS', W / 2, 610, 12, '#94a3b8', 'center', 0);
+          drawText('TIP: PRESS 1 OR 2, OR CLICK, TO CHANGE MODES  ·  [M] MUTE', W / 2, 610, 12, '#94a3b8', 'center', 0);
 
         } else if (S.state === 'over') {
-          drawText('JÁTÉK VÉGE', W / 2, 175, 64, '#ff2d55', 'center', 24);
-          drawText(`ELÉRT KÖR: ${S.wave}`, W / 2, 230, 22, '#ffe600', 'center', 12);
+          drawText('GAME OVER', W / 2, 175, 64, '#ff2d55', 'center', 24);
+          drawText(`ROUND REACHED: ${S.wave}`, W / 2, 230, 22, '#ffe600', 'center', 12);
 
           // Végeredmény kártyák
           if (p1) {
-            drawText(`1. JÁTÉKOS PONTSZÁM:  ${p1.score}`, W / 2, 300, 26, '#ffb703', 'center', 14);
+            drawText(`PLAYER 1 SCORE:  ${p1.score}`, W / 2, 300, 26, '#ffb703', 'center', 14);
           }
           if (S.mode === 2 && p2) {
-            drawText(`2. JÁTÉKOS PONTSZÁM:  ${p2.score}`, W / 2, 350, 26, '#00f0ff', 'center', 14);
+            drawText(`PLAYER 2 SCORE:  ${p2.score}`, W / 2, 350, 26, '#00f0ff', 'center', 14);
 
             // Győztes kiemelése
-            let resTxt = 'DÖNTETLEN HARCOSOK!';
+            let resTxt = 'THE WARRIORS ARE TIED!';
             let resCol = '#e8f6ff';
-            if (p1.score > p2.score) { resTxt = '1. JÁTÉKOS (ARANY) NYERT!'; resCol = '#ffb703'; }
-            else if (p2.score > p1.score) { resTxt = '2. JÁTÉKOS (CIÁN) NYERT!'; resCol = '#00f0ff'; }
+            if (p1.score > p2.score) { resTxt = 'PLAYER 1 (GOLD) WINS!'; resCol = '#ffb703'; }
+            else if (p2.score > p1.score) { resTxt = 'PLAYER 2 (CYAN) WINS!'; resCol = '#00f0ff'; }
             drawText(resTxt, W / 2, 412, 24, resCol, 'center', 16);
           }
 
-          drawText(`REKORD: ${S.hi}`, W / 2, 468, 18, '#c77dff', 'center', 10);
+          drawText(`HIGH SCORE: ${S.hi}`, W / 2, 468, 18, '#c77dff', 'center', 10);
 
           if (blink) {
-            drawText('NYOMJ ENTERT AZ ÚJ JÁTÉKHOZ  ·  [ESC] FŐMENÜ', W / 2, 545, 19, '#39ff14', 'center', 14);
+            drawText('PRESS ENTER FOR A NEW GAME  ·  [ESC] MAIN MENU', W / 2, 545, 19, '#39ff14', 'center', 14);
           }
         }
       }

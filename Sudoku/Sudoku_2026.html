@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -105,27 +105,27 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
   <div class="top">
     <div class="head">
       <h1>Sudoku</h1>
-      <div class="stats"><span id="timer" aria-label="Eltelt idő">00:00</span><span class="dots" id="dots" role="img"></span></div>
+      <div class="stats"><span id="timer" aria-label="Elapsed time">00:00</span><span class="dots" id="dots" role="img"></span></div>
     </div>
-    <div class="seg" id="diff" role="group" aria-label="Nehézség">
-      <button data-d="easy">Könnyű</button><button data-d="medium">Közepes</button><button data-d="hard">Nehéz</button>
+    <div class="seg" id="diff" role="group" aria-label="Difficulty">
+      <button data-d="easy">Easy</button><button data-d="medium">Medium</button><button data-d="hard">Hard</button>
     </div>
   </div>
 
   <div class="stage">
-    <div class="board" id="board" role="grid" aria-label="Sudoku tábla"></div>
+    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
     <div class="overlay" id="ov" role="alertdialog" aria-labelledby="ovt">
-      <div><h2 id="ovt"></h2><p id="ovp"></p><button class="btn primary" id="ovb">Új játék</button></div>
+      <div><h2 id="ovt"></h2><p id="ovp"></p><button class="btn primary" id="ovb">New game</button></div>
     </div>
   </div>
 
   <div class="controls">
     <div class="pad" id="pad"></div>
     <div class="tools">
-      <button class="btn" id="pencil" aria-pressed="false">Jegyzet</button>
-      <button class="btn" id="erase">Törlés</button>
-      <button class="btn" id="check">Ellenőrzés</button>
-      <button class="btn primary" id="new">Új játék</button>
+      <button class="btn" id="pencil" aria-pressed="false">Notes</button>
+      <button class="btn" id="erase">Erase</button>
+      <button class="btn" id="check">Check</button>
+      <button class="btn primary" id="new">New game</button>
     </div>
   </div>
 </main>
@@ -162,7 +162,7 @@ const rel=(i,j)=>{const r=i/9|0,c=i%9,a=j/9|0,b=j%9;return r===a||c===b||((r/3|0
 function build(){
   const b=$('board');
   for(let i=0;i<81;i++){const el=document.createElement('div');el.setAttribute('role','gridcell');el.onclick=()=>select(i);b.appendChild(el);cells.push(el)}
-  for(const n of N9){const bt=document.createElement('button');bt.dataset.n=n;bt.innerHTML=`<span>${n}</span><small></small>`;bt.setAttribute('aria-label','Szám: '+n);$('pad').appendChild(bt);nums.push(bt)}
+  for(const n of N9){const bt=document.createElement('button');bt.dataset.n=n;bt.innerHTML=`<span>${n}</span><small></small>`;bt.setAttribute('aria-label','Number: '+n);$('pad').appendChild(bt);nums.push(bt)}
 }
 function render(){
   const sv=sel>=0?board[sel]:0;
@@ -176,12 +176,12 @@ function render(){
     el.className=cls;
     const h=v?String(v):hasN?N9.map(n=>`<i>${notes[i].has(n)?n:''}</i>`).join(''):'';
     if(el._h!==h){el.innerHTML=h;el._h=h}
-    el.setAttribute('aria-label',`Sor ${r+1}, oszlop ${c+1}, ${v?'érték '+v:'üres'}`);
+    el.setAttribute('aria-label',`Row ${r+1}, column ${c+1}, ${v?'value '+v:'empty'}`);
   });
   const cnt=Array(10).fill(0);board.forEach((v,i)=>{if(v&&v===sol[i])cnt[v]++});
   nums.forEach(b=>{const left=9-cnt[+b.dataset.n];b.querySelector('small').textContent=left||'';b.disabled=left===0||over});
   $('dots').innerHTML=Array.from({length:MAX},(_,k)=>`<i class="${k<mistakes?'on':''}"></i>`).join('');
-  $('dots').setAttribute('aria-label',`Hibák: ${mistakes}/${MAX}`);
+  $('dots').setAttribute('aria-label',`Mistakes: ${mistakes}/${MAX}`);
 }
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2200)}
 const fmt=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
@@ -215,8 +215,8 @@ function erase(){
 }
 function end(won){
   over=true;clearInterval(timer);render();
-  $('ovt').textContent=won?'Kész!':'Vége a játéknak';
-  $('ovp').textContent=won?`Megoldottad ${fmt(seconds)} alatt, ${mistakes} hibával.`:`Elérted a ${MAX} hibát.`;
+  $('ovt').textContent=won?'Solved!':'Game over';
+  $('ovp').textContent=won?`You solved it in ${fmt(seconds)} with ${mistakes} mistake${mistakes===1?'':'s'}.`:`You reached ${MAX} mistakes.`;
   $('ov').classList.add('show');$('ovb').focus();
 }
 function newGame(d=diff){
@@ -232,7 +232,7 @@ $('pad').onclick=e=>{const b=e.target.closest('button');if(b)put(+b.dataset.n)};
 const togglePencil=()=>{pencil=!pencil;$('pencil').setAttribute('aria-pressed',pencil)};
 $('pencil').onclick=togglePencil;
 $('erase').onclick=erase;
-$('check').onclick=()=>{if(over)return;const w=board.filter((v,i)=>v&&v!==sol[i]).length;toast(w?`${w} hibás szám van a táblán.`:'Eddig minden helyes.')};
+$('check').onclick=()=>{if(over)return;const w=board.filter((v,i)=>v&&v!==sol[i]).length;toast(w?`${w} wrong number${w===1?'':'s'} on the board.`:'Everything is correct so far.')};
 $('new').onclick=()=>newGame();
 $('ovb').onclick=()=>newGame();
 document.addEventListener('visibilitychange',run);

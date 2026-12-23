@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -62,16 +62,16 @@
 <div id="globe"></div>
 <div id="hud"><h1>Globe</h1><div id="clock"></div></div>
 <div id="tip"></div>
-<aside id="card"><button id="x" aria-label="Bezár">×</button>
+<aside id="card"><button id="x" aria-label="Close">×</button>
   <div class="hero"><img id="photo" alt=""><img id="flag" alt=""></div>
   <div class="body"><h2 id="name"></h2><div class="sub" id="region"></div><div id="txt"></div>
-  <div class="stats" id="stats"></div><a id="link" target="_blank" rel="noopener">Tovább a Wikipédiára ↗</a></div>
+  <div class="stats" id="stats"></div><a id="link" target="_blank" rel="noopener">Read more on Wikipedia ↗</a></div>
 </aside>
 <div id="ctl">
-  <div class="row"><label>Nagyítás</label><div class="zoom"><button id="zoomOut" aria-label="Kicsinyítés">−</button><button id="zoomIn" aria-label="Nagyítás">+</button></div></div>
-  <div class="row"><label>Térkép</label><div class="seg"><button id="bSat" class="on">Műhold</button><button id="bVec">Vektor</button></div></div>
-  <div class="row"><label>Országnevek</label><button id="swLb" class="sw" aria-label="Országnevek"></button></div>
-  <div class="row"><label>Napszak szerinti fény</label><button id="swDN" class="sw on" aria-label="Napszak-megvilágítás"></button></div>
+  <div class="row"><label>Zoom</label><div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></div></div>
+  <div class="row"><label>Map</label><div class="seg"><button id="bSat" class="on">Satellite</button><button id="bVec">Vector</button></div></div>
+  <div class="row"><label>Country names</label><button id="swLb" class="sw" aria-label="Country names"></button></div>
+  <div class="row"><label>Day/night lighting</label><button id="swDN" class="sw on" aria-label="Day/night lighting"></button></div>
 </div>
 <div id="err"></div>
 
@@ -287,7 +287,7 @@ fetch(DATA).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(
   labelsAll=j.features.map(f=>labelGeom(f,nameOf(f)));
   applyTex();
   refreshLabels(true);
-}).catch(e=>{console.error(e);$('err').textContent='Az országhatárok betöltése nem sikerült – internetkapcsolat szükséges.';}).finally(assetReady);
+}).catch(e=>{console.error(e);$('err').textContent='Could not load the country borders – an internet connection is required.';}).finally(assetReady);
 
 /* ---------- Valós idejű Nap-állás + óra (korábban a subsolar()/toVec() sosem lett használva) ---------- */
 function updateSun(){
@@ -307,44 +307,33 @@ const wikiCache=new Map();
 async function wiki(d){
   const p=d.properties, en=FIX[p.ADMIN]||p.ADMIN;
   if(wikiCache.has(en)) return wikiCache.get(en);
-  let out=null;
-  try{
-    const l=await(await fetch(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(en)}&prop=langlinks&lllang=hu&redirects=1&format=json&origin=*`)).json();
-    const pg=Object.values(l.query.pages)[0], hu=pg.langlinks&&pg.langlinks[0]['*'];
-    if(hu){const r=await fetch(`https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hu)}`);
-      if(r.ok){const j=await r.json(); if(j.type!=='disambiguation') out={...j,lang:'hu'};}}
-  }catch(e){}
-  if(!out){
-    const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(en)}`);
-    if(!r.ok) throw new Error(r.status);
-    out={...await r.json(),lang:'en'};
-  }
+  const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(en)}`);
+  if(!r.ok) throw new Error(r.status);
+  const out=await r.json();
   wikiCache.set(en,out); return out;
 }
-const fmt=n=>n?Number(n).toLocaleString('hu-HU'):'–';
-const HUCONT={'Europe':'Európa','Asia':'Ázsia','Africa':'Afrika','North America':'Észak-Amerika','South America':'Dél-Amerika','Oceania':'Óceánia','Seven seas (open ocean)':'Óceán'};
+const fmt=n=>n?Number(n).toLocaleString('en-US'):'–';
 
 async function showCountry(d){
   const my=++token, p=d.properties, c=center(d);
   wake();
   ctl.autoRotate=false;
   globe.pointOfView({lat:c.lat,lng:c.lng,altitude:Math.min(2.6,Math.max(0.9,c.span/28+0.7))},1200);
-  $('name').textContent=p.ADMIN; $('region').textContent=(HUCONT[p.CONTINENT]||p.CONTINENT)+' · '+(p.SUBREGION||'');
+  $('name').textContent=p.ADMIN; $('region').textContent=p.CONTINENT+' · '+(p.SUBREGION||'');
   $('txt').innerHTML='<div class="load"></div><div class="load"></div><div class="load" style="width:70%"></div>';
   const iso=(p.ISO_A2&&p.ISO_A2!=='-99'?p.ISO_A2:p.ISO_A2_EH||'').toLowerCase();
   const fl=$('flag'); fl.style.display=iso&&iso!=='-99'?'block':'none'; if(iso&&iso!=='-99') fl.src=`https://flagcdn.com/h60/${iso}.png`; else fl.removeAttribute('src'); fl.onerror=()=>fl.style.display='none';
   $('photo').removeAttribute('src'); $('link').removeAttribute('href');
-  $('stats').innerHTML=[['Népesség',fmt(p.POP_EST)],['GDP (M USD)',fmt(p.GDP_MD||p.GDP_MD_EST)],['Gazdaság',(p.ECONOMY||'–').replace(/^\d+\. /,'')],['Jövedelmi csoport',(p.INCOME_GRP||'–').replace(/^\d+\. /,'')]]
+  $('stats').innerHTML=[['Population',fmt(p.POP_EST)],['GDP (M USD)',fmt(p.GDP_MD||p.GDP_MD_EST)],['Economy',(p.ECONOMY||'–').replace(/^\d+\. /,'')],['Income group',(p.INCOME_GRP||'–').replace(/^\d+\. /,'')]]
     .map(([k,v])=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
   $('card').classList.add('open');
   try{
     const w=await wiki(d); if(my!==token) return;
     $('name').textContent=w.title||p.ADMIN;
-    $('txt').innerHTML='<p></p>'; $('txt').firstChild.textContent=w.extract||'Nincs elérhető összefoglaló.';
-    if(w.lang!=='hu') $('txt').firstChild.textContent+=' (angol Wikipédia)';
+    $('txt').innerHTML='<p></p>'; $('txt').firstChild.textContent=w.extract||'No summary available.';
     const im=w.thumbnail||w.originalimage; if(im) $('photo').src=im.source;
     $('link').href=w.content_urls?w.content_urls.desktop.page:'https://wikipedia.org';
-  }catch(e){ if(my===token){ $('txt').innerHTML='<p>A Wikipédia-adatok nem érhetők el (internetkapcsolat szükséges).</p>'; $('link').href='https://hu.wikipedia.org/wiki/Special:Search?search='+encodeURIComponent(p.ADMIN); } }
+  }catch(e){ if(my===token){ $('txt').innerHTML='<p>Wikipedia data is unavailable (an internet connection is required).</p>'; $('link').href='https://en.wikipedia.org/wiki/Special:Search?search='+encodeURIComponent(p.ADMIN); } }
 }
 $('x').onclick=()=>{token++;$('card').classList.remove('open');};
 </script>

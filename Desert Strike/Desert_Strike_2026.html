@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Desert Strike</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236b3f1e'/%3E%3Ccircle cx='47' cy='17' r='8' fill='%23ffb347'/%3E%3Cpath d='M0 47q17-12 32 0t32 0v17H0z' fill='%23c47a32'/%3E%3Cpath d='M15 31h25l7 4h-9l-5 5h-5l2-5H19l-5 3h-5l6-6zm9-4h13v2H24zm8-4h2v4h-2z' fill='%23f6e7cf'/%3E%3C/svg%3E">
@@ -19,10 +19,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #lv{display:flex;gap:8px;margin-bottom:14px}.s{font-size:16px;padding:8px 18px;background:rgba(255,255,255,.12);color:var(--ink)}.s.on{background:var(--amb);color:#2a1408}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="ov"><div class="card"><h1 id="t">Sivatagi csapás</h1>
-<p id="d">Pusztítsd el mind a négy radarállomást és szedd fel a három eltűnt katonát, mielőtt kifogy az üzemanyagod.</p>
-<div class="k"><kbd>WASD</kbd>/<kbd>nyilak</kbd> mozgás · <kbd>Szóköz</kbd> gépágyú · <kbd>Z</kbd> Hydra rakéta · <kbd>X</kbd> Hellfire (célkövető)<br>Egér: <kbd>jobb gomb</kbd> nyomva tartva és húzva irányítod a helikoptert (minél messzebb húzod, annál gyorsabb), <kbd>bal gomb</kbd> lövés · <kbd>Enter</kbd> indítás · <kbd>1</kbd>–<kbd>3</kbd> pályaválasztás<br>A ládák és katonák felett átrepülve felveheted őket.</div>
-<div id="lv"><button class="s" data-l="0">Sivatag</button><button class="s" data-l="1">Dzsungel</button><button class="s" data-l="2">Havas táj</button></div><button id="go">Indulás</button></div></div>
+<div id="ov"><div class="card"><h1 id="t">Desert Strike</h1>
+<p id="d">Destroy all four radar stations and pick up the three missing soldiers before you run out of fuel.</p>
+<div class="k"><kbd>WASD</kbd>/<kbd>arrows</kbd> move · <kbd>Space</kbd> machine gun · <kbd>Z</kbd> Hydra rocket · <kbd>X</kbd> Hellfire (homing)<br>Mouse: hold the <kbd>right button</kbd> and drag to steer the helicopter (the farther you drag, the faster it flies), <kbd>left button</kbd> fire · <kbd>Enter</kbd> start · <kbd>1</kbd>–<kbd>3</kbd> choose level<br>Fly over crates and soldiers to pick them up.</div>
+<div id="lv"><button class="s" data-l="0">Desert</button><button class="s" data-l="1">Jungle</button><button class="s" data-l="2">Snowfield</button></div><button id="go">Start</button></div></div>
 <script>
 const C=document.getElementById('c'),X=C.getContext('2d'),S=3000,T=60,K={};
 let W,H,ox=0,oy=0,shake=0,state='menu',G,cam={x:0,y:0},seed=11,vg;
@@ -100,9 +100,9 @@ function boom(x,y,r,dmg,own){snd('boom',sv(x,y)*Math.min(1,.5+r/100));
  if(own)for(const e of G.en)if(!e.dead&&Math.hypot(e.x-x,e.y-y)<r+e.r)hurt(e,dmg);
  else if(dp<r+20)hurtP(dmg);
 }
-function hurt(e,d){e.hp-=d;if(e.hp<=0&&!e.dead){e.dead=1;boom(e.x,e.y,e.t=='radar'?95:60,0,1);const v={radar:500,aa:150,sam:200,tank:150}[e.t];G.score+=v;if(e.t=='radar'){G.rad++;toast('Radarállomás megsemmisítve '+G.rad+'/4')}}}
-function hurtP(d){if(G.over)return;G.p.armor-=d;G.flash=.25;shake=Math.max(shake,d*.5);if(G.p.armor<=0)end('Lelőttek')}
-function end(m,win){if(G.over)return;G.over=1;const p=G.p;if(!win)boom(p.x,p.y,90,0,0);setTimeout(()=>{state='end';document.getElementById('t').textContent=win?'Küldetés teljesítve':m;document.getElementById('d').textContent='Pontszám: '+G.score;document.getElementById('go').textContent='Új játék';document.querySelector('.k').style.display='none';document.getElementById('ov').style.display='flex'},win?500:1400)}
+function hurt(e,d){e.hp-=d;if(e.hp<=0&&!e.dead){e.dead=1;boom(e.x,e.y,e.t=='radar'?95:60,0,1);const v={radar:500,aa:150,sam:200,tank:150}[e.t];G.score+=v;if(e.t=='radar'){G.rad++;toast('Radar station destroyed '+G.rad+'/4')}}}
+function hurtP(d){if(G.over)return;G.p.armor-=d;G.flash=.25;shake=Math.max(shake,d*.5);if(G.p.armor<=0)end('You were shot down')}
+function end(m,win){if(G.over)return;G.over=1;const p=G.p;if(!win)boom(p.x,p.y,90,0,0);setTimeout(()=>{state='end';document.getElementById('t').textContent=win?'Mission accomplished':m;document.getElementById('d').textContent='Score: '+G.score;document.getElementById('go').textContent='New game';document.querySelector('.k').style.display='none';document.getElementById('ov').style.display='flex'},win?500:1400)}
 function aimT(){const p=G.p;let b=null,bd=1e9;for(const e of G.en){if(e.dead)continue;const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);if(d>850)continue;if(Math.abs(ang(Math.atan2(dy,dx),p.a))<.4&&d<bd){bd=d;b=e}}return b}
 function shoot(k){snd(['gun','rocket','hell'][k]);const p=G.p,t=aimT();let a=t?Math.atan2(t.y-p.y,t.x-p.x):p.a;if(k==0)a+=(rnd()-.5)*.05;const s=[820,620,520][k];G.pr.push({x:p.x+Math.cos(a)*20,y:p.y+Math.sin(a)*20,z:40,vx:Math.cos(a)*s+p.vx*.3,vy:Math.sin(a)*s+p.vy*.3,own:1,k,l:[.85,1.3,2.2][k],tg:k==2?t:null,tr:2.6,dmg:[.45,2,5][k]})}
 function eshoot(e,k,a){if(k||rnd()<.4)snd(['egun','shell','sam'][k],sv(e.x,e.y)*(k?1:.6));const s=[330,260,230][k];G.pr.push({x:e.x+Math.cos(a)*28,y:e.y+Math.sin(a)*28,z:16,vx:Math.cos(a)*s,vy:Math.sin(a)*s,own:0,k:k+3,l:[1.8,2.5,5][k],tg:k==2?G.p:null,tr:1.5,dmg:[2,8,16][k]})}
@@ -115,17 +115,17 @@ function upd(dt){
   if(ix||iy){const wx=ix+iy,wy=iy-ix,l=Math.hypot(wx,wy)||1;p.vx+=wx/l*900*mg*dt;p.vy+=wy/l*900*mg*dt;p.a+=ang(Math.atan2(wy,wx),p.a)*Math.min(1,dt*6)}
   const sp=Math.hypot(p.vx,p.vy);if(sp>280){p.vx*=280/sp;p.vy*=280/sp}
   const dr=Math.exp(-2.2*dt);p.vx*=dr;p.vy*=dr;p.x=Math.max(60,Math.min(S-60,p.x+p.vx*dt));p.y=Math.max(60,Math.min(S-60,p.y+p.vy*dt));
-  p.fuel-=dt*.55;if(p.fuel<=0)end('Elfogyott az üzemanyag');
+  p.fuel-=dt*.55;if(p.fuel<=0)end('You ran out of fuel');
   for(let i=0;i<3;i++)p.cd[i]-=dt;
   if((K.Space||K.KeyJ||M.l)&&p.cd[0]<=0&&p.gun>0){shoot(0);p.gun--;p.cd[0]=.07}
   if((K.KeyZ||K.KeyK)&&p.cd[1]<=0&&p.rk>0){shoot(1);p.rk--;p.cd[1]=.35}
   if((K.KeyX||K.KeyL)&&p.cd[2]<=0&&p.hl>0){shoot(2);p.hl--;p.cd[2]=.8}
   if(sp>40&&rnd()<.6)pt(p.x+(rnd()-.5)*40,p.y+(rnd()-.5)*40,2,(rnd()-.5)*90,(rnd()-.5)*90,5,.7,10,TH[LV].dust,0,2.5);
   for(let i=g.pk.length-1;i>=0;i--){const k=g.pk[i];if(Math.hypot(k.x-p.x,k.y-p.y)<42){g.pk.splice(i,1);snd('pick');
-   if(k.t=='fuel'){p.fuel=Math.min(100,p.fuel+45);toast('Üzemanyag +45')}
-   else if(k.t=='ammo'){p.gun=Math.min(600,p.gun+150);p.rk=Math.min(60,p.rk+14);p.hl=Math.min(16,p.hl+4);toast('Lőszer feltöltve')}
-   else if(k.t=='armor'){p.armor=Math.min(100,p.armor+40);toast('Páncél +40')}
-   else{g.mia++;g.score+=300;toast('Katona megmentve '+g.mia+'/3')}}}
+   if(k.t=='fuel'){p.fuel=Math.min(100,p.fuel+45);toast('Fuel +45')}
+   else if(k.t=='ammo'){p.gun=Math.min(600,p.gun+150);p.rk=Math.min(60,p.rk+14);p.hl=Math.min(16,p.hl+4);toast('Ammo refilled')}
+   else if(k.t=='armor'){p.armor=Math.min(100,p.armor+40);toast('Armor +40')}
+   else{g.mia++;g.score+=300;toast('Soldier rescued '+g.mia+'/3')}}}
   if(g.rad>=4&&g.mia>=3){g.score+=Math.round(p.fuel*10+p.armor*10);end('',1)}
  }
  const p0=g.p;
@@ -215,9 +215,9 @@ function panel(x,y,w,h){X.fillStyle='rgba(24,14,10,.6)';X.beginPath();X.roundRec
 function bar(x,y,w,v,c,l){X.fillStyle='rgba(255,255,255,.1)';X.fillRect(x,y,w,8);X.fillStyle=c;X.fillRect(x,y,w*Math.max(0,v),8);X.fillStyle='#f6e7cf';X.font='500 12px Oswald,sans-serif';X.textAlign='left';X.fillText(l,x,y-5)}
 function hud(){
  const g=G,p=g.p;X.textBaseline='alphabetic';
- panel(16,16,200,78);bar(30,42,170,p.armor/100,p.armor<30?'#ff4b3a':'#7bd88f','PÁNCÉL');bar(30,74,170,p.fuel/100,p.fuel<25?'#ff4b3a':'#ffb347','ÜZEMANYAG');
- panel(W-216,16,200,78);X.fillStyle='#f6e7cf';X.textAlign='left';X.font='500 14px Oswald,sans-serif';X.fillText('Radarállomások  '+g.rad+'/4',W-202,40);X.fillText('Mentett katonák  '+g.mia+'/3',W-202,62);X.fillText('Pont  '+g.score,W-202,84);
- const w=[['Gépágyú',p.gun],['Hydra',p.rk],['Hellfire',p.hl]],bw=330,bx=W/2-bw/2,by=H-62;panel(bx,by,bw,46);X.textAlign='center';
+ panel(16,16,200,78);bar(30,42,170,p.armor/100,p.armor<30?'#ff4b3a':'#7bd88f','ARMOR');bar(30,74,170,p.fuel/100,p.fuel<25?'#ff4b3a':'#ffb347','FUEL');
+ panel(W-216,16,200,78);X.fillStyle='#f6e7cf';X.textAlign='left';X.font='500 14px Oswald,sans-serif';X.fillText('Radar stations  '+g.rad+'/4',W-202,40);X.fillText('Soldiers rescued  '+g.mia+'/3',W-202,62);X.fillText('Score  '+g.score,W-202,84);
+ const w=[['Machine gun',p.gun],['Hydra',p.rk],['Hellfire',p.hl]],bw=330,bx=W/2-bw/2,by=H-62;panel(bx,by,bw,46);X.textAlign='center';
  w.forEach((a,i)=>{const cx=bx+bw/6+i*bw/3;X.fillStyle=a[1]>0?'#f6e7cf':'#ff6a5a';X.font='700 20px Oswald,sans-serif';X.fillText(a[1],cx,by+22);X.fillStyle='rgba(246,231,207,.6)';X.font='500 11px Oswald,sans-serif';X.fillText(a[0],cx,by+38)});
  const m=130,mx=16,my=H-m-16,sc=m/S;panel(mx,my,m,m);
  for(const e of g.en){if(e.dead)continue;X.fillStyle=e.t=='radar'?'#ff4b3a':'rgba(255,150,100,.55)';const r=e.t=='radar'?4:2;X.fillRect(mx+e.x*sc-r/2,my+e.y*sc-r/2,r,r)}

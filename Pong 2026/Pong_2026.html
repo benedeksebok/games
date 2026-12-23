@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,10 +21,10 @@ p{margin:0;color:var(--dim);font-size:.85rem;text-align:center;max-width:800px}
 <h1>PONG</h1>
 <canvas id="c" width="800" height="500"></canvas>
 <div class="opts">
-<div class="grp">Mód: <button data-mode="1">1 játékos</button><button data-mode="2">2 játékos</button></div>
-<div class="grp" id="dg">Nehézség: <button data-diff="0">Könnyű</button><button data-diff="1">Közepes</button><button data-diff="2">Nehéz</button></div>
+<div class="grp">Mode: <button data-mode="1">1 player</button><button data-mode="2">2 players</button></div>
+<div class="grp" id="dg">Difficulty: <button data-diff="0">Easy</button><button data-diff="1">Medium</button><button data-diff="2">Hard</button></div>
 </div>
-<p>Jobb játékos: ↑ ↓ nyilak vagy egér (érintés is megy; egyjátékos módban ez a bal ütő) · Bal játékos 2 játékos módban: W / S · Szóköz / kattintás: indítás · P: szünet · M: hang</p>
+<p>Right player: ↑ ↓ arrows or mouse (touch works too; in 1-player mode this is the left paddle) · Left player in 2-player mode: W / S · Space / click: start · P: pause · M: sound</p>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const W=800,H=500,PW=12,PH=80,R=7,WIN=11,PX=24;
@@ -32,7 +32,7 @@ const FG=getComputedStyle(document.documentElement).getPropertyValue('--fg').tri
 const p={y:H/2-PH/2},a={y:H/2-PH/2};
 const ball={x:W/2,y:H/2,vx:0,vy:0,s:6};
 const AIS=[2.8,4.3,6.5],AID=[30,8,2];
-let mode=1,diff=1,sp=0,sa=0,state='ready',msg='Kattints vagy nyomj szóközt az indításhoz',keys={},sound=true,ac=null,last=performance.now();
+let mode=1,diff=1,sp=0,sa=0,state='ready',msg='Click or press Space to start',keys={},sound=true,ac=null,last=performance.now();
 
 function beep(f,d){
   if(!sound)return;
@@ -52,7 +52,7 @@ function start(){
   else if(state==='paused'){state='play';msg=''}
 }
 function pause(){
-  if(state==='play'){state='paused';msg='Szünet'}
+  if(state==='play'){state='paused';msg='Paused'}
   else if(state==='paused')start();
 }
 function clamp(y){return Math.max(0,Math.min(H-PH,y))}
@@ -86,13 +86,13 @@ function update(k){
   if(ball.vx<0&&ball.x-R<=PX+PW&&ball.x>PX&&ball.y>p.y-R&&ball.y<p.y+PH+R)hit(p,PX+PW+R,1);
   const AX=W-PX-PW;
   if(ball.vx>0&&ball.x+R>=AX&&ball.x<AX+PW&&ball.y>a.y-R&&ball.y<a.y+PH+R)hit(a,AX-R,-1);
-  if(ball.x<-R){sa++;point(mode===2?'A jobb játékos pontot szerzett':'A gép pontot szerzett')}
-  if(ball.x>W+R){sp++;point(mode===2?'A bal játékos pontot szerzett':'Pontot szereztél!')}
+  if(ball.x<-R){sa++;point(mode===2?'Right player scored':'The computer scored')}
+  if(ball.x>W+R){sp++;point(mode===2?'Left player scored':'You scored!')}
 }
 function point(t){
   beep(120,.25);
-  if(sp>=WIN||sa>=WIN){state='over';msg=(mode===2?(sp>sa?'A bal játékos nyert! ':'A jobb játékos nyert! '):(sp>sa?'Nyertél! ':'A gép nyert. '))+'Új játék: szóköz / kattintás'}
-  else{state='point';msg=t+' – szóköz / kattintás a folytatáshoz'}
+  if(sp>=WIN||sa>=WIN){state='over';msg=(mode===2?(sp>sa?'Left player wins! ':'Right player wins! '):(sp>sa?'You win! ':'The computer wins. '))+'New game: Space / click'}
+  else{state='point';msg=t+' – Space / click to continue'}
   ball.x=W/2;ball.y=H/2;ball.vx=ball.vy=0;
 }
 const digits={0:'1110101010111',1:'0100100100010',2:'1110011100111'};
@@ -129,7 +129,7 @@ function sync(){
   document.querySelectorAll('[data-diff]').forEach(b=>b.classList.toggle('on',+b.dataset.diff===diff));
   document.getElementById('dg').style.visibility=mode===1?'visible':'hidden';
 }
-function reset(){sp=sa=0;state='ready';msg='Kattints vagy nyomj szóközt az indításhoz';ball.vx=ball.vy=0;sync()}
+function reset(){sp=sa=0;state='ready';msg='Click or press Space to start';ball.vx=ball.vy=0;sync()}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=+b.dataset.mode;b.blur();reset()}));
 document.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{diff=+b.dataset.diff;b.blur();reset()}));
 sync();

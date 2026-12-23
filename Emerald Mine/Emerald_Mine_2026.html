@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -193,32 +193,32 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
 
     <div class="stats">
       <div class="stat-box">
-        <span class="stat-label">Smaragd</span>
+        <span class="stat-label">Emeralds</span>
         <span class="stat-val emerald" id="ui-emeralds">0 / 12</span>
       </div>
       <div class="stat-box">
-        <span class="stat-label">Pontszám</span>
+        <span class="stat-label">Score</span>
         <span class="stat-val" id="ui-score">00000</span>
       </div>
       <div class="stat-box">
-        <span class="stat-label">Idő</span>
+        <span class="stat-label">Time</span>
         <span class="stat-val" id="ui-time">120</span>
       </div>
       <div class="stat-box">
-        <span class="stat-label">Dinamit</span>
+        <span class="stat-label">Dynamite</span>
         <span class="stat-val" id="ui-dynamite">1</span>
       </div>
       <div class="stat-box">
-        <span class="stat-label">Élet</span>
+        <span class="stat-label">Lives</span>
         <span class="stat-val" id="ui-lives">3</span>
       </div>
     </div>
 
     <div class="controls-bar">
-      <select id="level-select" title="Pályaválasztás"></select>
-      <button id="btn-restart" title="Újrakezdés (R)">↻ Újra</button>
-      <button id="btn-pause" title="Szünet (P)">⏸</button>
-      <button id="btn-sound" title="Hang ki/be">🔊</button>
+      <select id="level-select" title="Choose level"></select>
+      <button id="btn-restart" title="Restart (R)">↻ Restart</button>
+      <button id="btn-pause" title="Pause (P)">⏸</button>
+      <button id="btn-sound" title="Sound on/off">🔊</button>
     </div>
   </div>
 
@@ -229,19 +229,19 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     <div class="overlay" id="overlay">
       <h2 id="overlay-title">EMERALD MINE</h2>
       <p id="overlay-desc">
-        Gyűjtsd össze a szükséges mennyiségű smaragdot, kerüld el a lezuhanó sziklákat és a bogarakat, majd érd el a kinyíló kijáratot!
+        Collect the required number of emeralds, avoid the falling boulders and the bugs, then reach the exit once it opens!
       </p>
-      <button class="primary" id="overlay-btn">Játék indítása</button>
+      <button class="primary" id="overlay-btn">Start game</button>
     </div>
   </div>
 
   <!-- Alsó sáv -->
   <div class="footer-bar">
     <div class="key-hints">
-      <span><kbd>WASD</kbd> / <kbd>Nyilak</kbd> Mozgás</span>
-      <span><kbd>Space</kbd> + Irány: Ásás helyben</span>
-      <span><kbd>B</kbd> Dinamit</span>
-      <span><kbd>R</kbd> Újrakezdés</span>
+      <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+      <span><kbd>Space</kbd> + Direction: Dig in place</span>
+      <span><kbd>B</kbd> Dynamite</span>
+      <span><kbd>R</kbd> Restart</span>
     </div>
 
     <div class="touch-pad">
@@ -286,7 +286,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
   // P = Játékos, E = Kijárat, B = Bogár, A = Sav, T = Dinamit
   const LEVELS = [
     {
-      name: "1. Kezdő tárna",
+      name: "1. Starter Shaft",
       required: 12,
       time: 120,
       dynamite: 1,
@@ -310,7 +310,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       ]
     },
     {
-      name: "2. Bogarak fészke",
+      name: "2. Bug Nest",
       required: 18,
       time: 150,
       dynamite: 2,
@@ -334,7 +334,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       ]
     },
     {
-      name: "3. Savmedence",
+      name: "3. Acid Pool",
       required: 20,
       time: 160,
       dynamite: 3,
@@ -358,7 +358,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       ]
     },
     {
-      name: "4. Mélybánya labirintus",
+      name: "4. Deep Mine Labyrinth",
       required: 26,
       time: 180,
       dynamite: 3,
@@ -382,7 +382,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       ]
     },
     {
-      name: "5. Kristálybarlang",
+      name: "5. Crystal Cave",
       required: 19,
       time: 190,
       dynamite: 4,
@@ -406,7 +406,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       ]
     },
     {
-      name: "6. Savhasadék",
+      name: "6. Acid Rift",
       required: 17,
       time: 210,
       dynamite: 5,
@@ -726,9 +726,9 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
 
     setTimeout(() => {
       if (state.lives > 0) {
-        showOverlay('Baleset történt!', 'Egy szikla, sav vagy bogár végzett veled. Próbáld újra a pályát!', 'Pálya újrakezdése', 'dead');
+        showOverlay('Accident!', 'A boulder, acid or a bug got you. Try the level again!', 'Restart level', 'dead');
       } else {
-        showOverlay('Játék vége', `Elfogytak az életeid. Végső pontszám: ${state.score}`, 'Új játék indítása', 'gameover');
+        showOverlay('Game over', `You are out of lives. Final score: ${state.score}`, 'Start new game', 'gameover');
       }
     }, 650);
   }
@@ -860,9 +860,9 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       updateHUD();
       const isLast = state.levelIdx === LEVELS.length - 1;
       showOverlay(
-        isLast ? 'Gratulálok, teljesítetted a játékot!' : 'Pálya teljesítve!',
-        `Időbónusz: +${bonus} pont. Összpontszám: ${state.score}`,
-        isLast ? 'Újrakezdés az elejéről' : 'Következő pálya',
+        isLast ? 'Congratulations, you completed the game!' : 'Level complete!',
+        `Time bonus: +${bonus} points. Total score: ${state.score}`,
+        isLast ? 'Start over from the beginning' : 'Next level',
         'win'
       );
     }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -237,9 +237,9 @@
 
     <!-- Top-right quick buttons during gameplay -->
     <div id="hudButtons" class="hud-controls hidden">
-        <button class="hud-btn" id="btnMouseMode" title="Egér irányítás be/ki">EGÉR: BE</button>
-        <button class="hud-btn" id="btnSound" title="Hang némítása (M)">HANG: BE</button>
-        <button class="hud-btn" id="btnPause" title="Menü / Szünet (Esc)">MENÜ [ESC]</button>
+        <button class="hud-btn" id="btnMouseMode" title="Mouse control on/off">MOUSE: ON</button>
+        <button class="hud-btn" id="btnSound" title="Mute sound (M)">SOUND: ON</button>
+        <button class="hud-btn" id="btnPause" title="Menu / Pause (Esc)">MENU [ESC]</button>
     </div>
 
     <!-- START MENU OVERLAY -->
@@ -249,31 +249,31 @@
             <h1 class="title-main">DROPZONE</h1>
             <div class="subtitle">ORBITAL SECTOR DEFENSE // 1984 NEON EDITION</div>
             <p style="color:#cbd5e1; font-size:1.02rem; margin:0 0 12px; line-height:1.45;">
-                Védd meg a kutatókat a távoli holdak és bolygók felszínén! Vedd fel a tudósokat, és szállítsd őket a <span style="color:#00ff88; font-weight:700;">DROPZONE</span> leszállózónába, ahol biztonságban evakuálják őket.
+                Protect the researchers on the surface of distant moons and planets! Pick up the scientists and carry them to the <span style="color:#00ff88; font-weight:700;">DROPZONE</span> landing zone, where they will be safely evacuated.
             </p>
 
             <div class="controls-grid">
                 <div class="controls-col">
-                    <h3 style="color:#00f3ff;">EGÉR IRÁNYÍTÁS</h3>
-                    <div class="ctrl-row"><span>Repülés / Irányváltás</span><span class="kbd">EGÉRKURZOR</span></div>
-                    <div class="ctrl-row"><span>Lézer tüzelés</span><span class="kbd">BAL KLIKK</span></div>
-                    <div class="ctrl-row"><span>Smart Bomba</span><span class="kbd">JOBB KLIKK</span></div>
-                    <div class="ctrl-row"><span>Álcázó pajzs (Cloak)</span><span class="kbd">GÖRGŐ / KÖZÉPSŐ</span></div>
+                    <h3 style="color:#00f3ff;">MOUSE CONTROLS</h3>
+                    <div class="ctrl-row"><span>Fly / Change direction</span><span class="kbd">MOUSE CURSOR</span></div>
+                    <div class="ctrl-row"><span>Fire laser</span><span class="kbd">LEFT CLICK</span></div>
+                    <div class="ctrl-row"><span>Smart Bomb</span><span class="kbd">RIGHT CLICK</span></div>
+                    <div class="ctrl-row"><span>Cloaking shield</span><span class="kbd">WHEEL / MIDDLE</span></div>
                 </div>
                 <div class="controls-col">
-                    <h3 style="color:#ff7b00;">BILLENTYŰZET & GYORSGOMBOK</h3>
-                    <div class="ctrl-row"><span>Mozgás</span><span><span class="kbd">WASD</span> / <span class="kbd">NYILAK</span></span></div>
-                    <div class="ctrl-row"><span>Lézer / Smart Bomba</span><span><span class="kbd">SPACE</span> / <span class="kbd">B</span></span></div>
-                    <div class="ctrl-row"><span>Játék indítása</span><span class="kbd">ENTER</span></div>
-                    <div class="ctrl-row"><span>Menü / Szünet</span><span class="kbd">ESC</span></div>
+                    <h3 style="color:#ff7b00;">KEYBOARD & SHORTCUTS</h3>
+                    <div class="ctrl-row"><span>Move</span><span><span class="kbd">WASD</span> / <span class="kbd">ARROWS</span></span></div>
+                    <div class="ctrl-row"><span>Laser / Smart Bomb</span><span><span class="kbd">SPACE</span> / <span class="kbd">B</span></span></div>
+                    <div class="ctrl-row"><span>Start game</span><span class="kbd">ENTER</span></div>
+                    <div class="ctrl-row"><span>Menu / Pause</span><span class="kbd">ESC</span></div>
                 </div>
             </div>
 
             <div class="btn-row">
-                <button class="btn btn-primary" id="btnStart">JÁTÉK INDÍTÁSA [ENTER]</button>
+                <button class="btn btn-primary" id="btnStart">START GAME [ENTER]</button>
             </div>
             <div style="margin-top:12px; font-size:0.82rem; color:#94a3b8;">
-                REKORD: <span id="menuHighScore" class="font-display" style="color:#ff007f; font-weight:700;">000000</span>
+                HIGH SCORE: <span id="menuHighScore" class="font-display" style="color:#ff007f; font-weight:700;">000000</span>
             </div>
         </div>
     </div>
@@ -282,11 +282,11 @@
     <div id="pauseMenu" class="overlay-backdrop hidden">
         <div class="panel" style="max-width:460px;">
             <div class="panel-top-bar"></div>
-            <h2 class="font-display" style="font-size:2rem; margin:0 0 8px; color:#00f3ff; letter-spacing:0.15em;">SZÜNET / MENÜ</h2>
-            <p style="color:#cbd5e1; margin:0 0 22px;">Az orbitális védelmi szektor felfüggesztve.</p>
+            <h2 class="font-display" style="font-size:2rem; margin:0 0 8px; color:#00f3ff; letter-spacing:0.15em;">PAUSED / MENU</h2>
+            <p style="color:#cbd5e1; margin:0 0 22px;">Orbital defense sector suspended.</p>
             <div class="btn-row" style="flex-direction:column;">
-                <button class="btn btn-primary" id="btnResume">FOLYTATÁS [ENTER / ESC]</button>
-                <button class="btn btn-secondary" id="btnToMainMenu">FŐMENÜ</button>
+                <button class="btn btn-primary" id="btnResume">RESUME [ENTER / ESC]</button>
+                <button class="btn btn-secondary" id="btnToMainMenu">MAIN MENU</button>
             </div>
         </div>
     </div>
@@ -295,27 +295,27 @@
     <div id="gameOverMenu" class="overlay-backdrop hidden">
         <div class="panel" style="max-width:520px; border-color:rgba(255,0,127,0.45);">
             <div class="panel-top-bar"></div>
-            <h2 id="gameOverTitle" class="font-display" style="font-size:2.1rem; margin:0 0 6px; color:#ff007f; letter-spacing:0.12em;">VÉGE A KÜLDETÉSNEK</h2>
-            <p id="gameOverMessage" style="color:#94a3b8; margin:0;">A szkafanderes őrszem elpusztult a bevetés során.</p>
+            <h2 id="gameOverTitle" class="font-display" style="font-size:2.1rem; margin:0 0 6px; color:#ff007f; letter-spacing:0.12em;">MISSION OVER</h2>
+            <p id="gameOverMessage" style="color:#94a3b8; margin:0;">The spacesuited sentinel was killed in action.</p>
 
             <div class="stat-boxes">
                 <div class="stat-box">
-                    <div class="stat-label">PONTSZÁM</div>
+                    <div class="stat-label">SCORE</div>
                     <div class="stat-val" id="finalScore" style="color:#00f3ff;">0</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">HULLÁM</div>
+                    <div class="stat-label">WAVE</div>
                     <div class="stat-val" id="finalWave" style="color:#ff7b00;">1</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">REKORD</div>
+                    <div class="stat-label">HIGH SCORE</div>
                     <div class="stat-val" id="finalHighScore" style="color:#ff007f;">0</div>
                 </div>
             </div>
 
             <div class="btn-row">
-                <button class="btn btn-primary" id="btnRetry">ÚJRAJÁTSZÁS [ENTER]</button>
-                <button class="btn btn-secondary" id="btnGameOverMenu">FŐMENÜ [ESC]</button>
+                <button class="btn btn-primary" id="btnRetry">PLAY AGAIN [ENTER]</button>
+                <button class="btn btn-secondary" id="btnGameOverMenu">MAIN MENU [ESC]</button>
             </div>
         </div>
     </div>
@@ -346,7 +346,7 @@
     // --- BOLYGÓ / HOLD TÉMÁK (HULLÁMONKÉNT VÁLTAKOZÓ TÁJAK ÉS HÁTTÉRKÉPEK) ---
     const PLANET_THEMES = [
         {
-            name: 'IO // VULKANIKUS KÉNMEZŐ',
+            name: 'IO // VOLCANIC SULFUR FIELD',
             skyTop: '#03050c',
             skyBottom: '#0c0814',
             groundStroke: '#ff7b00',
@@ -359,7 +359,7 @@
             ringColor: 'rgba(255, 123, 0, 0.35)'
         },
         {
-            name: 'LUNA // KRÁTERES HOLDFELSZÍN',
+            name: 'LUNA // CRATERED LUNAR SURFACE',
             skyTop: '#02040a',
             skyBottom: '#0a101d',
             groundStroke: '#94a3b8',
@@ -372,7 +372,7 @@
             ringColor: 'rgba(226, 232, 240, 0.3)'
         },
         {
-            name: 'EUROPA // JÉGKÁNYONOK',
+            name: 'EUROPA // ICE CANYONS',
             skyTop: '#020813',
             skyBottom: '#06182c',
             groundStroke: '#00f3ff',
@@ -385,7 +385,7 @@
             ringColor: 'rgba(0, 243, 255, 0.45)'
         },
         {
-            name: 'TITAN // METÁN-FENNSÍKOK',
+            name: 'TITAN // METHANE PLATEAUS',
             skyTop: '#070412',
             skyBottom: '#160926',
             groundStroke: '#c084fc',
@@ -398,7 +398,7 @@
             ringColor: 'rgba(192, 132, 252, 0.4)'
         },
         {
-            name: 'MARS // VÖRÖS SZIKLASZIRTEK',
+            name: 'MARS // RED ROCK CLIFFS',
             skyTop: '#090306',
             skyBottom: '#1a080c',
             groundStroke: '#f43f5e',
@@ -942,7 +942,7 @@
             nextExtraLife += 15000;
             sfx.playPickup(true);
             if (player) {
-                floatingTexts.push({ x: player.x, y: player.y - 30, text: '+1 EXTRA ÉLET!', color: '#00ff88', life: 1.6 });
+                floatingTexts.push({ x: player.x, y: player.y - 30, text: '+1 EXTRA LIFE!', color: '#00ff88', life: 1.6 });
             }
         }
         if (score > highScore) {
@@ -1014,14 +1014,14 @@
         }
 
         if (newState === 'GAMEOVER') {
-            document.getElementById('gameOverTitle').textContent = missionCompleted ? 'KÜLDETÉS TELJESÍTVE' : 'VÉGE A KÜLDETÉSNEK';
+            document.getElementById('gameOverTitle').textContent = missionCompleted ? 'MISSION ACCOMPLISHED' : 'MISSION OVER';
             document.getElementById('gameOverTitle').style.color = missionCompleted ? '#00ff88' : '#ff007f';
             document.getElementById('gameOverMessage').textContent = missionCompleted
-                ? 'Minden tudós megmenekült, és az ellenséges erőket legyőzted.'
-                : 'A szkafanderes őrszem elpusztult a bevetés során.';
-            document.getElementById('finalScore').textContent = score.toLocaleString('hu-HU');
+                ? 'All scientists were rescued and the enemy forces defeated.'
+                : 'The spacesuited sentinel was killed in action.';
+            document.getElementById('finalScore').textContent = score.toLocaleString('en-US');
             document.getElementById('finalWave').textContent = wave;
-            document.getElementById('finalHighScore').textContent = highScore.toLocaleString('hu-HU');
+            document.getElementById('finalHighScore').textContent = highScore.toLocaleString('en-US');
         }
     }
 
@@ -1077,7 +1077,7 @@
             floatingTexts.push({
                 x: player.x,
                 y: player.y - 28,
-                text: 'PÁNCÉL SÉRÜLT! (1/2)',
+                text: 'ARMOR DAMAGED! (1/2)',
                 color: OCHRE_GLOW,
                 life: 1.2
             });
@@ -1200,14 +1200,14 @@
 
     function toggleAudioUI() {
         const muted = sfx.toggleMute();
-        document.getElementById('btnSound').textContent = muted ? 'HANG: KI' : 'HANG: BE';
+        document.getElementById('btnSound').textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
     }
     document.getElementById('btnSound').onclick = toggleAudioUI;
 
     document.getElementById('btnMouseMode').onclick = () => {
         mouse.enabled = !mouse.enabled;
         mouse.active = mouse.enabled;
-        document.getElementById('btnMouseMode').textContent = mouse.enabled ? 'EGÉR: BE' : 'EGÉR: KI';
+        document.getElementById('btnMouseMode').textContent = mouse.enabled ? 'MOUSE: ON' : 'MOUSE: OFF';
     };
 
     // --- FŐ FIZIKA ÉS JÁTÉKLOGIKA ---
@@ -1439,7 +1439,7 @@
                             floatingTexts.push({
                                 x: player.x,
                                 y: player.y - 42,
-                                text: `${rescuedCount} TUDÓS EVAKUÁLVA!`,
+                                text: `${rescuedCount} SCIENTIST${rescuedCount === 1 ? '' : 'S'} EVACUATED!`,
                                 color: '#00ff88',
                                 life: 1.5
                             });
@@ -1816,7 +1816,7 @@
             ctx.fillStyle = '#00f3ff';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(`HULLÁM ${wave.toString().padStart(2, '0')}`, 0, 0);
+            ctx.fillText(`WAVE ${wave.toString().padStart(2, '0')}`, 0, 0);
 
             ctx.font = '700 14px "Orbitron", sans-serif';
             ctx.fillStyle = currentTheme.groundStroke;
@@ -1887,7 +1887,7 @@
             ctx.font = '900 13px "Orbitron", sans-serif';
             ctx.fillStyle = '#00ff88';
             ctx.textAlign = 'center';
-            ctx.fillText('▼ DROPZONE EVAKUÁCIÓ ▼', dzScreenX, dzY + 22);
+            ctx.fillText('▼ DROPZONE EVACUATION ▼', dzScreenX, dzY + 22);
             ctx.restore();
         }
     }
@@ -2288,7 +2288,7 @@
         ctx.save();
         ctx.font = '700 11px "Orbitron", sans-serif';
         ctx.fillStyle = '#94a3b8';
-        ctx.fillText('PONTSZÁM', 18, 20);
+        ctx.fillText('SCORE', 18, 20);
 
         ctx.font = '900 22px "Orbitron", sans-serif';
         ctx.fillStyle = '#ffffff';
@@ -2296,19 +2296,19 @@
 
         ctx.font = '700 11px "Orbitron", sans-serif';
         ctx.fillStyle = '#00f3ff';
-        ctx.fillText(`ÉLET: ${Math.max(0, lives)}`, 18, 64);
+        ctx.fillText(`LIVES: ${Math.max(0, lives)}`, 18, 64);
 
         if (player) {
             ctx.fillStyle = player.hp === 2 ? '#00ff88' : OCHRE_GLOW;
-            ctx.fillText(`PÁNCÉL: ${player.hp}/${player.maxHp}`, 92, 64);
+            ctx.fillText(`ARMOR: ${player.hp}/${player.maxHp}`, 92, 64);
         }
 
         ctx.fillStyle = '#ffe600';
-        ctx.fillText(`BOMBA: ${smartBombs}`, 195, 64);
+        ctx.fillText(`BOMBS: ${smartBombs}`, 195, 64);
 
         if (player) {
             ctx.fillStyle = '#94a3b8';
-            ctx.fillText('PAJZS', 282, 64);
+            ctx.fillText('CLOAK', 274, 64);
             ctx.fillStyle = '#1e293b';
             ctx.fillRect(325, 55, 58, 9);
             ctx.fillStyle = player.cloaked ? '#ff007f' : '#00f3ff';
@@ -2328,15 +2328,15 @@
         if (objectiveX + 200 <= W) {
             ctx.textAlign = 'left';
             ctx.fillStyle = '#00ff88';
-            ctx.fillText(`TUDÓS: ${getScientistsToRescue()}`, objectiveX, 68);
+            ctx.fillText(`SCIENTISTS: ${getScientistsToRescue()}`, objectiveX, 68);
             ctx.fillStyle = '#ff7b00';
-            ctx.fillText(`ELLENSÉG: ${enemies.length}`, objectiveX + 102, 68);
+            ctx.fillText(`ENEMIES: ${enemies.length}`, objectiveX + 102, 68);
         } else {
             ctx.textAlign = 'left';
             ctx.fillStyle = '#00ff88';
-            ctx.fillText(`TUDÓS: ${getScientistsToRescue()}`, 12, SCANNER_HEIGHT + 17);
+            ctx.fillText(`SCIENTISTS: ${getScientistsToRescue()}`, 12, SCANNER_HEIGHT + 17);
             ctx.fillStyle = '#ff7b00';
-            ctx.fillText(`ELLENSÉG: ${enemies.length}`, 12, SCANNER_HEIGHT + 33);
+            ctx.fillText(`ENEMIES: ${enemies.length}`, 12, SCANNER_HEIGHT + 33);
         }
         ctx.restore();
 

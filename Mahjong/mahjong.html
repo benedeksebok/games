@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -118,49 +118,49 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
   <div class="toolbar">
     <div class="brand">
       <div class="mark">中</div>
-      <div><h1>MAHJONG</h1><small>KLASSZIKUS KÉSZLET</small></div>
+      <div><h1>MAHJONG</h1><small>CLASSIC SET</small></div>
     </div>
     <div class="stats">
-      <div class="stat"><b id="time">00:00</b><span>Idő</span></div>
-      <div class="stat"><b id="moves">0</b><span>Lépés</span></div>
-      <div class="stat"><b id="left">144</b><span>Hátralévő</span></div>
+      <div class="stat"><b id="time">00:00</b><span>Time</span></div>
+      <div class="stat"><b id="moves">0</b><span>Moves</span></div>
+      <div class="stat"><b id="left">144</b><span>Remaining</span></div>
     </div>
     <div class="tools">
-      <button id="hint">✦ Tipp</button>
-      <button id="undo">↶ Vissza</button>
-      <button id="shuffle">⤨ Kever</button>
-      <button class="primary" id="restart">Új játék</button>
+      <button id="hint">✦ Hint</button>
+      <button id="undo">↶ Undo</button>
+      <button id="shuffle">⤨ Shuffle</button>
+      <button class="primary" id="restart">New game</button>
     </div>
   </div>
   <div class="status" id="status" aria-live="polite"></div>
   <div class="board-wrap">
-    <div id="board" aria-label="Mahjong játéktábla"></div>
-    <div class="zoom" role="group" aria-label="Nagyítás">
-      <button id="zout" aria-label="Kicsinyítés">−</button>
-      <button id="zlevel" title="Visszaállítás 100%-ra">100%</button>
-      <button id="zin" aria-label="Nagyítás">+</button>
+    <div id="board" aria-label="Mahjong game board"></div>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button id="zout" aria-label="Zoom out">−</button>
+      <button id="zlevel" title="Reset to 100%">100%</button>
+      <button id="zin" aria-label="Zoom in">+</button>
     </div>
     <div class="overlay" id="overlay">
       <div class="modal">
         <div class="big" id="resultIcon">✧</div>
-        <h2 id="resultTitle">Győzelem!</h2>
+        <h2 id="resultTitle">Victory!</h2>
         <p id="resultText"></p>
-        <button class="primary" id="again">Új játék</button>
+        <button class="primary" id="again">New game</button>
       </div>
     </div>
   </div>
   <footer>
     <div class="bottom-left">
-      <div class="shape-label" id="shapeLabel">Alakzat: <strong>Klasszikus Teknősbéka</strong></div>
+      <div class="shape-label" id="shapeLabel">Layout: <strong>Classic Turtle</strong></div>
       <div class="legend">
-        <span><i class="dot"></i>Arany keret: szabad kő</span>
-        <span><i class="dot sel"></i>Narancs: kijelölt</span>
-        <span><i class="dot tip"></i>Kék: tipp</span>
-        <span>Oldalról nyitott, felül nem fedett kő választható.</span>
-        <span>Nagyítás: görgő, csípés, +/−; mozgatás: húzás.</span>
+        <span><i class="dot"></i>Gold frame: free tile</span>
+        <span><i class="dot sel"></i>Orange: selected</span>
+        <span><i class="dot tip"></i>Blue: hint</span>
+        <span>Tiles open on a side and not covered from above can be selected.</span>
+        <span>Zoom: scroll, pinch, +/−; move: drag.</span>
       </div>
     </div>
-    <div>Csak azonos minták párosíthatók.</div>
+    <div>Only identical patterns can be matched.</div>
   </footer>
 </main>
 <script>
@@ -352,11 +352,11 @@ function bonusTileSVG(idx){
 
 function buildFaces(){
   const list=[];
-  for(let v=1;v<=9;v++) list.push({id:`dot-${v}`,label:`${v} Kör`,svg:dotTileSVG(v)});
-  for(let v=1;v<=9;v++) list.push({id:`bam-${v}`,label:`${v} Bambusz`,svg:bambooTileSVG(v)});
-  for(let v=1;v<=9;v++) list.push({id:`char-${v}`,label:`${v} Karakter`,svg:charTileSVG(v)});
-  honorChars.forEach((h,i)=>list.push({id:`honor-${i}`,label:h.frame?'Fehér Sárkány':h.ch,svg:honorTileSVG(i)}));
-  for(let i=0;i<8;i++) list.push({id:`bonus-${i}`,label:i<4?`Évszak ${i+1}`:`Virág ${i-3}`,svg:bonusTileSVG(i)});
+  for(let v=1;v<=9;v++) list.push({id:`dot-${v}`,label:`${v} Dots`,svg:dotTileSVG(v)});
+  for(let v=1;v<=9;v++) list.push({id:`bam-${v}`,label:`${v} Bamboo`,svg:bambooTileSVG(v)});
+  for(let v=1;v<=9;v++) list.push({id:`char-${v}`,label:`${v} Characters`,svg:charTileSVG(v)});
+  honorChars.forEach((h,i)=>list.push({id:`honor-${i}`,label:h.frame?'White Dragon':h.ch,svg:honorTileSVG(i)}));
+  for(let i=0;i<8;i++) list.push({id:`bonus-${i}`,label:i<4?`Season ${i+1}`:`Flower ${i-3}`,svg:bonusTileSVG(i)});
   return list;
 }
 
@@ -372,7 +372,7 @@ function buildCoords(fn){
 
 const layoutGenerators=[
   {
-    name:'Klasszikus Teknősbéka',
+    name:'Classic Turtle',
     build:(add,addRow)=>{
       const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
       [[0,1,12],[1,3,10],[2,2,11],[3,1,12],[4,1,12],[5,2,11],[6,3,10],[7,1,12]].forEach(([y,a,b])=>addRow(rng(a,b),y,0));
@@ -384,7 +384,7 @@ const layoutGenerators=[
     }
   },
   {
-    name:'Szárnyas Piramis',
+    name:'Winged Pyramid',
     build:(add,addRow)=>{
       addRow([6.5, 7.5], 0, 0);
       addRow([5.5, 6.5, 7.5, 8.5], 1, 0);
@@ -416,7 +416,7 @@ const layoutGenerators=[
     }
   },
   {
-    name:'Páncélos Teknősbéka',
+    name:'Armored Turtle',
     build:(add,addRow)=>{
       const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
       [[0,2.5,9.5],[1,1.5,10.5],[2,0.5,11.5],[3,0.5,11.5],[4,0.5,11.5],[5,0.5,11.5],[6,1.5,10.5],[7,2.5,9.5]].forEach(([y,a,b])=>addRow(rng(a,b),y,0));
@@ -428,7 +428,7 @@ const layoutGenerators=[
     }
   },
   {
-    name:'Gyémánt Templom',
+    name:'Diamond Temple',
     build:(add,addRow)=>{
       const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
       [[5,8],[4,9],[3,10],[2,11],[1,12],[1,12],[2,11],[3,10],[4,9],[5,8]].forEach(([a,b],y)=>addRow(rng(a,b),y,0));
@@ -439,7 +439,7 @@ const layoutGenerators=[
     }
   },
   {
-    name:'Kettős Torony',
+    name:'Twin Towers',
     build:(add,addRow)=>{
       const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
       const towers=[2,3,4,9,10,11];
@@ -457,7 +457,7 @@ const layoutGenerators=[
     }
   },
   {
-    name:'Sárkány Kereszt',
+    name:'Dragon Cross',
     build:(add,addRow)=>{
       const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
       const arm=[5,6,7,8];
@@ -474,7 +474,7 @@ const layoutGenerators=[
     }
   },
   {
-    name:'Lépcsőzetes Hullám',
+    name:'Stepped Wave',
     build:(add,addRow)=>{
       const rng=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
       for(let y=0;y<8;y++){
@@ -761,31 +761,31 @@ stage.addEventListener('click',e=>{const el=e.target.closest('.tile');if(el)choo
 
 function choose(t){
   if(locked||!t.alive)return;
-  if(!isFree(t)){shake(t);status.textContent='Ez a kő le van fedve, vagy mindkét oldalról beszorult.';return}
+  if(!isFree(t)){shake(t);status.textContent='This tile is covered or blocked on both sides.';return}
   if(!hinted.includes(t))setHint([]);
   if(!selected){selected=t;markSel();return}
   if(selected===t){selected=null;markSel();return}
   if(pairable(selected,t)){
     history.push({a:selected.id,b:t.id,moves});selected.alive=false;t.alive=false;moves++;selected=null;render();
-    status.innerHTML='<strong>Szép párosítás!</strong>';
+    status.innerHTML='<strong>Nice match!</strong>';
     if(!tiles.some(q=>q.alive))finish(true);
     else if(!hasMoves())status.innerHTML=NO_MOVES;
   }else{
-    selected=t;markSel();status.textContent='Ez a két kő nem alkot párt. Keress azonos mintát!';
+    selected=t;markSel();status.textContent='These two tiles do not match. Look for an identical pattern!';
   }
 }
-const NO_MOVES='<strong>Nincs több lehetséges pár.</strong> Keverd meg a köveket!';
+const NO_MOVES='<strong>No more possible pairs.</strong> Shuffle the tiles!';
 function hasMoves(){const free=tiles.filter(isFree);for(let i=0;i<free.length;i++)for(let j=i+1;j<free.length;j++)if(pairable(free[i],free[j]))return true;return false}
 function hint(){
   if(locked)return;
   const free=tiles.filter(isFree);
   for(let i=0;i<free.length;i++)for(let j=i+1;j<free.length;j++)if(pairable(free[i],free[j])){
     selected=free[i];markSel();setHint([free[i],free[j]]);reveal(free[i],free[j]);hinted.forEach(pulse);
-    status.innerHTML='Lehetséges pár: <strong>ezeket a köveket</strong> válaszd ki.';return;
+    status.innerHTML='Possible pair: select <strong>these tiles</strong>.';return;
   }
-  status.textContent='Nem található szabad pár. Keverd meg a köveket!';
+  status.textContent='No free pair found. Shuffle the tiles!';
 }
-function undo(){if(locked)return;const h=history.pop();if(!h)return;tiles.find(t=>t.id===h.a).alive=true;tiles.find(t=>t.id===h.b).alive=true;moves=h.moves;selected=null;status.textContent='Az előző lépés visszavonva.';render()}
+function undo(){if(locked)return;const h=history.pop();if(!h)return;tiles.find(t=>t.id===h.a).alive=true;tiles.find(t=>t.id===h.b).alive=true;moves=h.moves;selected=null;status.textContent='The last move was undone.';render()}
 
 function dealSolvable(arr,pairFaces){
   const sim=arr.map((t,i)=>({i,x:t.x,y:t.y,z:t.z,alive:true}));linkNeighbours(sim);
@@ -832,9 +832,9 @@ function reshuffle(){
   const inPlace=dealSolvable(alive,pf);
   if(!inPlace)rearrange(alive,pf);
   render();
-  status.textContent=inPlace?'A még fent lévő kövek újrakeverve.':'A kövek új helyre kerültek, így már megoldhatók.';
+  status.textContent=inPlace?'The remaining tiles have been reshuffled.':'The tiles were moved to new positions, so they can now be solved.';
 }
-function finish(win){tick();locked=true;document.getElementById('resultIcon').textContent=win?'✧':'☯';document.getElementById('resultTitle').textContent=win?'Tökéletes játék!':'Nincs több lépés';document.getElementById('resultText').textContent=win?`Eltüntetted az összes követ ${moves} lépésből. Játékidő: ${timeEl.textContent}.`:'Elfogytak a lehetséges párok. Keverd újra a köveket, vagy indíts új játékot.';document.getElementById('overlay').classList.add('show')}
+function finish(win){tick();locked=true;document.getElementById('resultIcon').textContent=win?'✧':'☯';document.getElementById('resultTitle').textContent=win?'Perfect game!':'No more moves';document.getElementById('resultText').textContent=win?`You cleared all the tiles in ${moves} moves. Time: ${timeEl.textContent}.`:'There are no possible pairs left. Reshuffle the tiles or start a new game.';document.getElementById('overlay').classList.add('show')}
 function newGame(isInitial=false){
   const picked=pickNextLayout(isInitial);
   baseCoords=picked.coords;orientCoords();
@@ -843,7 +843,7 @@ function newGame(isInitial=false){
   dealSolvable(tiles,[...faces,...faces]);
   moves=0;history=[];selected=null;locked=false;elapsed=0;start=Date.now();resetView();
   document.getElementById('overlay').classList.remove('show');
-  shapeLabel.innerHTML=`Alakzat: <strong>${picked.name}</strong>`;
+  shapeLabel.innerHTML=`Layout: <strong>${picked.name}</strong>`;
   status.textContent='';
   build();render();tick();
 }

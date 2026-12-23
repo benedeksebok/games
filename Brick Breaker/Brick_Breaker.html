@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -107,36 +107,36 @@
     <header id="hud" inert class="fixed top-0 left-0 right-0 z-20 px-4 py-3 sm:px-8 sm:py-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div class="flex items-center gap-3 sm:gap-6">
             <div class="hud-box border border-cyan-400/55 rounded-xl px-3.5 py-1.5 sm:px-5 sm:py-2">
-                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-cyan-300 font-bold">Pontszám</div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-cyan-300 font-bold">Score</div>
                 <div id="scoreDisplay" class="font-orbitron text-lg sm:text-2xl font-black text-white neon-text-cyan">000000</div>
             </div>
             <div class="hud-box border border-ochre rounded-xl px-3.5 py-1.5 sm:px-5 sm:py-2">
-                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-ochre-400 font-bold">Rekord</div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-ochre-400 font-bold">High Score</div>
                 <div id="highScoreDisplay" class="font-orbitron text-lg sm:text-2xl font-black text-ochre-200 neon-text-ochre">000000</div>
             </div>
         </div>
 
         <div class="hidden md:flex flex-col items-center hud-box border border-fuchsia-500/55 rounded-xl px-6 py-1.5">
-            <div class="text-xs uppercase tracking-widest text-fuchsia-400 font-bold">Pálya</div>
+            <div class="text-xs uppercase tracking-widest text-fuchsia-400 font-bold">Level</div>
             <div id="waveDisplay" class="font-orbitron text-xl font-black text-fuchsia-200 neon-text-pink">01</div>
         </div>
 
         <div class="flex items-center gap-2 sm:gap-4 pointer-events-auto">
             <div class="md:hidden hud-box border border-fuchsia-500/55 rounded-xl px-3 py-1.5 text-center">
-                <div class="text-[10px] uppercase tracking-widest text-fuchsia-400 font-bold">Pálya</div>
+                <div class="text-[10px] uppercase tracking-widest text-fuchsia-400 font-bold">Level</div>
                 <div id="waveDisplayMobile" class="font-orbitron text-base font-black text-fuchsia-200">01</div>
             </div>
 
             <div class="hud-box border border-pink-500/55 rounded-xl px-3.5 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 sm:gap-3">
-                <span class="text-[10px] sm:text-xs uppercase tracking-widest text-pink-400 font-bold hidden sm:inline">Életek</span>
+                <span class="text-[10px] sm:text-xs uppercase tracking-widest text-pink-400 font-bold hidden sm:inline">Lives</span>
                 <div id="livesContainer" class="flex items-center gap-1.5"></div>
             </div>
 
-            <button id="hudGfxBtn" type="button" title="Grafikai mód váltása (G)" class="px-2.5 py-2.5 sm:px-3 sm:py-3 rounded-xl bg-slate-950/90 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-950/80 transition text-xs font-orbitron font-bold cursor-pointer">
+            <button id="hudGfxBtn" type="button" title="Switch graphics mode (G)" class="px-2.5 py-2.5 sm:px-3 sm:py-3 rounded-xl bg-slate-950/90 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-950/80 transition text-xs font-orbitron font-bold cursor-pointer">
                 TURBO
             </button>
 
-            <button id="muteBtn" type="button" title="Hang ki/be (M)" class="p-2.5 sm:p-3 rounded-xl bg-slate-950/90 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-950/80 transition cursor-pointer">
+            <button id="muteBtn" type="button" title="Sound on/off (M)" class="p-2.5 sm:p-3 rounded-xl bg-slate-950/90 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-950/80 transition cursor-pointer">
                 <svg id="soundOnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
                 </svg>
@@ -145,11 +145,11 @@
                 </svg>
             </button>
 
-            <button id="menuBtn" type="button" title="Főmenü (Esc)" class="p-2.5 sm:p-3 rounded-xl bg-slate-950/90 border border-pink-500/60 text-pink-300 hover:bg-pink-950/80 transition text-xs font-orbitron font-bold cursor-pointer">
-                MENÜ
+            <button id="menuBtn" type="button" title="Main menu (Esc)" class="p-2.5 sm:p-3 rounded-xl bg-slate-950/90 border border-pink-500/60 text-pink-300 hover:bg-pink-950/80 transition text-xs font-orbitron font-bold cursor-pointer">
+                MENU
             </button>
 
-            <button id="pauseBtn" type="button" title="Szünet (P)" class="p-2.5 sm:p-3 rounded-xl bg-slate-950/90 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-950/80 transition cursor-pointer">
+            <button id="pauseBtn" type="button" title="Pause (P)" class="p-2.5 sm:p-3 rounded-xl bg-slate-950/90 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-950/80 transition cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
@@ -185,7 +185,7 @@
                 </div>
                 <div class="flex flex-col items-center justify-center p-1">
                     <span class="text-ochre-400 font-orbitron font-bold text-base sm:text-lg" style="text-shadow:0 0 10px #ffe600;">★</span>
-                    <span class="text-slate-300 text-[11px] mt-0.5">Bónusz</span>
+                    <span class="text-slate-300 text-[11px] mt-0.5">Bonus</span>
                     <span class="text-ochre-300 font-bold">POWER</span>
                 </div>
             </div>
@@ -193,45 +193,45 @@
             <!-- Grafikai mód választó kapcsoló -->
             <div class="bg-indigo-950/55 border border-cyan-500/35 rounded-2xl p-3.5 mb-5">
                 <div class="text-[11px] font-orbitron uppercase tracking-widest text-fuchsia-300 mb-2.5 font-bold">
-                    Grafikai megjelenítés (G billentyű)
+                    Graphics mode (G key)
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                     <button id="selectFastGfxBtn" type="button" class="gfx-option-active-fast border border-slate-700 rounded-xl py-2.5 px-3 text-left transition cursor-pointer">
                         <div class="flex items-center justify-between">
-                            <span class="font-orbitron font-bold text-xs sm:text-sm text-emerald-300">⚡ TURBO MÓD</span>
-                            <span id="fastCheck" class="text-xs font-bold text-emerald-300">AKTÍV</span>
+                            <span class="font-orbitron font-bold text-xs sm:text-sm text-emerald-300">⚡ TURBO MODE</span>
+                            <span id="fastCheck" class="text-xs font-bold text-emerald-300">ACTIVE</span>
                         </div>
-                        <div class="text-[11px] text-slate-200 mt-0.5">Gyorsított renderelés, stabil 60 FPS</div>
+                        <div class="text-[11px] text-slate-200 mt-0.5">Accelerated rendering, steady 60 FPS</div>
                     </button>
 
                     <button id="selectOrigGfxBtn" type="button" class="border border-slate-700 bg-slate-950/70 text-slate-400 hover:text-slate-200 rounded-xl py-2.5 px-3 text-left transition cursor-pointer">
                         <div class="flex items-center justify-between">
-                            <span class="font-orbitron font-bold text-xs sm:text-sm text-fuchsia-400">✦ EREDETI GRAFIKA</span>
-                            <span id="origCheck" class="text-xs font-bold text-fuchsia-400 hidden">AKTÍV</span>
+                            <span class="font-orbitron font-bold text-xs sm:text-sm text-fuchsia-400">✦ ORIGINAL</span>
+                            <span id="origCheck" class="text-xs font-bold text-fuchsia-400 hidden">ACTIVE</span>
                         </div>
-                        <div class="text-[11px] text-slate-400 mt-0.5">Teljes neon ragyogás (erős GPU-hoz)</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Full neon glow (for powerful GPUs)</div>
                     </button>
                 </div>
             </div>
 
             <div class="bg-cyan-950/40 border border-cyan-400/35 rounded-2xl p-3.5 mb-6 text-xs sm:text-sm text-slate-200 space-y-1">
                 <p class="font-semibold text-cyan-300">
-                    Irányítás: <span class="text-white">Bal / Jobb Nyíl (A-D)</span> vagy <span class="text-white">Egér / Érintés</span>
+                    Controls: <span class="text-white">Left / Right Arrow (A-D)</span> or <span class="text-white">Mouse / Touch</span>
                 </p>
                 <p class="font-semibold text-cyan-300">
-                    Labda indítás: <span class="text-white">Szóköz</span> vagy <span class="text-white">Bal klikk</span> <span class="text-slate-400 text-xs">(P: Szünet)</span>
+                    Launch ball: <span class="text-white">Space</span> or <span class="text-white">Left click</span> <span class="text-slate-400 text-xs">(P: Pause)</span>
                 </p>
                 <p class="font-semibold text-cyan-300">
-                    Új játék: <span class="text-white">Enter</span>  |  Főmenü: <span class="text-white">Esc</span>
+                    New game: <span class="text-white">Enter</span>  |  Main menu: <span class="text-white">Esc</span>
                 </p>
             </div>
 
             <div class="flex flex-col sm:flex-row justify-center gap-3">
                 <button id="startBtn" type="button" class="neon-btn w-full sm:flex-1 px-10 py-4 rounded-2xl font-orbitron font-bold text-base sm:text-lg tracking-widest text-white uppercase cursor-pointer">
-                    ÚJ JÁTÉK (ENTER)
+                    NEW GAME (ENTER)
                 </button>
                 <button id="continueBtn" type="button" class="hidden w-full sm:flex-1 px-10 py-4 rounded-2xl font-orbitron font-bold text-base sm:text-lg tracking-widest text-cyan-100 uppercase cursor-pointer border-2 border-cyan-400 bg-cyan-950/75 hover:bg-cyan-900/85 transition">
-                    JÁTÉK FOLYTATÁSA
+                    RESUME GAME
                 </button>
             </div>
         </div>
@@ -241,15 +241,15 @@
     <div id="pauseScreen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/80">
         <div class="glass-panel max-w-md w-full rounded-3xl p-8 text-center">
             <h2 class="font-orbitron text-3xl font-black text-cyan-300 neon-text-cyan mb-3 tracking-wider">
-                SZÜNET
+                PAUSED
             </h2>
-            <p class="text-slate-200 mb-6">A küldetés felfüggesztve. Készen állsz a folytatásra?</p>
+            <p class="text-slate-200 mb-6">Mission suspended. Ready to continue?</p>
             <div class="flex flex-col sm:flex-row gap-3 justify-center">
                 <button id="resumeBtn" type="button" class="neon-btn px-7 py-3.5 rounded-xl font-orbitron font-bold text-sm tracking-wider text-white uppercase cursor-pointer">
-                    FOLYTATÁS
+                    RESUME
                 </button>
                 <button id="restartFromPauseBtn" type="button" class="px-7 py-3.5 rounded-xl font-orbitron font-bold text-sm tracking-wider text-fuchsia-200 bg-indigo-950/90 border border-fuchsia-500/60 hover:bg-fuchsia-950/70 transition uppercase cursor-pointer">
-                    ÚJ JÁTÉK (ENTER)
+                    NEW GAME (ENTER)
                 </button>
             </div>
         </div>
@@ -259,29 +259,29 @@
     <div id="gameOverScreen" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/85">
         <div class="glass-panel max-w-md w-full rounded-3xl p-8 text-center border-fuchsia-500/60">
             <h2 class="font-orbitron text-3xl sm:text-4xl font-black text-pink-400 neon-text-pink mb-6 tracking-wider">
-                JÁTÉK VÉGE
+                GAME OVER
             </h2>
 
             <div class="bg-indigo-950/75 border border-fuchsia-500/35 rounded-2xl p-5 mb-6 space-y-3">
                 <div class="flex justify-between items-center">
-                    <span class="text-slate-300 uppercase text-xs font-bold tracking-wider">Elért pontszám</span>
+                    <span class="text-slate-300 uppercase text-xs font-bold tracking-wider">Final score</span>
                     <span id="finalScore" class="font-orbitron text-2xl font-black text-white neon-text-cyan">0</span>
                 </div>
                 <div class="flex justify-between items-center">
-                    <span class="text-slate-300 uppercase text-xs font-bold tracking-wider">Rekord</span>
+                    <span class="text-slate-300 uppercase text-xs font-bold tracking-wider">High Score</span>
                     <span id="finalHighScore" class="font-orbitron text-xl font-bold text-ochre-400 neon-text-ochre">0</span>
                 </div>
                 <div class="flex justify-between items-center">
-                    <span class="text-slate-300 uppercase text-xs font-bold tracking-wider">Elért pálya</span>
+                    <span class="text-slate-300 uppercase text-xs font-bold tracking-wider">Level reached</span>
                     <span id="finalWave" class="font-orbitron text-lg font-bold text-fuchsia-300">1</span>
                 </div>
                 <div id="newRecordBadge" class="hidden pt-2 border-t border-fuchsia-500/35 text-ochre-300 font-orbitron text-xs font-bold tracking-widest uppercase animate-pulse">
-                    ★ ÚJ REKORD! ★
+                    ★ NEW HIGH SCORE! ★
                 </div>
             </div>
 
             <button id="restartBtn" type="button" class="neon-btn w-full py-4 rounded-2xl font-orbitron font-bold text-base tracking-widest text-white uppercase cursor-pointer">
-                ÚJ JÁTÉK (ENTER)
+                NEW GAME (ENTER)
             </button>
         </div>
     </div>
@@ -289,8 +289,8 @@
     <!-- Pálya teljesítve értesítés -->
     <div id="waveBanner" class="fixed inset-x-0 top-24 z-20 pointer-events-none flex flex-col items-center justify-center opacity-0 transition-opacity duration-300">
         <div class="bg-indigo-950/90 border-y-2 border-fuchsia-500/80 px-10 py-4 text-center shadow-[0_0_30px_rgba(255,0,255,0.4)]">
-            <div id="waveBannerSub" class="text-xs font-orbitron tracking-[0.3em] text-fuchsia-300 uppercase mb-1">Szektor megtisztítva</div>
-            <div id="waveBannerTitle" class="font-orbitron text-2xl sm:text-4xl font-black text-white neon-text-cyan tracking-wider">PÁLYA 02 KÖVETKEZIK</div>
+            <div id="waveBannerSub" class="text-xs font-orbitron tracking-[0.3em] text-fuchsia-300 uppercase mb-1">Sector cleared</div>
+            <div id="waveBannerTitle" class="font-orbitron text-2xl sm:text-4xl font-black text-white neon-text-cyan tracking-wider">LEVEL 02 INCOMING</div>
         </div>
     </div>
 
@@ -840,7 +840,7 @@
                 const hudBtn = document.getElementById('hudGfxBtn');
                 if (hudBtn) {
                     if (isOrig) {
-                        hudBtn.textContent = 'EREDETI';
+                        hudBtn.textContent = 'ORIGINAL';
                         hudBtn.className = 'px-2.5 py-2.5 sm:px-3 sm:py-3 rounded-xl bg-slate-950/90 border border-fuchsia-500/60 text-fuchsia-300 hover:bg-fuchsia-950/80 transition text-xs font-orbitron font-bold cursor-pointer';
                     } else {
                         hudBtn.textContent = 'TURBO';
@@ -1186,8 +1186,8 @@
                 const newRecordBadge = document.getElementById('newRecordBadge');
                 const goScreen = document.getElementById('gameOverScreen');
 
-                if (finalScore) finalScore.textContent = this.score.toLocaleString('hu-HU');
-                if (finalHighScore) finalHighScore.textContent = this.highScore.toLocaleString('hu-HU');
+                if (finalScore) finalScore.textContent = this.score.toLocaleString('en-US');
+                if (finalHighScore) finalHighScore.textContent = this.highScore.toLocaleString('en-US');
                 if (finalWave) finalWave.textContent = this.wave.toString().padStart(2, '0');
                 if (newRecordBadge) newRecordBadge.classList.toggle('hidden', !isNewRecord);
 
@@ -1243,33 +1243,33 @@
                 const rows = Math.max(4, Math.min(8, Math.floor((maxBottom - startY + gap) / (brickH + gap))));
 
                 const patterns = [
-                    { name: 'GYÉMÁNT MÁTRIX', fn: (r, c, rows, cols) => {
+                    { name: 'DIAMOND MATRIX', fn: (r, c, rows, cols) => {
                         const mr = (rows - 1) / 2;
                         const mc = (cols - 1) / 2;
                         const dist = Math.abs(r - mr) / Math.max(1, mr) + Math.abs(c - mc) / Math.max(1, mc);
                         return dist <= 1.15;
                     }},
-                    { name: 'SZINUSZ HULLÁM', fn: (r, c, rows, cols) => {
+                    { name: 'SINE WAVE', fn: (r, c, rows, cols) => {
                         const phase = (c / Math.max(1, cols - 1)) * Math.PI * 2;
                         const waveRow = Math.round(((Math.sin(phase) + 1) * 0.5) * (rows - 3));
                         return Math.abs(r - waveRow) <= 1 || r === 0;
                     }},
-                    { name: 'IKER BÁSTYA', fn: (r, c, rows, cols) => {
+                    { name: 'TWIN BASTION', fn: (r, c, rows, cols) => {
                         const isEdgeCol = c < 2 || c >= cols - 2;
                         const isCenterArch = c >= Math.floor(cols * 0.35) && c < Math.ceil(cols * 0.65) && r < rows - 2;
                         return isEdgeCol || isCenterArch || (r === 1 && c % 2 === 0);
                     }},
-                    { name: 'FORDÍTOTT PIRAMIS', fn: (r, c, rows, cols) => {
+                    { name: 'INVERTED PYRAMID', fn: (r, c, rows, cols) => {
                         const inset = Math.floor((r / rows) * (cols / 2));
                         return c >= inset && c < cols - inset;
                     }},
-                    { name: 'GALAXIS GYŰRŰ', fn: (r, c, rows, cols) => {
+                    { name: 'GALAXY RING', fn: (r, c, rows, cols) => {
                         const nr = (r / (rows - 1)) * 2 - 1;
                         const nc = (c / (cols - 1)) * 2 - 1;
                         const rad = Math.sqrt(nr * nr + nc * nc);
                         return (rad >= 0.35 && rad <= 1.05) || (r === 0 && c % 2 === 1);
                     }},
-                    { name: 'KIBER RÁCS', fn: (r, c, rows, cols) => {
+                    { name: 'CYBER GRID', fn: (r, c, rows, cols) => {
                         return (r % 2 === 0 && c % 2 === 0) || (r % 2 === 1 && c % 2 === 1) || r === 0;
                     }}
                 ];
@@ -1341,8 +1341,8 @@
                 const banner = document.getElementById('waveBanner');
                 const sub = document.getElementById('waveBannerSub');
                 const title = document.getElementById('waveBannerTitle');
-                if (sub) sub.textContent = `Alakzat: ${patternName}`;
-                if (title) title.textContent = `PÁLYA ${waveNum.toString().padStart(2, '0')} KÖVETKEZIK`;
+                if (sub) sub.textContent = `Formation: ${patternName}`;
+                if (title) title.textContent = `LEVEL ${waveNum.toString().padStart(2, '0')} INCOMING`;
                 if (banner) {
                     banner.classList.remove('opacity-0');
                     setTimeout(() => {
@@ -1997,7 +1997,7 @@
                 } catch (err) {
                     if (!this._errLogged) {
                         this._errLogged = true;
-                        console.error('Neon Breaker futásidejű hiba:', err);
+                        console.error('Neon Breaker runtime error:', err);
                     }
                     if (this.ctx) {
                         this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -2020,7 +2020,7 @@
                 window.__neonBreakerGame = game;
                 game.start();
             } catch (err) {
-                console.error('Neon Breaker indítási hiba:', err);
+                console.error('Neon Breaker startup error:', err);
             }
         }
 

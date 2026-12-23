@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -644,14 +644,14 @@
       <span class="brand-title">TETRIS</span>
     </div>
     <div class="top-actions">
-      <button class="icon-btn" id="btn-pause" type="button" aria-label="Szünet (P)" title="Szünet (P)">
+      <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause (P)" title="Pause (P)">
         <svg id="ico-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
       </button>
-      <button class="icon-btn" id="btn-sound" type="button" aria-label="Hang ki/be" title="Hang ki/be">
+      <button class="icon-btn" id="btn-sound" type="button" aria-label="Sound on/off" title="Sound on/off">
         <svg id="ico-sound-on" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         <svg id="ico-sound-off" viewBox="0 0 24 24" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
       </button>
-      <button class="icon-btn" id="btn-theme" type="button" aria-label="Téma váltása" title="Világos / Sötét mód">
+      <button class="icon-btn" id="btn-theme" type="button" aria-label="Change theme" title="Light / Dark mode">
         <svg id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         <svg id="ico-moon" viewBox="0 0 24 24" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
       </button>
@@ -663,7 +663,7 @@
     <aside class="side">
       <div class="card hold-card" id="hold-card">
         <div class="card-head">
-          <h3>Tartalék</h3>
+          <h3>Hold</h3>
           <kbd>C</kbd>
         </div>
         <canvas id="hold" width="80" height="72"></canvas>
@@ -671,15 +671,15 @@
 
       <div class="card">
         <div class="card-head">
-          <h3>Pont</h3>
+          <h3>Score</h3>
         </div>
         <div class="v" id="score">0</div>
       </div>
 
       <div class="card" id="best-card">
         <div class="card-head">
-          <h3>Rekord</h3>
-          <span class="trophy-badge" title="Új rekord!">★</span>
+          <h3>Best</h3>
+          <span class="trophy-badge" title="New high score!">★</span>
         </div>
         <div class="v" id="best">0</div>
       </div>
@@ -692,29 +692,29 @@
           <div class="level-progress" aria-hidden="true">
             <div class="level-progress-fill" id="lvl-bar"></div>
           </div>
-          <canvas id="board" width="300" height="600" tabindex="0" aria-label="Tetris játéktér"></canvas>
+          <canvas id="board" width="300" height="600" tabindex="0" aria-label="Tetris playfield"></canvas>
           <div class="over" id="overlay">
             <span class="over-badge" id="ov-badge">Neo Arcade</span>
             <h2 id="ovt">Tetris</h2>
-            <p id="ovp">Nyomj Entert vagy kattints az indításhoz.</p>
+            <p id="ovp">Press Enter or click to start.</p>
             <div class="over-stats" id="ov-stats">
-              <div class="ostat"><span>Pont</span><strong id="ov-score">0</strong></div>
-              <div class="ostat"><span>Szint</span><strong id="ov-level">1</strong></div>
-              <div class="ostat"><span>Sorok</span><strong id="ov-lines">0</strong></div>
+              <div class="ostat"><span>Score</span><strong id="ov-score">0</strong></div>
+              <div class="ostat"><span>Level</span><strong id="ov-level">1</strong></div>
+              <div class="ostat"><span>Lines</span><strong id="ov-lines">0</strong></div>
             </div>
-            <button class="cta-btn" id="go" type="button">Játék indítása</button>
+            <button class="cta-btn" id="go" type="button">Start game</button>
           </div>
         </div>
       </div>
 
       <!-- Érintőképernyős vezérlőpad -->
-      <div class="pad" aria-label="Érintővezérlők">
-        <button type="button" data-a="hold" aria-label="Tartalék" title="Tartalék">⇄</button>
-        <button type="button" data-a="l" aria-label="Balra">◀</button>
-        <button type="button" data-a="r" aria-label="Jobbra">▶</button>
-        <button type="button" data-a="rot" aria-label="Forgatás">⟳</button>
-        <button type="button" data-a="sd" aria-label="Gyors esés">▼</button>
-        <button type="button" class="pad-accent" data-a="hd" aria-label="Ejtés">⤓</button>
+      <div class="pad" aria-label="Touch controls">
+        <button type="button" data-a="hold" aria-label="Hold" title="Hold">⇄</button>
+        <button type="button" data-a="l" aria-label="Left">◀</button>
+        <button type="button" data-a="r" aria-label="Right">▶</button>
+        <button type="button" data-a="rot" aria-label="Rotate">⟳</button>
+        <button type="button" data-a="sd" aria-label="Soft drop">▼</button>
+        <button type="button" class="pad-accent" data-a="hd" aria-label="Hard drop">⤓</button>
       </div>
     </section>
 
@@ -722,36 +722,36 @@
     <aside class="side">
       <div class="card">
         <div class="card-head">
-          <h3>Következő</h3>
+          <h3>Next</h3>
         </div>
         <canvas id="next" width="80" height="224"></canvas>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h3>Szint</h3>
+          <h3>Level</h3>
         </div>
         <div class="v" id="level">1</div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h3>Sorok</h3>
+          <h3>Lines</h3>
         </div>
         <div class="v" id="lines">0</div>
       </div>
 
       <div class="card hint-card">
         <div class="card-head">
-          <h3>Irányítás</h3>
+          <h3>Controls</h3>
         </div>
         <div class="hint-list">
-          <div class="hint-row"><span>Mozgatás</span><span class="hint-keys"><kbd>←</kbd><kbd>→</kbd></span></div>
-          <div class="hint-row"><span>Forgatás</span><span class="hint-keys"><kbd>↑</kbd></span></div>
-          <div class="hint-row"><span>Lassú ejtés</span><span class="hint-keys"><kbd>↓</kbd></span></div>
-          <div class="hint-row"><span>Ejtés</span><span class="hint-keys"><kbd>Space</kbd></span></div>
-          <div class="hint-row"><span>Tartalék</span><span class="hint-keys"><kbd>C</kbd></span></div>
-          <div class="hint-row"><span>Szünet</span><span class="hint-keys"><kbd>P</kbd></span></div>
+          <div class="hint-row"><span>Move</span><span class="hint-keys"><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="hint-row"><span>Rotate</span><span class="hint-keys"><kbd>↑</kbd></span></div>
+          <div class="hint-row"><span>Soft drop</span><span class="hint-keys"><kbd>↓</kbd></span></div>
+          <div class="hint-row"><span>Drop</span><span class="hint-keys"><kbd>Space</kbd></span></div>
+          <div class="hint-row"><span>Hold</span><span class="hint-keys"><kbd>C</kbd></span></div>
+          <div class="hint-row"><span>Pause</span><span class="hint-keys"><kbd>P</kbd></span></div>
         </div>
       </div>
     </aside>
@@ -1076,14 +1076,14 @@ function end() {
     try { localStorage.setItem('tetris-best', best); } catch (e) {}
   }
   ui();
-  $('ov-badge').textContent = 'Játék vége';
-  $('ovt').textContent = 'Vége a játéknak';
-  $('ovp').textContent = 'Nyomj Entert vagy kattints az újraindításhoz.';
+  $('ov-badge').textContent = 'Game over';
+  $('ovt').textContent = 'Game over';
+  $('ovp').textContent = 'Press Enter or click to restart.';
   $('ov-score').textContent = score;
   $('ov-level').textContent = level;
   $('ov-lines').textContent = lines;
   $('ov-stats').classList.add('visible');
-  $('go').textContent = 'Új játék';
+  $('go').textContent = 'New game';
   $('overlay').hidden = false;
   requestAnimationFrame(() => $('go').focus());
 }
@@ -1340,11 +1340,11 @@ function act(a) {
 function togglePause() {
   if (state === 'play') {
     state = 'pause';
-    $('ov-badge').textContent = 'Megállítva';
-    $('ovt').textContent = 'Szünet';
-    $('ovp').textContent = 'Nyomj Entert vagy P-t a folytatáshoz.';
+    $('ov-badge').textContent = 'Suspended';
+    $('ovt').textContent = 'Paused';
+    $('ovp').textContent = 'Press Enter or P to continue.';
     $('ov-stats').classList.remove('visible');
-    $('go').textContent = 'Folytatás';
+    $('go').textContent = 'Resume';
     $('overlay').hidden = false;
     requestAnimationFrame(() => $('go').focus());
   } else if (state === 'pause') {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -163,11 +163,11 @@
         <div class="flex flex-col gap-2">
             <div class="flex items-baseline gap-4 sm:gap-7">
                 <div>
-                    <div class="text-[10px] sm:text-xs tracking-[0.2em] text-cyan-400/70 font-display uppercase">PONTSZÁM</div>
+                    <div class="text-[10px] sm:text-xs tracking-[0.2em] text-cyan-400/70 font-display uppercase">SCORE</div>
                     <div id="hudScore" class="text-2xl sm:text-4xl font-display font-black text-white glow-cyan tracking-wider">000000</div>
                 </div>
                 <div>
-                    <div class="text-[10px] sm:text-xs tracking-[0.2em] text-pink-400/70 font-display uppercase">REKORD</div>
+                    <div class="text-[10px] sm:text-xs tracking-[0.2em] text-pink-400/70 font-display uppercase">HIGH SCORE</div>
                     <div id="hudHighScore" class="text-lg sm:text-2xl font-display font-bold text-pink-400 glow-magenta tracking-wider">000000</div>
                 </div>
             </div>
@@ -175,25 +175,25 @@
             <!-- Lives Icons Container -->
             <div class="flex items-center gap-3 mt-1">
                 <div id="hudLives" class="flex items-center gap-2"></div>
-                <span id="extraLifeToast" class="text-xs font-display font-bold text-emerald-400 tracking-widest opacity-0 transition-opacity duration-300">+1 EXTRA ÉLET!</span>
+                <span id="extraLifeToast" class="text-xs font-display font-bold text-emerald-400 tracking-widest opacity-0 transition-opacity duration-300">+1 EXTRA LIFE!</span>
             </div>
         </div>
 
         <!-- Center: Wave / Level Indicator -->
         <div class="hidden md:flex flex-col items-center">
             <div class="px-4 py-1 rounded-full border border-cyan-500/30 bg-slate-950/60 backdrop-blur-sm">
-                <span class="text-xs font-display tracking-[0.25em] text-cyan-300">HULLÁM <span id="hudWave" class="text-white font-bold text-sm ml-1">01</span></span>
+                <span class="text-xs font-display tracking-[0.25em] text-cyan-300">WAVE <span id="hudWave" class="text-white font-bold text-sm ml-1">01</span></span>
             </div>
-            <div id="hudControlMode" class="text-[11px] text-slate-400 mt-1 tracking-wider uppercase">IRÁNYÍTÁS: EGÉR + BILLENTYŰZET</div>
+            <div id="hudControlMode" class="text-[11px] text-slate-400 mt-1 tracking-wider uppercase">CONTROLS: MOUSE + KEYBOARD</div>
         </div>
 
         <!-- Right: Hyperspace Meter & Utility Buttons -->
         <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
             <!-- Hyperspace Cooldown Indicator -->
-            <button id="btnHyperspaceHud" onclick="triggerHyperspace()" title="Hipertér Ugrás (Shift / H)" class="flex flex-col items-end mr-1 sm:mr-2 group cursor-pointer bg-slate-900/60 hover:bg-slate-800/80 border border-purple-500/40 rounded-lg px-2.5 py-1.5 transition">
+            <button id="btnHyperspaceHud" onclick="triggerHyperspace()" title="Hyperspace Jump (Shift / H)" class="flex flex-col items-end mr-1 sm:mr-2 group cursor-pointer bg-slate-900/60 hover:bg-slate-800/80 border border-purple-500/40 rounded-lg px-2.5 py-1.5 transition">
                 <div class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-purple-400 animate-ping" id="hyperDot"></span>
-                    <span class="text-[10px] sm:text-xs font-display font-bold tracking-wider text-purple-300">HIPERTÉR</span>
+                    <span class="text-[10px] sm:text-xs font-display font-bold tracking-wider text-purple-300">HYPERSPACE</span>
                 </div>
                 <div class="w-20 sm:w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
                     <div id="hyperBar" class="h-full bg-gradient-to-r from-purple-500 to-cyan-400 w-full transition-all duration-100"></div>
@@ -201,14 +201,14 @@
             </button>
 
             <!-- Control Mode Toggle -->
-            <button id="btnToggleMouse" onclick="toggleMouseSteering()" title="Egér célzás be/ki" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Egér irányítás">
+            <button id="btnToggleMouse" onclick="toggleMouseSteering()" title="Mouse aiming on/off" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Mouse control">
                 <svg id="iconMouseOn" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
                 </svg>
             </button>
 
             <!-- Audio Mute Toggle -->
-            <button id="btnAudio" onclick="toggleMute()" title="Hang ki/be (M)" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Hang">
+            <button id="btnAudio" onclick="toggleMute()" title="Sound on/off (M)" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Sound">
                 <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
                 </svg>
@@ -218,7 +218,7 @@
             </button>
 
             <!-- Pause Button -->
-            <button id="btnPause" onclick="togglePause()" title="Szünet (P / Esc)" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Szünet">
+            <button id="btnPause" onclick="togglePause()" title="Pause (P / Esc)" class="p-2.5 rounded-xl glass-panel text-cyan-300 hover:text-white hover:border-cyan-400 transition" aria-label="Pause">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
@@ -235,7 +235,7 @@
         <div class="flex gap-2 pointer-events-auto">
             <button id="touchHyper" onclick="triggerHyperspace()" class="w-12 h-14 rounded-2xl glass-panel border-purple-500/50 flex items-center justify-center text-purple-400 active:bg-purple-500/30 text-xs font-display font-bold">HYP</button>
             <button id="touchThrust" class="w-14 h-14 rounded-2xl glass-panel border-orange-500/50 flex items-center justify-center text-orange-400 active:bg-orange-500/30 text-xl font-bold">▲</button>
-            <button id="touchFire" class="w-16 h-14 rounded-2xl glass-panel border-pink-500/50 flex items-center justify-center text-pink-400 active:bg-pink-500/30 text-sm font-display font-bold">TŰZ</button>
+            <button id="touchFire" class="w-16 h-14 rounded-2xl glass-panel border-pink-500/50 flex items-center justify-center text-pink-400 active:bg-pink-500/30 text-sm font-display font-bold">FIRE</button>
         </div>
     </div>
 
@@ -254,59 +254,59 @@
 
             <!-- High Score Badge -->
             <div class="inline-flex items-center gap-3 px-5 py-2 rounded-2xl bg-slate-950/70 border border-pink-500/30 mb-6">
-                <span class="text-xs font-display tracking-widest text-slate-400">MENTETT REKORD:</span>
+                <span class="text-xs font-display tracking-widest text-slate-400">SAVED HIGH SCORE:</span>
                 <span id="menuHighScore" class="font-display text-xl font-bold text-pink-400 glow-magenta">000000</span>
             </div>
 
             <!-- Difficulty / Mode Selector -->
             <div class="mb-6">
-                <div class="text-xs font-display tracking-[0.2em] text-slate-400 mb-2.5 uppercase">JÁTÉKMÓD / NEHÉZSÉG</div>
+                <div class="text-xs font-display tracking-[0.2em] text-slate-400 mb-2.5 uppercase">GAME MODE / DIFFICULTY</div>
                 <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto">
                     <button type="button" onclick="setDifficulty('cadet')" id="diff-cadet" aria-pressed="false" aria-keyshortcuts="1" class="diff-btn py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-display text-xs sm:text-sm font-bold transition cursor-pointer">
-                        KADÉT
-                        <span class="block text-[10px] font-sans font-normal text-slate-400">Lassabb sziklák</span>
+                        CADET
+                        <span class="block text-[10px] font-sans font-normal text-slate-400">Slower rocks</span>
                     </button>
                     <button type="button" onclick="setDifficulty('arcade')" id="diff-arcade" aria-pressed="true" aria-keyshortcuts="2" class="diff-btn active py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-display text-xs sm:text-sm font-bold transition cursor-pointer">
-                        1979 KLASSZIK
-                        <span class="block text-[10px] font-sans font-normal text-cyan-300/80">Eredeti tempó</span>
+                        1979 CLASSIC
+                        <span class="block text-[10px] font-sans font-normal text-cyan-300/80">Original pace</span>
                     </button>
                     <button type="button" onclick="setDifficulty('veteran')" id="diff-veteran" aria-pressed="false" aria-keyshortcuts="3" class="diff-btn py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 font-display text-xs sm:text-sm font-bold transition cursor-pointer">
-                        VETERÁN
-                        <span class="block text-[10px] font-sans font-normal text-pink-400/80">Gyors UFO-k</span>
+                        VETERAN
+                        <span class="block text-[10px] font-sans font-normal text-pink-400/80">Fast UFOs</span>
                     </button>
                 </div>
-                <div class="mt-2 text-[10px] font-display tracking-wider text-slate-500">FOKOZAT VÁLTÁSA: 1 / 2 / 3</div>
+                <div class="mt-2 text-[10px] font-display tracking-wider text-slate-500">CHANGE LEVEL: 1 / 2 / 3</div>
             </div>
 
             <!-- Controls Guide Grid -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left bg-slate-950/60 p-4 rounded-2xl border border-slate-800/90 mb-7 text-sm">
                 <div class="space-y-2">
-                    <div class="font-display text-xs tracking-wider text-cyan-400 font-bold border-b border-slate-800 pb-1">EGÉR IRÁNYÍTÁS</div>
+                    <div class="font-display text-xs tracking-wider text-cyan-400 font-bold border-b border-slate-800 pb-1">MOUSE CONTROLS</div>
                     <div class="flex justify-between items-center text-slate-300">
-                        <span>Célzás / Forgatás</span>
-                        <span class="kbd">EGÉRKURZOR</span>
+                        <span>Aim / Rotate</span>
+                        <span class="kbd">MOUSE CURSOR</span>
                     </div>
                     <div class="flex justify-between items-center text-slate-300">
-                        <span>Lézer tüzelés</span>
-                        <span class="kbd">BAL GOMB</span>
+                        <span>Fire laser</span>
+                        <span class="kbd">LEFT BUTTON</span>
                     </div>
                     <div class="flex justify-between items-center text-slate-300">
-                        <span>Hajtómű gyorsítás</span>
-                        <span class="kbd">JOBB / KÖZÉPSŐ</span>
+                        <span>Engine thrust</span>
+                        <span class="kbd">RIGHT / MIDDLE</span>
                     </div>
                 </div>
                 <div class="space-y-2">
-                    <div class="font-display text-xs tracking-wider text-orange-400 font-bold border-b border-slate-800 pb-1">BILLENTYŰZET</div>
+                    <div class="font-display text-xs tracking-wider text-orange-400 font-bold border-b border-slate-800 pb-1">KEYBOARD</div>
                     <div class="flex justify-between items-center text-slate-300">
-                        <span>Forgatás / Gyorsítás</span>
+                        <span>Rotate / Thrust</span>
                         <span><span class="kbd">A</span> <span class="kbd">D</span> / <span class="kbd">W</span> <span class="kbd">↑</span></span>
                     </div>
                     <div class="flex justify-between items-center text-slate-300">
-                        <span>Tüzelés</span>
-                        <span class="kbd">SZÓKÖZ</span>
+                        <span>Fire</span>
+                        <span class="kbd">SPACE</span>
                     </div>
                     <div class="flex justify-between items-center text-slate-300">
-                        <span>Hipertér / Szünet</span>
+                        <span>Hyperspace / Pause</span>
                         <span><span class="kbd">SHIFT</span> / <span class="kbd">P</span></span>
                     </div>
                 </div>
@@ -314,11 +314,11 @@
 
             <!-- Start Button -->
             <button id="btnStart" type="button" onclick="startGame()" aria-keyshortcuts="Enter S J" class="btn-neon font-display font-black text-lg sm:text-xl tracking-[0.2em] px-10 py-4 rounded-2xl w-full sm:w-auto uppercase">
-                JÁTÉK INDÍTÁSA
+                START GAME
             </button>
 
             <div class="mt-4 text-xs text-slate-400">
-                Minden <span class="text-emerald-400 font-bold">10 000 pont</span> után extra élet jár
+                Extra life every <span class="text-emerald-400 font-bold">10,000 points</span>
             </div>
         </div>
     </div>
@@ -326,15 +326,15 @@
     <!-- PAUSE OVERLAY -->
     <div id="pauseScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm hidden">
         <div class="glass-panel rounded-3xl max-w-md w-full p-7 text-center">
-            <h2 class="font-display text-3xl font-black text-cyan-400 glow-cyan tracking-widest mb-2">SZÜNET</h2>
-            <p class="text-slate-300 text-sm mb-6">A szektor időzítése felfüggesztve.</p>
+            <h2 class="font-display text-3xl font-black text-cyan-400 glow-cyan tracking-widest mb-2">PAUSED</h2>
+            <p class="text-slate-300 text-sm mb-6">Sector timing suspended.</p>
             
             <div class="flex flex-col gap-3">
                 <button onclick="togglePause()" class="btn-neon font-display font-bold tracking-widest py-3.5 px-6 rounded-xl">
-                    FOLYTATÁS
+                    RESUME
                 </button>
                 <button onclick="returnToMenu()" class="btn-magenta font-display font-bold tracking-widest py-3 px-6 rounded-xl text-sm">
-                    FŐMENÜBE LÉPÉS
+                    BACK TO MAIN MENU
                 </button>
             </div>
         </div>
@@ -346,36 +346,36 @@
             <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-pink-500 via-orange-500 to-cyan-400"></div>
             
             <div id="newRecordBadge" class="hidden inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-display text-xs font-bold tracking-[0.2em] mb-3 animate-bounce">
-                ★ ÚJ REKORD! ★
+                ★ NEW HIGH SCORE! ★
             </div>
 
             <h2 class="font-display text-4xl sm:text-5xl font-black text-pink-500 glow-magenta tracking-wider mb-2">
-                VÉGE A JÁTÉKNAK
+                GAME OVER
             </h2>
-            <p class="text-slate-400 text-sm mb-6">Az űrhajód megsemmisült az aszteroidamezőben.</p>
+            <p class="text-slate-400 text-sm mb-6">Your ship was destroyed in the asteroid field.</p>
 
             <!-- Stats Summary -->
             <div class="grid grid-cols-3 gap-3 bg-slate-950/70 p-4 rounded-2xl border border-slate-800 mb-7">
                 <div>
-                    <div class="text-[11px] font-display text-slate-400 tracking-wider">PONTSZÁM</div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">SCORE</div>
                     <div id="finalScore" class="font-display text-xl sm:text-2xl font-black text-white glow-cyan mt-1">0</div>
                 </div>
                 <div>
-                    <div class="text-[11px] font-display text-slate-400 tracking-wider">ELÉRT HULLÁM</div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">WAVE REACHED</div>
                     <div id="finalWave" class="font-display text-xl sm:text-2xl font-black text-orange-400 glow-orange mt-1">1</div>
                 </div>
                 <div>
-                    <div class="text-[11px] font-display text-slate-400 tracking-wider">REKORD</div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">HIGH SCORE</div>
                     <div id="finalHighScore" class="font-display text-xl sm:text-2xl font-black text-pink-400 glow-magenta mt-1">0</div>
                 </div>
             </div>
 
             <div class="flex flex-col sm:flex-row gap-3 justify-center">
                 <button onclick="startGame()" class="btn-neon font-display font-black tracking-widest py-3.5 px-8 rounded-xl flex-1">
-                    ÚJRAJÁTSZÁS
+                    PLAY AGAIN
                 </button>
                 <button onclick="returnToMenu()" class="px-6 py-3.5 rounded-xl border border-slate-600 text-slate-300 hover:text-white hover:border-slate-400 font-display font-bold text-sm tracking-wider transition cursor-pointer">
-                    FŐMENÜ
+                    MAIN MENU
                 </button>
             </div>
         </div>
@@ -396,9 +396,9 @@
         const STORAGE_KEY = 'asteroids_neon_1979_highscore';
         
         const DIFFICULTIES = {
-            cadet:   { speedMult: 0.72, ufoRate: 19, ufoAccuracy: 0.45, startAsteroids: 3, label: 'KADÉT' },
-            arcade:  { speedMult: 1.00, ufoRate: 14, ufoAccuracy: 0.22, startAsteroids: 4, label: '1979 KLASSZIK' },
-            veteran: { speedMult: 1.32, ufoRate: 10, ufoAccuracy: 0.10, startAsteroids: 5, label: 'VETERÁN' }
+            cadet:   { speedMult: 0.72, ufoRate: 19, ufoAccuracy: 0.45, startAsteroids: 3, label: 'CADET' },
+            arcade:  { speedMult: 1.00, ufoRate: 14, ufoAccuracy: 0.22, startAsteroids: 4, label: '1979 CLASSIC' },
+            veteran: { speedMult: 1.32, ufoRate: 10, ufoAccuracy: 0.10, startAsteroids: 5, label: 'VETERAN' }
         };
 
         let currentDifficulty = 'arcade';
@@ -852,7 +852,7 @@
                 floatingTexts.push({
                     x: ship.x,
                     y: ship.y - 25,
-                    text: 'HIPERTÉR HIBA!',
+                    text: 'HYPERSPACE FAILURE!',
                     color: '#ff007f',
                     life: 1.3,
                     vy: -30
@@ -984,11 +984,11 @@
             const label = document.getElementById('hudControlMode');
             const btn = document.getElementById('btnToggleMouse');
             if (mouse.steeringEnabled) {
-                label.textContent = 'IRÁNYÍTÁS: EGÉR + BILLENTYŰZET';
+                label.textContent = 'CONTROLS: MOUSE + KEYBOARD';
                 btn.classList.add('text-cyan-300');
                 btn.classList.remove('text-slate-500');
             } else {
-                label.textContent = 'IRÁNYÍTÁS: CSAK BILLENTYŰZET';
+                label.textContent = 'CONTROLS: KEYBOARD ONLY';
                 btn.classList.remove('text-cyan-300');
                 btn.classList.add('text-slate-500');
             }
@@ -1068,9 +1068,9 @@
             document.getElementById('mobileControls').classList.add('hidden');
             document.getElementById('gameOverScreen').classList.remove('hidden');
 
-            document.getElementById('finalScore').textContent = score.toLocaleString('hu-HU');
+            document.getElementById('finalScore').textContent = score.toLocaleString('en-US');
             document.getElementById('finalWave').textContent = wave;
-            document.getElementById('finalHighScore').textContent = highScore.toLocaleString('hu-HU');
+            document.getElementById('finalHighScore').textContent = highScore.toLocaleString('en-US');
 
             const isNewRecord = score > 0 && score >= highScore;
             document.getElementById('newRecordBadge').classList.toggle('hidden', !isNewRecord);
@@ -1230,7 +1230,7 @@
                     floatingTexts.push({
                         x: canvas.width / 2,
                         y: canvas.height * 0.35,
-                        text: `HULLÁM ${wave}`,
+                        text: `WAVE ${wave}`,
                         color: '#00f3ff',
                         life: 1.5,
                         vy: -15

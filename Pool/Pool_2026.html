@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -708,19 +708,19 @@ button:focus-visible, input[type="range"]#pw:focus-visible {
     <div id="toast"></div>
   </div>
   <div id="ctl">
-    <div class="spin-box" title="Ütési pont a fehér golyón. Szaggatott kör = alapütés (közép, kis követéssel). Fent: követő, lent: húzó, oldalt: oldalcsavar. Dupla kattintás vagy R: alaphelyzet.">
-      <span class="pw-label">Pörgetés</span>
+    <div class="spin-box" title="Contact point on the cue ball. Dashed circle = default shot (center, with slight follow). Top: follow, bottom: draw, sides: side spin. Double-click or R: reset.">
+      <span class="pw-label">Spin</span>
       <div id="spin"><i id="spinDef"></i><i id="spinDot"></i></div>
     </div>
     <div class="pw-box">
-      <span class="pw-label">Erő</span>
+      <span class="pw-label">Power</span>
       <input type="range" id="pw" min="5" max="100" value="55">
       <span id="pwVal">55%</span>
     </div>
-    <button id="shoot">LÖVÉS</button>
-    <button id="menu">Menü</button>
+    <button id="shoot">SHOOT</button>
+    <button id="menu">Menu</button>
   </div>
-  <p class="help">Célzás: egér vagy érintés · Erő: egérgörgő, csúszka vagy ↑↓ · Finomhangolás: ←→ (Shift) · Lövés: bal egérgomb, gomb vagy szóköz · Pörgetés: kör a fehér golyón vagy W A S D (R: alaphelyzet)</p>
+  <p class="help">Aim: mouse or touch · Power: mouse wheel, slider or ↑↓ · Fine-tune: ←→ (Shift) · Shoot: left mouse button, button or Space · Spin: circle on the cue ball or W A S D (R: reset)</p>
 </div>
 <div id="ov"></div>
 
@@ -849,7 +849,7 @@ const shuf = a => {
 const mk = (n, x, y) => ({ n, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, in: 0 });
 const two = () => cfg.mode === "8" || cfg.mode === "9";
 const cpuTurn = () => G && two() && G.vs !== "2" && G.turn === 1;
-const name = i => i === 0 ? "1. játékos" : (G.vs === "2" ? "2. játékos" : "Gép");
+const name = i => i === 0 ? "Player 1" : (G.vs === "2" ? "Player 2" : "CPU");
 
 let AC;
 function snd(f, v, d = .07) {
@@ -915,7 +915,7 @@ function newGame() {
   });
   $("#ov").style.display = "none";
   hud();
-  say(two() ? "Te kezdesz – célozz és lőj!" : G.m === "S" ? "Survivor: legfeljebb 3 mellé!" : "Speed Pool: fuss az idővel!");
+  say(two() ? "You break – aim and shoot!" : G.m === "S" ? "Survivor: 3 misses and you're out!" : "Speed Pool: race the clock!");
 }
 
 function free(x, y, self = G.b[0]) {
@@ -1135,7 +1135,7 @@ function resolve() {
       const t = grp(pot[0]);
       G.grp[me] = t;
       G.grp[1 - me] = t === "s" ? "t" : "s";
-      m = name(me) + ": " + (t === "s" ? "tömör" : "csíkos") + ". ";
+      m = name(me) + ": " + (t === "s" ? "solids" : "stripes") + ". ";
     }
     keep = !foul && pot.some(n => n !== 8 && grp(n) === G.grp[me]);
   } else if (G.m === "9") {
@@ -1148,11 +1148,11 @@ function resolve() {
   } else {
     if (cueIn) {
       spot(c, HX, CY);
-      if (G.m === "T") { G.pen += 5; m = "Fehér a lyukban: +5 mp. "; }
+      if (G.m === "T") { G.pen += 5; m = "Cue ball potted: +5 s. "; }
     }
     if (G.m === "S" && (cueIn || !pot.length)) {
       G.miss++;
-      m += "Mellé! " + G.miss + "/3";
+      m += "Miss! " + G.miss + "/3";
     }
     G.score += pot.length;
     if (!b.some(o => o.n && !o.in)) { end(0); return; }
@@ -1162,7 +1162,7 @@ function resolve() {
     return begin();
   }
   if (cueIn) spot(c, HX, CY);
-  if (foul) m += "Szabálytalanság! A másik játékos bárhová teheti a fehéret.";
+  if (foul) m += "Foul! The other player may place the cue ball anywhere.";
   if (!keep) { G.turn = 1 - me; G.hand = foul; } else G.hand = false;
   say(m);
   hud();
@@ -1173,20 +1173,20 @@ function end(w) {
   G.st = "over";
   G.time = (performance.now() - G.t0) / 1000 + G.pen;
   let t, sub = "";
-  if (two()) { t = name(w) + " nyert!"; }
-  else if (G.m === "S") { t = w === 0 ? "Letisztítottad az asztalt!" : "Vége – 3 mellé"; sub = "Leszedett golyók: " + G.score; }
-  else { t = "Letisztítva!"; sub = "Idő: " + G.time.toFixed(1) + " mp (büntetéssel)"; }
+  if (two()) { t = name(w) + " wins!"; }
+  else if (G.m === "S") { t = w === 0 ? "You cleared the table!" : "Game over – 3 misses"; sub = "Balls potted: " + G.score; }
+  else { t = "Table cleared!"; sub = "Time: " + G.time.toFixed(1) + " s (including penalties)"; }
   hud();
   const ov = $("#ov");
   ov.style.display = "flex";
-  ov.innerHTML = `<div class="box"><h1>${t}</h1><p class="sub t">${sub}</p><button class="go" id="again">Új játék</button><div class="row"><button class="opt" id="mn">Menü</button></div></div>`;
+  ov.innerHTML = `<div class="box"><h1>${t}</h1><p class="sub t">${sub}</p><button class="go" id="again">New game</button><div class="row"><button class="opt" id="mn">Menu</button></div></div>`;
 }
 
 function begin() {
   if (G.st === "over") return;
   if (cpuTurn()) { G.st = "cpu"; G.w = 60; planCpu(); }
   else G.st = G.hand ? "place" : "aim";
-  if (G.st === "place") say("Helyezd el a fehér golyót – kattints!");
+  if (G.st === "place") say("Place the cue ball – click!");
   hud();
 }
 
@@ -1253,25 +1253,25 @@ function planCpu() {
 /* HUD / menu */
 const ico = n => `<i data-n="${n}" style="background:${n > 8 ? `linear-gradient(${col(n)},${col(n)}) center/100% 54% no-repeat,#f8fafc` : col(n)}"></i>`;
 const MODES = [
-  ["8", "8-ball", "Tömör vs. csíkos – a fekete zárja a játékot"],
-  ["9", "9-ball", "Mindig a legkisebb számút kell először érinteni"],
-  ["S", "Survivor", "Tisztítsd le az asztalt – legfeljebb 3 mellé"],
-  ["T", "Speed Pool", "Tisztítsd le az asztalt a lehető leggyorsabban"]
+  ["8", "8-ball", "Solids vs. stripes – the black ball ends the game"],
+  ["9", "9-ball", "Always hit the lowest-numbered ball first"],
+  ["S", "Survivor", "Clear the table – 3 misses and you're out"],
+  ["T", "Speed Pool", "Clear the table as fast as you can"]
 ];
 const OPP = [
-  ["e", "Gép – könnyű"],
-  ["m", "Gép – közepes"],
-  ["h", "Gép – nehéz"],
-  ["2", "2 játékos"]
+  ["e", "CPU – easy"],
+  ["m", "CPU – medium"],
+  ["h", "CPU – hard"],
+  ["2", "2 players"]
 ];
 
 function hud() {
   const solo = !two();
   const pl = i => {
     const g = G.grp[i];
-    const tag = g ? (g === "s" ? "Tömör (1–7)" : "Csíkos (9–15)") : (solo ? (G.m === "S" ? "Leszedve: " + G.score : "Gyakorlás") : "Nyitott asztal");
+    const tag = g ? (g === "s" ? "Solids (1–7)" : "Stripes (9–15)") : (solo ? (G.m === "S" ? "Potted: " + G.score : "Practice") : "Open table");
     return `<div class="pl${G.turn === i && G.st !== "over" ? " on" : ""}">
-      <div class="pl-top"><b>${solo ? "Te" : name(i)}</b><small>${tag}</small></div>
+      <div class="pl-top"><b>${solo ? "You" : name(i)}</b><small>${tag}</small></div>
       <div class="ic">${G.pot[i].map(ico).join("")}</div>
     </div>`;
   };
@@ -1287,10 +1287,10 @@ function menu() {
   ov.style.display = "flex";
   ov.innerHTML = `<div class="box">
     <h1>ARCADE POOL</h1>
-    <p class="sub">Realisztikus felülnézetes biliárd</p>
+    <p class="sub">Realistic top-down pool</p>
     <div class="grid">${MODES.map(m => `<button class="card${cfg.mode === m[0] ? " sel" : ""}" data-m="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span></button>`).join("")}</div>
     ${two() ? `<div class="row opponent-row">${OPP.map(o => `<button class="opt${cfg.vs === o[0] ? " sel" : ""}" data-o="${o[0]}">${o[1]}</button>`).join("")}</div>` : ""}
-    <button class="go" id="go">Játék indítása</button>
+    <button class="go" id="go">Start game</button>
   </div>`;
 }
 

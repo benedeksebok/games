@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -169,11 +169,11 @@ canvas {
 <body>
 <div id="hud">
   <h2>Lode Runner</h2>
-  <span>Pontszám<b id="sc">000000</b></span>
-  <span>Élet<b id="li"></b></span>
-  <span>Pálya<b id="lv">1</b></span>
-  <span>Arany hátra<b id="gl">0</b></span>
-  <button id="mute" class="mbtn" title="Hang be/ki (M)">🔊</button>
+  <span>Score<b id="sc">000000</b></span>
+  <span>Lives<b id="li"></b></span>
+  <span>Level<b id="lv">1</b></span>
+  <span>Gold left<b id="gl">0</b></span>
+  <button id="mute" class="mbtn" title="Sound on/off (M)">🔊</button>
 </div>
 
 <div id="wrap">
@@ -181,11 +181,11 @@ canvas {
   <div id="ov">
     <div id="modal">
       <h1 id="ot">Lode Runner</h1>
-      <p id="os">Szedd össze az összes aranyat, kerüld el az őröket, majd mássz fel a kijárathoz! Használd a kapaszkodóköteleket, áss lézeres csapdákat, és kelj át a gödörbe esett őrök fején.</p>
+      <p id="os">Collect all the gold, avoid the guards, then climb up to the exit! Use the hand-over-hand ropes, dig laser traps, and cross over the heads of guards who have fallen into the pits.</p>
       <div id="m-btns">
-        <button id="btn-start" class="mbtn primary">Játék indítása (Enter)</button>
+        <button id="btn-start" class="mbtn primary">Start game (Enter)</button>
       </div>
-      <small id="oh"><em>Nyilak / WASD</em>: mozgás · <em>Y / Q</em>: ásás balra · <em>X / E</em>: ásás jobbra<br><em>Esc</em>: főmenü / szünet · <em>M</em>: hang be/ki</small>
+      <small id="oh"><em>Arrows / WASD</em>: move · <em>Y / Q</em>: dig left · <em>X / E</em>: dig right<br><em>Esc</em>: main menu / pause · <em>M</em>: sound on/off</small>
     </div>
   </div>
 </div>
@@ -389,7 +389,7 @@ function generateLevel(n) {
     }
     return false;
   }
-  if (!placeLadders(0)) throw new Error('Nem sikerült elhelyezni a pálya létráit.');
+  if (!placeLadders(0)) throw new Error('Could not place the ladders for the level.');
   ladderXs.sort((u, v) => u - v);
 
   // Platformok létrehozása változatos átjárókkal és kőoszlopokkal
@@ -638,7 +638,7 @@ function reveal() {
   if (!rev && left() <= 0) {
     rev = true;
     grid.forEach(r => r.forEach((c, x) => { if (c === '^') r[x] = 'H'; }));
-    addPopup(P.x, Math.max(1, P.y - 1), 'KIJÁRAT MEGNYÍLT!', '#5ee0d0');
+    addPopup(P.x, Math.max(1, P.y - 1), 'EXIT OPENED!', '#5ee0d0');
     sfx.exit();
   }
 }
@@ -846,7 +846,7 @@ function holeUpd() {
       holes.splice(i, 1);
       sfx.refill(h.x, h.y);
       // A bezáruló tégla összezúzza az őrt (újraszületik felül), a játékos életét veszti
-      gs.forEach(o => { if (o.x === h.x && o.y === h.y) { addPopup(o.x, o.y, 'ZÚZVA!', '#5ee0d0'); respawn(o); } });
+      gs.forEach(o => { if (o.x === h.x && o.y === h.y) { addPopup(o.x, o.y, 'CRUSHED!', '#5ee0d0'); respawn(o); } });
       if (P.x === h.x && P.y === h.y) die();
       reveal();
       hud();
@@ -884,12 +884,12 @@ function showModal(title, desc, mode = 'start') {
   if (mode === 'pause') {
     const bResume = document.createElement('button');
     bResume.className = 'mbtn primary';
-    bResume.textContent = 'Folytatás (Esc)';
+    bResume.textContent = 'Resume (Esc)';
     bResume.onclick = resumeGame;
 
     const bRestartLvl = document.createElement('button');
     bRestartLvl.className = 'mbtn';
-    bRestartLvl.textContent = 'Pálya újrakezdése (-1 ♥)';
+    bRestartLvl.textContent = 'Restart level (-1 ♥)';
     bRestartLvl.onclick = () => {
       $('ov').style.display = 'none';
       state = 'play';
@@ -898,14 +898,14 @@ function showModal(title, desc, mode = 'start') {
 
     const bNew = document.createElement('button');
     bNew.className = 'mbtn';
-    bNew.textContent = 'Új játék';
+    bNew.textContent = 'New game';
     bNew.onclick = startGame;
 
     btns.append(bResume, bRestartLvl, bNew);
   } else {
     const bStart = document.createElement('button');
     bStart.className = 'mbtn primary';
-    bStart.textContent = mode === 'start' ? 'Játék indítása (Enter)' : 'Új játék (Enter)';
+    bStart.textContent = mode === 'start' ? 'Start game (Enter)' : 'New game (Enter)';
     bStart.onclick = startGame;
     btns.append(bStart);
   }
@@ -919,8 +919,8 @@ function pauseGame() {
   digQ = 0;
   snd(320, 0.08, 'triangle', 220);
   showModal(
-    'Főmenü – Szünet',
-    `Aktuális pálya: ${lvl + 1} · Pontszám: ${String(score).padStart(6, '0')} · Hátralévő arany: ${left()}`,
+    'Main menu – Paused',
+    `Current level: ${lvl + 1} · Score: ${String(score).padStart(6, '0')} · Gold left: ${left()}`,
     'pause'
   );
 }
@@ -987,7 +987,7 @@ function frame(t) {
     if (lives > 0) begin();
     else {
       state = 'over';
-      showModal('Vége a játéknak', 'Végső pontszám: ' + score, 'over');
+      showModal('Game over', 'Final score: ' + score, 'over');
     }
   }
 
@@ -996,7 +996,7 @@ function frame(t) {
     if (lvl >= LEVELS) {
       state = 'done';
       lvl = LEVELS - 1;
-      showModal('Gratulálunk!', 'Mind a ' + LEVELS + ' pályát teljesítetted! Pontszám: ' + score, 'done');
+      showModal('Congratulations!', 'You completed all ' + LEVELS + ' levels! Score: ' + score, 'done');
     } else {
       begin();
     }

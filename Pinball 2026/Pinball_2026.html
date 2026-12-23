@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -273,28 +273,28 @@ button.sound-btn:focus-visible {
 
 <div class="hud">
   <div>
-    <div class="label">Pont</div>
+    <div class="label">Score</div>
     <div class="score" id="score">0</div>
   </div>
   <div class="balls-wrap">
-    <div class="label">Golyó</div>
+    <div class="label">Balls</div>
     <div class="balls" id="balls"></div>
   </div>
   <div class="best">
-    <div class="label">Rekord</div>
+    <div class="label">High score</div>
     <b id="best">0</b>
   </div>
 </div>
 <div class="tiltbar" aria-hidden="true"><i id="tiltfill"></i></div>
 
-<div class="stage" id="stage"><canvas id="c" width="480" height="800" aria-label="Pinball asztal"></canvas></div>
+<div class="stage" id="stage"><canvas id="c" width="480" height="800" aria-label="Pinball table"></canvas></div>
 
 <div class="help">
-  <span><kbd>Bal Shift</kbd> / <kbd>Bal nyíl</kbd> bal ütő</span>
-  <span><kbd>Jobb Shift</kbd> / <kbd>Jobb nyíl</kbd> jobb ütő</span>
+  <span><kbd>Left Shift</kbd> / <kbd>←</kbd> left flipper</span>
+  <span><kbd>Right Shift</kbd> / <kbd>→</kbd> right flipper</span>
   <span><kbd>Space</kbd> tilt</span>
   <button class="tilt" id="tiltbtn" type="button">Tilt</button>
-  <button class="sound-btn" id="soundbtn" type="button" aria-pressed="true">Hang: BE</button>
+  <button class="sound-btn" id="soundbtn" type="button" aria-pressed="true">Sound: ON</button>
 </div>
 
 <script>
@@ -513,7 +513,7 @@ button.sound-btn:focus-visible {
   elSoundBtn.addEventListener('click', () => {
     const next = !sfx.isEnabled();
     sfx.setEnabled(next);
-    elSoundBtn.textContent = next ? 'Hang: BE' : 'Hang: KI';
+    elSoundBtn.textContent = next ? 'Sound: ON' : 'Sound: OFF';
     elSoundBtn.classList.toggle('muted', !next);
     elSoundBtn.setAttribute('aria-pressed', String(next));
     if (next) sfx.playPost();
@@ -1316,10 +1316,10 @@ button.sound-btn:focus-visible {
 
       ctx.fillStyle = '#eef4fc';
       ctx.font = '700 16px ' + FONT;
-      ctx.fillText('NYOMJ GOMBOT', 224, 492);
+      ctx.fillText('PRESS A BUTTON', 224, 492);
       ctx.fillStyle = '#3fd0ff';
       ctx.font = '700 13px ' + FONT;
-      ctx.fillText('AZ INDÍTÁSHOZ', 224, 514);
+      ctx.fillText('TO START', 224, 514);
       ctx.restore();
     }
 
@@ -1341,11 +1341,11 @@ button.sound-btn:focus-visible {
 
       ctx.fillStyle = '#ffb23f';
       ctx.font = '900 34px ' + DISPLAY_FONT;
-      ctx.fillText('JÁTÉK VÉGE', 240, 336);
+      ctx.fillText('GAME OVER', 240, 336);
 
       ctx.fillStyle = '#73839c';
       ctx.font = '700 11px ' + FONT;
-      ctx.fillText('ELÉRT PONTSZÁM', 240, 368);
+      ctx.fillText('FINAL SCORE', 240, 368);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = '800 30px ' + DISPLAY_FONT;
@@ -1361,7 +1361,7 @@ button.sound-btn:focus-visible {
 
       ctx.fillStyle = '#3fd0ff';
       ctx.font = '700 15px ' + FONT;
-      ctx.fillText('ÚJ JÁTÉK', 240, 449);
+      ctx.fillText('NEW GAME', 240, 449);
       ctx.restore();
     }
 

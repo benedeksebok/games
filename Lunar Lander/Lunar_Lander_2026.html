@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -289,28 +289,28 @@
       <div class="stats">
         <div class="stat">
           <b id="fuel">100%</b>
-          <span>ÜZEMANYAG</span>
+          <span>FUEL</span>
           <div class="fuel-bar-wrap"><div class="fuel-bar-fill" id="fuelBar"></div></div>
         </div>
-        <div class="stat"><b id="speed">0.0</b><span>SEBESSÉG m/s</span></div>
-        <div class="stat"><b id="alt">0</b><span>MAGASSÁG m</span></div>
-        <div class="stat"><b id="score">0</b><span>PONTSZÁM</span></div>
+        <div class="stat"><b id="speed">0.0</b><span>SPEED m/s</span></div>
+        <div class="stat"><b id="alt">0</b><span>ALTITUDE m</span></div>
+        <div class="stat"><b id="score">0</b><span>SCORE</span></div>
       </div>
-      <button class="audio-btn" id="audioToggle" title="Hang ki/be">🔊 HANG BE</button>
+      <button class="audio-btn" id="audioToggle" title="Sound on/off">🔊 SOUND ON</button>
     </div>
   </header>
 
   <div class="stage">
-    <canvas id="game" width="1200" height="675" aria-label="Lunar Lander játék"></canvas>
+    <canvas id="game" width="1200" height="675" aria-label="Lunar Lander game"></canvas>
     <div class="overlay" id="overlay">
       <div class="panel">
-        <h2 id="ovTitle">LESZÁLLÁSRA KÉSZEN</h2>
-        <p id="ovText">Irányítsd a modern leszállóegységet, szabályozd a főhajtóművet és az irányító fúvókákat, majd landolj lágyan a kijelölt platformon.</p>
+        <h2 id="ovTitle">READY TO LAND</h2>
+        <p id="ovText">Pilot the modern lander, control the main engine and the steering thrusters, then touch down gently on the marked platform.</p>
         <div class="controls-hint">
-          <span><b>↑ / W</b> Főhajtómű</span>
-          <span><b>← → / A D</b> RCS fúvókák</span>
+          <span><b>↑ / W</b> Main engine</span>
+          <span><b>← → / A D</b> RCS thrusters</span>
         </div><br>
-        <button class="btn" id="start">KÜLDETÉS INDÍTÁSA</button>
+        <button class="btn" id="start">START MISSION</button>
       </div>
     </div>
   </div>
@@ -323,12 +323,12 @@
 
   <div class="footer">
     <div class="keys">
-      <span class="key">↑ / W</span> főhajtómű
-      <span class="key">← → / A D</span> manőverező fúvókák
-      <span class="key">R</span> újraindítás
-      <span class="key">M</span> némítás
+      <span class="key">↑ / W</span> main engine
+      <span class="key">← → / A D</span> maneuvering thrusters
+      <span class="key">R</span> restart
+      <span class="key">M</span> mute
     </div>
-    <div>Biztonságos landolás: V-SPEED 0-15, |H-SPEED| ≤ 15 m/s</div>
+    <div>Safe landing: V-SPEED 0-15, |H-SPEED| ≤ 15 m/s</div>
   </div>
 </div>
 
@@ -513,10 +513,10 @@
   function updateAudioButton() {
     const btn = $('audioToggle');
     if (audio.muted) {
-      btn.textContent = '🔇 NÉMÍTVA';
+      btn.textContent = '🔇 MUTED';
       btn.classList.add('muted');
     } else {
-      btn.textContent = '🔊 HANG BE';
+      btn.textContent = '🔊 SOUND ON';
       btn.classList.remove('muted');
     }
   }
@@ -741,17 +741,17 @@
       let bonus = Math.round(1000 * pad.mult + craft.fuel * 12);
       score += bonus;
       $('ovTitle').style.color = '#2ee59d';
-      $('ovTitle').textContent = 'SIKERES LESZÁLLÁS';
-      $('ovText').textContent = `Tökéletes manőver! +${bonus} pont bónusz. A következő szektor nehezebb terepviszonyokkal vár.`;
-      $('start').textContent = 'KÖVETKEZŐ SZEKTOR';
+      $('ovTitle').textContent = 'SUCCESSFUL LANDING';
+      $('ovText').textContent = `Perfect maneuver! +${bonus} bonus points. Tougher terrain awaits in the next sector.`;
+      $('start').textContent = 'NEXT SECTOR';
     } else {
       audio.playExplosion();
       burst(craft.x, craft.y, ['#ffaa2b', '#ff4769', '#ffffff', '#ff7b00'], 75);
       shake = 18;
       $('ovTitle').style.color = '#ff4769';
-      $('ovTitle').textContent = 'KÜLDETÉS MEGSZAKÍTVA';
-      $('ovText').textContent = 'A leszállóegység túl nagy sebességgel vagy rossz dőlésszögben ért felszínt. Figyeld a telemetriát és fékezz időben!';
-      $('start').textContent = 'ÚJRAPRÓBÁLKOZÁS';
+      $('ovTitle').textContent = 'MISSION ABORTED';
+      $('ovText').textContent = 'The lander hit the surface too fast or at a bad angle. Watch the telemetry and brake in time!';
+      $('start').textContent = 'TRY AGAIN';
     }
     $('overlay').classList.remove('hidden');
   }
