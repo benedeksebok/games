@@ -61,8 +61,6 @@ body {
   gap: 12px;
   padding: 10px 16px;
   background: var(--panel);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow:
@@ -193,8 +191,6 @@ canvas {
   gap: 8px 16px;
   padding: 8px 14px;
   background: var(--panel);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 12px;
   color: var(--dim);
@@ -293,8 +289,9 @@ button.sound-btn:focus-visible {
   <span><kbd>Left Shift</kbd> / <kbd>←</kbd> left flipper</span>
   <span><kbd>Right Shift</kbd> / <kbd>→</kbd> right flipper</span>
   <span><kbd>Space</kbd> tilt</span>
+  <span><kbd>F</kbd> fullscreen</span>
   <button class="tilt" id="tiltbtn" type="button">Tilt</button>
-  <button class="sound-btn" id="soundbtn" type="button" aria-pressed="true">Sound: ON</button>
+  <button class="sound-btn" id="soundbtn" type="button" aria-pressed="true">Sound (M): ON</button>
 </div>
 
 <script>
@@ -302,7 +299,7 @@ button.sound-btn:focus-visible {
   const W = 480, H = 800, R = 9;
   const G = 1000;
   const canvas = document.getElementById('c');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d', { alpha: false });
   const stage = document.getElementById('stage');
   const elScore = document.getElementById('score');
   const elBalls = document.getElementById('balls');
@@ -510,14 +507,16 @@ button.sound-btn:focus-visible {
     };
   })();
 
-  elSoundBtn.addEventListener('click', () => {
+  function toggleSound() {
     const next = !sfx.isEnabled();
     sfx.setEnabled(next);
-    elSoundBtn.textContent = next ? 'Sound: ON' : 'Sound: OFF';
+    elSoundBtn.textContent = next ? 'Sound (M): ON' : 'Sound (M): OFF';
     elSoundBtn.classList.toggle('muted', !next);
     elSoundBtn.setAttribute('aria-pressed', String(next));
     if (next) sfx.playPost();
-  });
+  }
+
+  elSoundBtn.addEventListener('click', toggleSound);
 
   let best = 0;
   try { best = parseInt(localStorage.getItem('pinball-best') || '0', 10) || 0; } catch (e) { best = 0; }
@@ -571,12 +570,12 @@ button.sound-btn:focus-visible {
   const FL = 72, FR = 6;
   const REST = 0.52, ACTIVE = -0.49, FSPEED = 24;
   const flippers = [
-    { x: 140, y: 715, s: 1, a: REST, w: 0, pressed: false, trail: [] },
-    { x: 308, y: 715, s: -1, a: REST, w: 0, pressed: false, trail: [] }
+    { x: 140, y: 715, s: 1, a: REST, w: 0, pa: REST, pressed: false, trail: [] },
+    { x: 308, y: 715, s: -1, a: REST, w: 0, pa: REST, pressed: false, trail: [] }
   ];
 
   const g = { score: 0, balls: 3, state: 'ready', tilted: false, meter: 0, shake: 0, nudgeCd: 0, time: 0 };
-  const ball = { x: 444, y: 765, vx: 0, vy: 0 };
+  const ball = { x: 444, y: 765, vx: 0, vy: 0, px: 444, py: 765 };
   let lastN = { x: 0, y: -1 };
 
   const vfx = {
@@ -610,9 +609,12 @@ button.sound-btn:focus-visible {
     }
   }
 
+  const hudShown = { score: null, best: null, balls: null };
   function drawHud() {
-    elScore.textContent = String(g.score);
-    elBest.textContent = String(best);
+    if (hudShown.score !== g.score) elScore.textContent = String(hudShown.score = g.score);
+    if (hudShown.best !== best) elBest.textContent = String(hudShown.best = best);
+    if (hudShown.balls === g.balls) return;
+    hudShown.balls = g.balls;
     elBalls.innerHTML = '';
     for (let i = 0; i < 3; i++) {
       const d = document.createElement('span');
@@ -622,7 +624,7 @@ button.sound-btn:focus-visible {
   }
 
   function resetBall() {
-    ball.x = 444; ball.y = 765; ball.vx = 0; ball.vy = 0;
+    ball.x = ball.px = 444; ball.y = ball.py = 765; ball.vx = 0; ball.vy = 0;
     g.state = 'ready'; g.tilted = false; g.meter = 0;
     drawHud();
   }
@@ -640,10 +642,20 @@ button.sound-btn:focus-visible {
     g.score += n;
     if (g.score > best) {
       best = g.score;
-      try { localStorage.setItem('pinball-best', String(best)); } catch (e) {}
+      bestDirty = true;
     }
     drawHud();
   }
+
+  // A rekordot golyóvesztéskor és az oldal elhagyásakor mentjük, nem minden találatnál
+  let bestDirty = false;
+  function saveBest() {
+    if (!bestDirty) return;
+    bestDirty = false;
+    try { localStorage.setItem('pinball-best', String(best)); } catch (e) {}
+  }
+  window.addEventListener('pagehide', saveBest);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveBest(); });
 
   function launch() {
     ball.vx = 0;
@@ -675,11 +687,27 @@ button.sound-btn:focus-visible {
   }
 
   // Megbízható billentyűzetkezelő objektum a beragadások elkerülésére
-  const activeKeys = { left: false, right: false };
+  // Minden fizikai billentyűt külön követünk, így a Shift és a nyíl nem zavarja egymást.
+  const heldKeys = new Set();
+
+  function flipperKey(e) {
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') return e.code;
+    if (e.code === 'ShiftLeft' || (e.key === 'Shift' && e.location === 1)) return 'ShiftLeft';
+    if (e.code === 'ShiftRight' || (e.key === 'Shift' && e.location === 2)) return 'ShiftRight';
+    return null;
+  }
+
+  // Ha a böngésző szerint egyik Shift sincs lenyomva, akkor egyik sem ragadhat be.
+  function syncShift(e) {
+    if (e.shiftKey || !(heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight'))) return;
+    heldKeys.delete('ShiftLeft');
+    heldKeys.delete('ShiftRight');
+    updateFlippersFromKeys();
+  }
 
   function updateFlippersFromKeys() {
-    const leftPressed = activeKeys.left;
-    const rightPressed = activeKeys.right;
+    const leftPressed = heldKeys.has('ShiftLeft') || heldKeys.has('ArrowLeft');
+    const rightPressed = heldKeys.has('ShiftRight') || heldKeys.has('ArrowRight');
 
     setFlipperPressed(0, leftPressed);
     setFlipperPressed(1, rightPressed);
@@ -695,53 +723,68 @@ button.sound-btn:focus-visible {
   }
 
   function releaseAllFlippers() {
-    activeKeys.left = false;
-    activeKeys.right = false;
+    heldKeys.clear();
     flippers[0].pressed = false;
     flippers[1].pressed = false;
     touches.clear();
+  }
+
+  // F: teljes képernyő be / ki
+  function toggleFullscreen() {
+    const d = document, root = d.documentElement;
+    const active = d.fullscreenElement || d.webkitFullscreenElement;
+    const fn = active
+      ? (d.exitFullscreen || d.webkitExitFullscreen)
+      : (root.requestFullscreen || root.webkitRequestFullscreen);
+    if (!fn) return;
+    try {
+      const result = fn.call(active ? d : root);
+      if (result && result.catch) result.catch(() => {});
+    } catch (_) {}
   }
 
   window.addEventListener('keydown', e => {
     sfx.unlock();
     let handled = false;
 
-    if (e.code === 'ShiftLeft' || e.code === 'ArrowLeft' || (e.key === 'Shift' && e.location === 1)) {
-      if (!activeKeys.left && !e.repeat) onActionTrigger();
-      activeKeys.left = true;
-      handled = true;
-    } else if (e.code === 'ShiftRight' || e.code === 'ArrowRight' || (e.key === 'Shift' && e.location === 2)) {
-      if (!activeKeys.right && !e.repeat) onActionTrigger();
-      activeKeys.right = true;
+    const key = flipperKey(e);
+    if (key) {
+      const otherShift = key === 'ShiftLeft' ? 'ShiftRight' : key === 'ShiftRight' ? 'ShiftLeft' : null;
+      if (heldKeys.has(key)) {
+        // macOS: ha a másik Shift is le van nyomva, a felengedés is keydown eseményként érkezhet
+        if (!e.repeat && otherShift && heldKeys.has(otherShift)) heldKeys.delete(key);
+      } else if (!e.repeat) {
+        heldKeys.add(key);
+        onActionTrigger();
+      }
       handled = true;
     } else if (e.code === 'Space') {
       if (!e.repeat) nudge();
       handled = true;
+    } else if (e.code === 'KeyF' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!e.repeat) toggleFullscreen();
+      handled = true;
+    } else if (e.code === 'KeyM' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!e.repeat) toggleSound();
+      handled = true;
     }
 
     updateFlippersFromKeys();
+    if (e.key !== 'Shift') syncShift(e);
     if (handled) e.preventDefault();
   });
 
   window.addEventListener('keyup', e => {
-    let handled = false;
-
-    if (e.code === 'ShiftLeft' || e.code === 'ArrowLeft' || (e.key === 'Shift' && e.location === 1)) {
-      activeKeys.left = false;
-      handled = true;
-    } else if (e.code === 'ShiftRight' || e.code === 'ArrowRight' || (e.key === 'Shift' && e.location === 2)) {
-      activeKeys.right = false;
-      handled = true;
-    } else if (e.key === 'Shift') {
-      activeKeys.left = false;
-      activeKeys.right = false;
-      handled = true;
-    }
-
+    const key = flipperKey(e);
+    if (key) heldKeys.delete(key);
+    // Cmd mellett a macOS elnyeli a többi billentyű felengedését
+    if (e.key === 'Meta') heldKeys.clear();
     updateFlippersFromKeys();
-    if (handled) e.preventDefault();
+    syncShift(e);
+    if (key || e.key === 'Shift') e.preventDefault();
   });
 
+  window.addEventListener('pointermove', syncShift);
   window.addEventListener('blur', releaseAllFlippers);
   window.addEventListener('contextmenu', releaseAllFlippers);
   document.addEventListener('visibilitychange', () => {
@@ -808,6 +851,9 @@ button.sound-btn:focus-visible {
   }
 
   function step(dt) {
+    ball.px = ball.x;
+    ball.py = ball.y;
+    flippers.forEach(f => { f.pa = f.a; });
     flippers.forEach(f => {
       const target = f.pressed && !g.tilted ? ACTIVE : REST;
       const old = f.a;
@@ -894,6 +940,7 @@ button.sound-btn:focus-visible {
     }
 
     if (ball.y > H + 30) {
+      saveBest();
       g.balls -= 1;
       if (g.balls <= 0) {
         g.state = 'over';
@@ -906,6 +953,35 @@ button.sound-btn:focus-visible {
         resetBall();
       }
     }
+  }
+
+  // Az elmosott fényhatások rajzolása drága, ezért minden elem kész képe gyorsítótárba kerül,
+  // a kijelző aktuális felbontásában. Méretváltáskor és a betűtípusok betöltésekor újrakészül.
+  const sprites = new Map();
+  function sprite(key, x, y, w, h, pad, paint) {
+    let sp = sprites.get(key);
+    if (!sp) {
+      const k = scale * dpr;
+      const ox = Math.floor(x * k) - pad, oy = Math.floor(y * k) - pad;
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil((x + w) * k) + pad - ox);
+      c.height = Math.max(1, Math.ceil((y + h) * k) + pad - oy);
+      const main = ctx;
+      ctx = c.getContext('2d');
+      ctx.setTransform(k, 0, 0, k, -ox, -oy);
+      paint();
+      ctx = main;
+      sp = { c, x: ox / k, y: oy / k, w: c.width / k, h: c.height / k };
+      sprites.set(key, sp);
+    }
+    return sp;
+  }
+  function blit(sp) {
+    ctx.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h);
+  }
+  if (document.fonts) {
+    document.fonts.ready.then(() => sprites.clear());
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => sprites.clear());
   }
 
   function traceTablePath() {
@@ -922,9 +998,9 @@ button.sound-btn:focus-visible {
     ctx.closePath();
   }
 
-  function drawFlipperShape(f, isTilted) {
-    const bx = f.x + Math.cos(f.a) * f.s * FL;
-    const by = f.y + Math.sin(f.a) * FL;
+  function drawFlipperShape(f, a, isTilted) {
+    const bx = f.x + Math.cos(a) * f.s * FL;
+    const by = f.y + Math.sin(a) * FL;
     const dx = bx - f.x;
     const dy = by - f.y;
     const ang = Math.atan2(dy, dx);
@@ -934,6 +1010,7 @@ button.sound-btn:focus-visible {
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.rotate(ang);
+    blit(sprite('flipper' + isTilted, -r1, -r1, FL + 2 * r1, 2 * r1, 30, () => {
 
     ctx.beginPath();
     ctx.arc(0, 0, r1, Math.PI / 2, -Math.PI / 2, false);
@@ -976,11 +1053,17 @@ button.sound-btn:focus-visible {
     ctx.strokeStyle = isTilted ? '#66401b' : '#ffffff';
     ctx.lineWidth = 1.2;
     ctx.stroke();
+    }));
 
     ctx.restore();
   }
 
-  function draw() {
+  function draw(alpha = 1) {
+    // Két fizikai lépés közötti pontos helyzet, hogy a mozgás egyenletes legyen
+    const jumped = Math.abs(ball.x - ball.px) + Math.abs(ball.y - ball.py) > 30;
+    const ballX = jumped ? ball.x : ball.px + (ball.x - ball.px) * alpha;
+    const ballY = jumped ? ball.y : ball.py + (ball.y - ball.py) * alpha;
+
     ctx.save();
     ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
 
@@ -991,6 +1074,7 @@ button.sound-btn:focus-visible {
       ctx.translate(Math.sin(g.time * 70) * g.shake * 4, Math.cos(g.time * 53) * g.shake * 3);
     }
 
+    blit(sprite('bg' + g.tilted, 0, 0, W, H, 0, () => {
     ctx.save();
     traceTablePath();
     ctx.clip();
@@ -1059,6 +1143,11 @@ button.sound-btn:focus-visible {
     ctx.fillText('', 0, 22);
     ctx.restore();
 
+    ctx.fillStyle = 'rgba(3, 6, 12, 0.65)';
+    ctx.fillRect(428, 250, 32, 530);
+    ctx.restore();
+    }));
+
     const pulseIdx = Math.floor(g.time * 5) % 3;
     for (let i = 0; i < 3; i++) {
       const ay = 448 + i * 16;
@@ -1072,9 +1161,10 @@ button.sound-btn:focus-visible {
       ctx.stroke();
     }
 
-    ctx.fillStyle = 'rgba(3, 6, 12, 0.65)';
-    ctx.fillRect(428, 250, 32, 530);
-
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, 780);
+    ctx.clip();
     const plungerOffset = vfx.plungerKick * 12;
     const pyTop = 774 + plungerOffset;
     ctx.fillStyle = '#ffb23f';
@@ -1088,6 +1178,7 @@ button.sound-btn:focus-visible {
 
     ctx.restore();
 
+    blit(sprite('walls' + g.tilted, 0, 0, W, H, 0, () => {
     const wallColor = g.tilted ? '#ff4fa3' : '#3fd0ff';
     ctx.save();
     ctx.lineCap = 'round';
@@ -1134,8 +1225,11 @@ button.sound-btn:focus-visible {
     }
     ctx.restore();
 
+    }));
+
     // célpontok
     for (const t of targets) {
+      const paint = () => {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.shadowColor = t.color;
@@ -1151,9 +1245,13 @@ button.sound-btn:focus-visible {
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
+      };
+      if (t.hit > 0) paint();
+      else blit(sprite('target' + targets.indexOf(t), t.ax - 3, t.ay - 3, t.bx - t.ax + 6, t.by - t.ay + 6, 30, paint));
     }
 
     for (const b of bumpers) {
+      const paint = () => {
       ctx.save();
 
       if (b.hit > 0.01) {
@@ -1199,9 +1297,13 @@ button.sound-btn:focus-visible {
       ctx.fillText(String(b.pts), b.x, b.y + 0.5);
 
       ctx.restore();
+      };
+      if (b.hit > 0) paint();
+      else blit(sprite('bumper' + bumpers.indexOf(b), b.x - b.r - 2, b.y - b.r - 2, 2 * b.r + 4, 2 * b.r + 4, 30, paint));
     }
 
     for (const p of posts) {
+      const paint = () => {
       ctx.save();
       const pColor = p.hit > 0 ? '#ffffff' : '#3fd0ff';
       ctx.shadowColor = pColor;
@@ -1221,6 +1323,9 @@ button.sound-btn:focus-visible {
       ctx.strokeStyle = p.hit > 0 ? '#ffffff' : 'rgba(63, 208, 255, 0.7)';
       ctx.stroke();
       ctx.restore();
+      };
+      if (p.hit > 0) paint();
+      else blit(sprite('post' + posts.indexOf(p), p.x - p.r - 2, p.y - p.r - 2, 2 * p.r + 4, 2 * p.r + 4, 30, paint));
     }
 
     for (const f of flippers) {
@@ -1237,27 +1342,32 @@ button.sound-btn:focus-visible {
         ctx.lineTo(tbx, tby);
         ctx.stroke();
       }
-      drawFlipperShape(f, g.tilted);
+      drawFlipperShape(f, f.pa + (f.a - f.pa) * alpha, g.tilted);
     }
 
     for (const pt of vfx.particles) {
-      ctx.save();
+      const sp = sprite('spark' + pt.color, -4, -4, 8, 8, 12, () => {
+        ctx.fillStyle = pt.color;
+        ctx.shadowColor = pt.color;
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      const z = pt.size * pt.life / 4;
       ctx.globalAlpha = Math.max(0, pt.life);
-      ctx.fillStyle = pt.color;
-      ctx.shadowColor = pt.color;
-      ctx.shadowBlur = 6;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size * pt.life, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      ctx.drawImage(sp.c, pt.x + sp.x * z, pt.y + sp.y * z, sp.w * z, sp.h * z);
     }
+    ctx.globalAlpha = 1;
 
     if (g.state !== 'over') {
       ctx.save();
+      ctx.translate(ballX, ballY);
+      blit(sprite('ball', -R, -R, 2 * R, 2 * R, 30, () => {
       ctx.shadowColor = 'rgba(63, 208, 255, 0.75)';
       ctx.shadowBlur = 12;
 
-      const ballGrad = ctx.createRadialGradient(ball.x - 3, ball.y - 3.5, 1, ball.x, ball.y, R);
+      const ballGrad = ctx.createRadialGradient(-3, -3.5, 1, 0, 0, R);
       ballGrad.addColorStop(0, '#ffffff');
       ballGrad.addColorStop(0.35, '#e2edf8');
       ballGrad.addColorStop(0.75, '#788ba3');
@@ -1265,32 +1375,38 @@ button.sound-btn:focus-visible {
 
       ctx.fillStyle = ballGrad;
       ctx.beginPath();
-      ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2);
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
       ctx.beginPath();
-      ctx.arc(ball.x - 2.8, ball.y - 2.8, 2.1, 0, Math.PI * 2);
+      ctx.arc(-2.8, -2.8, 2.1, 0, Math.PI * 2);
       ctx.fill();
+      }));
       ctx.restore();
     }
 
     for (const pop of vfx.popups) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pop.life);
+      ctx.translate(pop.x, pop.y);
+      blit(sprite('pop' + pop.text + pop.color, -90, -16, 180, 24, 20, () => {
       ctx.font = '800 14px ' + DISPLAY_FONT;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
       ctx.shadowColor = pop.color;
       ctx.shadowBlur = 10;
-      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.fillText(pop.text, 0, 0);
+      }));
       ctx.restore();
     }
 
     ctx.textAlign = 'center';
     if (g.tilted && g.state === 'playing') {
       ctx.save();
+      blit(sprite('tilt', 100, 370, 248, 60, 60, () => {
+      ctx.textAlign = 'center';
       ctx.shadowColor = '#ff4fa3';
       ctx.shadowBlur = 24;
       ctx.fillStyle = '#ff4fa3';
@@ -1299,6 +1415,7 @@ button.sound-btn:focus-visible {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.2;
       ctx.strokeText('TILT', 224, 420);
+      }));
       ctx.restore();
     }
 
@@ -1373,15 +1490,18 @@ button.sound-btn:focus-visible {
     const aw = stage.clientWidth, ah = stage.clientHeight;
     scale = Math.max(0.2, Math.min(aw / W, ah / H));
     dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.floor(W * scale * dpr), ch = Math.floor(H * scale * dpr);
     canvas.style.width = Math.floor(W * scale) + 'px';
     canvas.style.height = Math.floor(H * scale) + 'px';
-    canvas.width = Math.floor(W * scale * dpr);
-    canvas.height = Math.floor(H * scale * dpr);
+    if (canvas.width === cw && canvas.height === ch) return;
+    canvas.width = cw;
+    canvas.height = ch;
+    sprites.clear();
   }
   new ResizeObserver(resize).observe(stage);
   resize();
 
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, tiltShown = '';
   const DT = 1 / 240;
   function frame(now) {
     const dt = Math.min(0.033, (now - last) / 1000);
@@ -1417,8 +1537,9 @@ button.sound-btn:focus-visible {
       if (pop.life <= 0) vfx.popups.splice(i, 1);
     }
 
-    elTilt.style.width = Math.min(100, (g.meter / 3) * 100) + '%';
-    draw();
+    const tiltWidth = Math.min(100, (g.meter / 3) * 100).toFixed(1) + '%';
+    if (tiltWidth !== tiltShown) elTilt.style.width = tiltShown = tiltWidth;
+    draw(acc / DT);
     requestAnimationFrame(frame);
   }
 

@@ -85,7 +85,7 @@ main{min-height:0;padding:8px 12px;grid-template:auto auto minmax(0,1fr)/minmax(
 <main>
 <div class="bar"><h1 id="name">Mélyáram</h1>
 <select id="players" aria-label="Játékosok száma"><option value="1">1 játékos</option><option value="2">2 játékos</option><option value="3">3 játékos</option><option value="4">4 játékos</option></select>
-<button id="start" title="Enter">Start</button><button id="pause" title="Esc vagy P">Szünet</button><button id="sound" title="M" aria-pressed="true">Hang: be</button><button id="music" title="Z" aria-pressed="true">Zene: be</button><button id="view" title="K" aria-pressed="true">Kamera: be</button><button id="v3" title="V" style="display:none">3D: be</button><button id="nudge" title="Szóköz">Lökés</button></div>
+<button id="start" title="Enter (játék közben: gyors kilövés)">Start</button><button id="pause" title="Esc vagy P">Szünet</button><button id="sound" title="M" aria-pressed="true">Hang: be</button><button id="music" title="Z" aria-pressed="true">Zene: be</button><button id="view" title="K" aria-pressed="true">Kamera: be</button><button id="v3" title="V" style="display:none">3D: be</button><button id="nudge" title="Szóköz">Lökés</button></div>
 <canvas id="dmd" width="640" height="160" role="img" aria-label="Pontmátrix kijelző"></canvas>
 <div id="pick" role="group" aria-label="Asztalválasztó"></div>
 <div id="stage"><canvas id="cv" role="img" aria-label="Mélyáram flipperasztal"></canvas></div>
@@ -359,16 +359,17 @@ function ev(k){if(tilted||G.mode!=='play')return;const z=zoneOf(P().depth);
  if(mission&&MIS[mission.z].ev.includes(k)&&--mission.left<=0){const w=mission.z*400000;add(w);say('KÜLDETÉS KÉSZ!',fmt(w),2.5,1);mission=null;sfx('jack')}
  if(k==='ramp')deeper(GAIN[z]);if(k==='orbit')deeper(GAIN[z]/2);if(k==='bump')deeper([2,5,15,12,20][z])}
 const mkBall=(x,y,vx=0,vy=0,o={})=>{const b={x,y,vx,vy,tr:[],still:0,spin:0,...o};balls.push(b);return b};
-const serve=auto=>mkBall(394,812,0,0,{lane:true,auto:auto?T+.6:0});
+/* minden golyó a kilövőben vár a játékosra; ha már áll ott egy, fölé kerül */
+const serve=()=>mkBall(394,812-24*balls.filter(b=>b.lane&&b.y>700).length,0,0,{lane:true});
 function newBall(){balls=[];held=[];doors=[0,0,0];lit=[0,0,0,0,0];lanes=TB.lanes.map(()=>0);kick=true;mission=null;multi=false;tilt=0;tilted=false;combo=0;save=0;boost=[0,0];lastOrb=null;P().mult=1;P().fresh=true;serve();
  say(G.pl.length>1?(G.cur+1)+'. JÁTÉKOS':TB.t.ready,P().ball+'. GOLYÓ',1.8,1)}
 function startGame(){audio();const n=+$('players').value;G={mode:'play',cur:0,pl:Array.from({length:n},()=>({score:0,ball:1,depth:0,extra:0,locks:0,mult:1,xb:0}))};paused=false;$('pause').textContent='Szünet';newBall()}
 function drained(){if(balls.length||held.length)return;
- if(T<save&&!tilted){serve(true);say(TB.t.save,'JÁTSSZ TOVÁBB',1.6,1);return}
+ if(T<save&&!tilted){serve();say(TB.t.save,'JÁTSSZ TOVÁBB',1.6,1);return}
  const p=P();bonus=tilted?0:Math.floor(20000+p.depth*100)*p.mult;p.score+=bonus;G.mode='bonus';bonusT=T+3;mission=null;say(tilted?'TILT! NINCS BÓNUSZ':'BÓNUSZ '+p.mult+'×',fmt(bonus),2.8,1);sfx('drain')}
 function nextTurn(){const p=P();G.mode='play';if(p.extra>0){p.extra--;newBall();say('EXTRA GOLYÓ','LŐDD ÚJRA');return}
  p.ball++;for(let i=1;i<=G.pl.length;i++){const k=(G.cur+i)%G.pl.length;if(G.pl[k].ball<=3){G.cur=k;newBall();return}}
- G.mode='over';best=[...best,...G.pl.map(p=>p.score)].filter(n=>n>0).sort((a,b)=>b-a).slice(0,5);try{localStorage.setItem(TB.best,JSON.stringify(best))}catch{}
+ G.mode='over';sfx('over');best=[...best,...G.pl.map(p=>p.score)].filter(n=>n>0).sort((a,b)=>b-a).slice(0,5);try{localStorage.setItem(TB.best,JSON.stringify(best))}catch{}
  say('JÁTÉK VÉGE',G.pl.length>1?'NYERT: '+(G.pl.reduce((m,p,i,a)=>p.score>a[m].score?i:m,0)+1)+'. JÁTÉKOS':fmt(p.score),5,1)}
 function rampDone(i){const p=P();combo=T<comboT?combo+1:1;comboT=T+6;let w=25000*combo*(T<boost[i]?2:1);
  if(multi){w=250000*combo;say('JACKPOT!',fmt(w),1.8,1);sfx('jack')}else{say(combo>1?combo+'× KOMBÓ':'RÁMPA',fmt(w));sfx('ramp')}add(w);if(TB.ladder&&!multi){p.rung=((p.rung||0)+1)%6;say('KINCS AZ ODÚBAN',LADDER[p.rung][1])}ev('ramp')}
@@ -376,17 +377,18 @@ function enterBell(b){balls.splice(balls.indexOf(b),1);const p=P();doors=[0,0,0]
  if(multi){add(500000);say('SZUPER JACKPOT!','500.000',2,1);held.push(T+.8);sfx('jack');return}
  if(TB.ladder){const k=p.rung||0;p.rung=0;if(k<5){held.push(T+1.6);if(k===0)add(100000);if(k===3)add(500000);if(k===1)p.mult=Math.min(6,p.mult+1);if(k===2){kick=true;save=T+20}if(k===4)p.extra++;say('KINCS!',k===1?'BÓNUSZ '+p.mult+'×':LADDER[k][1],2,1);sfx(k>2?'jack':'lock');return}p.locks=2}
  p.locks++;add(50000);if(p.locks>=3){p.locks=0;multi=true;save=T+15;held.push(T+1.6,T+2.3,T+3);say('MULTIBALL!','A RÁMPÁK JACKPOTOT ÉRNEK',2.8,1);sfx('zone')}else{held.push(T+1.3);say(TB.t.lock+' '+p.locks+' / 3','50.000');sfx('lock')}}
-function nudge(){if(G.mode!=='play'||paused||tilted)return;tilt+=1;shake=calm?0:6;for(const b of balls)if(!b.lane&&b.ramp==null){b.vy-=90;b.vx+=rnd(-70,70)}
- if(tilt>3.2){tilted=true;save=0;flips.forEach(f=>f.on=false);say('TILT!','',2.5,1);sfx('drain')}else if(tilt>2.2)say('VIGYÁZZ!','',.8,1)}
+function nudge(){if(G.mode!=='play'||paused||tilted)return;tilt+=1;sfx('nudge');shake=calm?0:6;for(const b of balls)if(!b.lane&&b.ramp==null){b.vy-=90;b.vx+=rnd(-70,70)}
+ if(tilt>3.2){tilted=true;save=0;flips.forEach(f=>f.on=false);say('TILT!','',2.5,1);sfx('tilt')}else if(tilt>2.2)say('VIGYÁZZ!','',.8,1)}
 
 /* ---------- fizika ---------- */
 function hitSeg(b,s){if(s.door!=null&&doors.every(Boolean))return;const dx=s.x2-s.x1,dy=s.y2-s.y1,t=clamp(((b.x-s.x1)*dx+(b.y-s.y1)*dy)/(dx*dx+dy*dy),0,1),nx=b.x-s.x1-dx*t,ny=b.y-s.y1-dy*t,d2=nx*nx+ny*ny;
  if(d2>=R*R||d2===0)return;if(s.oneway&&(b.vy<0||ny>0))return;
  const d=Math.sqrt(d2),ux=nx/d,uy=ny/d,v=b.vx*ux+b.vy*uy;b.x+=ux*(R-d);b.y+=uy*(R-d);if(v>=0)return;b.vx-=(1+s.e)*v*ux;b.vy-=(1+s.e)*v*uy;
  if(G.mode!=='play')return;
- if(s.door!=null&&v<-60&&!doors[s.door]){doors[s.door]=1;add(5000);sfx('tgt');if(doors.every(Boolean))say(...TB.t.open)}
+ if(s.door!=null&&v<-60&&!doors[s.door]){doors[s.door]=1;add(5000);sfx('tgt',1);if(doors.every(Boolean))say(...TB.t.open)}
  else if(s.target!=null&&v<-50){const q=targets[s.target];q.f=1;add(3000);sfx('tgt');if(!lit[s.target]){lit[s.target]=1;ev('target');if(lit.every(Boolean)){lit=[0,0,0,0,0];kick=true;add(100000);say(TB.word+' TELJES',TB.t.word)}}}
- else if(s.sling!=null&&v<-70){b.vx+=ux*300;b.vy+=uy*300;slingF[s.sling]=1;add(500);sfx('sling')}}
+ else if(s.sling!=null&&v<-70){b.vx+=ux*300;b.vy+=uy*300;slingF[s.sling]=1;add(500);sfx('sling')}
+ else if((1+s.e)*-v>130)sfx('wall',(1+s.e)*-v)}
 function hitFlip(b,f){const ca=Math.cos(f.a)*f.s,sa=Math.sin(f.a),t=clamp((b.x-f.x)*ca+(b.y-f.y)*sa,0,f.L),px=f.x+ca*t,py=f.y+sa*t,rr=R+(f.r0??8.5)-(f.r1??4.3)*t/f.L,nx=b.x-px,ny=b.y-py,d=Math.hypot(nx,ny);
  if(d>=rr||d===0)return;const ux=nx/d,uy=ny/d,w=f.w*f.s,vx=-w*(py-f.y),vy=w*(px-f.x),v=(b.vx-vx)*ux+(b.vy-vy)*uy;b.x+=ux*(rr-d);b.y+=uy*(rr-d);if(v<0){const e=f.w?.35:.3;b.vx-=(1+e)*v*ux;b.vy-=(1+e)*v*uy}}
 function stepBall(b,dt){
@@ -413,30 +415,41 @@ function step(dt){T+=dt;
  for(const q of bumpers)if(q.mv){const m=q.mv,a=T*m.w+(m.p||0);q.x=q.bx+Math.cos(a)*m.x;q.y=q.by+Math.sin(a)*m.y}
  for(const [i,f] of flips.entries()){const goal=f.on&&!tilted?-.52:.5,o=f.a,m=(goal<o?18:11)*dt;f.a=o+clamp(goal-o,-m,m);f.w=(f.a-o)/dt}
  for(const b of [...balls]){stepBall(b,dt);
-  b.lane=b.x>382&&b.y>240;const rest=b.lane&&b.y>800&&Math.abs(b.vy)<40;
-  if(rest&&b.auto&&T>b.auto){b.auto=0;b.vy=-1010;sfx('launch')}
+  b.lane=b.x>382&&b.y>240;
   if(!b.lane&&P()?.fresh&&b.x<382&&G.mode==='play'){P().fresh=false;save=T+14}
   if(!b.lane&&b.ramp==null&&b.y<742&&!flips.some(f=>f.on)&&Math.hypot(b.vx,b.vy)<14){b.still+=dt;if(b.still>1.5){b.vx=rnd(-150,150);b.vy=-160;b.still=0}}else b.still=0;
-  if(b.y>852||b.x<-20||b.x>440||b.y<-20||!isFinite(b.x+b.y)){const i=balls.indexOf(b);if(i>=0)balls.splice(i,1);if(G.mode==='play'){if(multi&&T<save&&balls.length+held.length<3)serve(true);else drained()}}}
+  if(b.y>852||b.x<-20||b.x>440||b.y<-20||!isFinite(b.x+b.y)){const i=balls.indexOf(b);if(i>=0)balls.splice(i,1);if(G.mode==='play'){if(multi&&T<save&&balls.length+held.length<3)serve();else drained()}}}
  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j];if(a.ramp!=null||b.ramp!=null)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<2*R&&d){const ux=dx/d,uy=dy/d,o=(2*R-d)/2,v=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy;a.x-=ux*o;a.y-=uy*o;b.x+=ux*o;b.y+=uy*o;if(v<0){a.vx+=v*ux*.95;a.vy+=v*uy*.95;b.vx-=v*ux*.95;b.vy-=v*uy*.95}}}
  if(held.length&&T>held[0]){held.shift();const lx=TB.lock[0]+30,ly=TB.lock[1];mkBall(lx,ly+20,(lx===198?(Math.random()<.5?-1:1):Math.sign(198-lx))*rnd(38,58),150);sfx('launch');puff(lx,ly+10,10,'#d7fbff')}
  if(multi&&!held.length&&balls.length<2&&T>save){multi=false;say('MULTIBALL VÉGE')}
  tilt=Math.max(0,tilt-dt*.6);
+ /* amíg minden golyó a kilövőben vár, a golyómentés és a küldetés ideje áll */
+ if(balls.length&&!held.length&&balls.every(b=>b.lane&&b.y>700)){if(save>T)save+=dt;if(mission)mission.t+=dt}
  if(mission&&(mission.t-=dt)<=0){mission=null;say('LEJÁRT AZ IDŐ')}
  if(charging)charge=Math.min(1,charge+dt*.9);
  if(G.mode==='bonus'&&T>bonusT)nextTurn();
 }
 const laneBall=()=>balls.find(b=>b.lane&&b.y>795);
 const pull=()=>{if(G.mode==='play'&&!paused&&laneBall()){charging=true}};
-const release=()=>{if(!charging)return;charging=false;const b=laneBall();if(b){b.auto=0;b.vy=-(560+500*charge);sfx('launch')}charge=0};
+const release=()=>{if(!charging)return;charging=false;const b=laneBall();if(b){b.vy=-(560+500*charge);sfx('launch')}charge=0};
+/* Enter: azonnali kilövés, kb. 90%-os erővel */
+const quick=()=>{if(G.mode==='play'&&!paused&&laneBall()){charging=true;charge=.9;release()}};
 
 /* ---------- hang ---------- */
 let ac,mg,muted=false,musicOn=true,nextN=0,beat=0;
 function audio(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)();mg=ac.createGain();mg.gain.value=muted?0:.5;mg.connect(ac.destination);nextN=ac.currentTime+.1}catch{return}ac.resume?.().catch(()=>{})}
 function tone(f,t,d,type,g,to){const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(mg);o.start(t);o.stop(t+d)}
-function sfx(k,i=0){if(!ac||muted)return;const t=ac.currentTime;({flip:()=>tone(150,t,.05,'square',.12,70),bump:()=>tone([420,520,640,470,580][i%5],t,.16,'triangle',.4,150),tgt:()=>tone(880,t,.12,'square',.14,1200),peg:()=>tone(1400,t,.04,'sine',.12,900),sling:()=>tone(260,t,.09,'sawtooth',.18,90),
- lane:()=>tone(1050,t,.12,'sine',.25),launch:()=>tone(90,t,.35,'sawtooth',.22,600),drain:()=>tone(330,t,.9,'triangle',.35,50),lock:()=>[196,247,330].forEach((f,n)=>tone(f,t+n*.09,.2,'square',.14)),
- ramp:()=>[440,554,740].forEach((f,n)=>tone(f,t+n*.06,.14,'square',.13)),jack:()=>[523,659,784,988,1175,1319].forEach((f,n)=>tone(f,t+n*.07,.25,'square',.15)),zone:()=>[147,220,311,440,622].forEach((f,n)=>tone(f,t+n*.1,.4,'triangle',.3))})[k]?.()}
+/* effektek: a Pinball_2026_v2 hangjai; a mester hangerő .5, ezért kell a 2* */
+let wallT=0;
+function fx(type,t,g,d,f,...pts){const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);pts.forEach(([to,at],n)=>o.frequency[n===pts.length-1?'exponentialRampToValueAtTime':'linearRampToValueAtTime'](to,t+at));v.gain.setValueAtTime(2*g,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(mg);o.start(t);o.stop(t+d+.01)}
+const chime=(f,t)=>{fx('sine',t,.2,.12,f,[f*1.45,.09]);fx('triangle',t,.2,.12,f*1.5,[f*2.1,.09])};
+const chimes=(t,gap,...a)=>a.forEach((f,n)=>chime(f,t+n*gap));
+function sfx(k,i=0){if(!ac||muted)return;const t=ac.currentTime;({flip:()=>fx('triangle',t,.18,.06,190,[65,.055]),launch:()=>fx('triangle',t,.24,.24,95,[300,.2]),
+ bump:()=>chime([520,660,420][i%3],t),tgt:()=>chime(i?520:420,t),lane:()=>chime(660,t),peg:()=>fx('sine',t,.13,.055,340,[180,.05]),sling:()=>fx('sine',t,.13,.055,340,[180,.05]),
+ wall:()=>{if(t-wallT<.035)return;wallT=t;fx('sine',t,clamp(i/1e4,.015,.11),.04,240+Math.min(180,i*.15),[110,.035])},
+ nudge:()=>fx('sine',t,.24,.13,115,[42,.12]),tilt:()=>fx('sawtooth',t,.2,.52,135,[95,.18],[125,.32],[55,.5]),
+ drain:()=>fx('triangle',t,.18,.34,320,[95,.32]),over:()=>fx('triangle',t,.18,.67,320,[55,.65]),
+ lock:()=>chimes(t,.09,420,520),ramp:()=>chimes(t,.07,420,520,660),jack:()=>chimes(t,.08,420,520,660,520,660,840),zone:()=>chimes(t,.12,420,520,660,840)})[k]?.()}
 function music(){if(!ac||ac.state!=='running')return;if(nextN<ac.currentTime-.3)nextN=ac.currentTime+.05;
  while(nextN<ac.currentTime+.12){if(G.mode==='play'&&!paused&&!muted&&musicOn){const z=zoneOf(P().depth),n=m=>TB.root*2**((m-z)/12),bn=TB.bass[(beat>>1)%16];if(bn!=null)tone(n(bn-12),nextN,.16,'triangle',.24);
   const l=TB.lead[beat%32];if(l!=null&&(beat>>5)%4!==3)tone(n(l),nextN,.22,TB.lw,{square:.045,sawtooth:.04,triangle:.13,sine:.15}[TB.lw]);if((beat>>5)%4>1||multi)tone(n(TB.arp[beat%4]+12),nextN,.07,'square',.025);if(beat%4===2)tone(6000,nextN,.03,'square',.012,2500)}
@@ -576,7 +589,7 @@ function txt(t,y,s=1,x=null,v=2){t=t.toUpperCase();const w=[...t].reduce((a,k)=>
 function dmd(dt){dm.fill(0);const p=P();
  if(msgs.length){const m=msgs[0];if((m.t-=dt)<=0)msgs.shift();txt(m.a,m.b?5:12);if(m.b)txt(m.b,18,/^[\d.]+$/.test(m.b)?2:1)}
  else if(paused)txt('SZÜNET',12);
- else if(G.mode==='play'&&!charging&&T%4<2&&document.body.classList.contains('touch')&&laneBall()&&!laneBall().auto){txt('TARTSD NYOMVA',5);txt('ÉS ENGEDD EL',19)}
+ else if(G.mode==='play'&&!charging&&T%4<2&&document.body.classList.contains('touch')&&laneBall()){txt('TARTSD NYOMVA',5);txt('ÉS ENGEDD EL',19)}
  else if(G.mode==='attract'||G.mode==='over'){const k=Math.floor(T/3)%(best.length?3:2);if(k===0){txt(TB.n,9,2)}else if(k===1){txt('NYOMD MEG',5);txt('A START GOMBOT',19)}else{txt('REKORD',5);txt(fmt(best[0]),17,2)}
   const x=(T*22)%170-20;for(let i=0;i<13;i++)px(x+i,30,1);for(let i=2;i<11;i++)px(x+i,29,1);px(x+6,28,1);px(x+6,27,1)}
  else{txt(mission?MIS[mission.z].n+' '+mission.left:(G.pl.length>1?(G.cur+1)+'.J ':'')+p.ball+'. GOLYÓ',4,1,2,1);const r=mission?Math.ceil(mission.t)+' S':fmt(p.depth)+' '+TB.unit;txt(r,4,1,127-[...r].reduce((a,k)=>a+adv(k,1),0),1);txt(fmt(p.score),15,2)}
@@ -585,7 +598,7 @@ function dmd(dt){dm.fill(0);const p=P();
 /* ---------- vezérlés ---------- */
 const flip=(i,v)=>{if(v&&!flips[i].on&&G.mode==='play'&&!tilted){sfx('flip');lanes=i?[lanes.at(-1),...lanes.slice(0,-1)]:[...lanes.slice(1),lanes[0]]}for(const f of flips)if((f.s<0)===!!i)f.on=v};
 const pause=v=>{if(G.mode==='attract'||G.mode==='over')return;paused=v??!paused;$('pause').textContent=paused?'Folytatás':'Szünet'};
-const sound=()=>{muted=!muted;audio();if(mg)mg.gain.value=muted?0:.5;$('sound').textContent='Hang: '+(muted?'ki':'be');$('sound').setAttribute('aria-pressed',!muted)};
+const sound=()=>{muted=!muted;audio();if(mg)mg.gain.value=muted?0:.5;$('sound').textContent='Hang: '+(muted?'ki':'be');$('sound').setAttribute('aria-pressed',!muted);sfx('peg')};
 const showMusic=()=>{$('music').textContent='Zene: '+(musicOn?'be':'ki');$('music').setAttribute('aria-pressed',musicOn)};
 try{musicOn=localStorage.getItem('melyaram.music')!=='0'}catch{}showMusic();
 const toggleMusic=()=>{musicOn=!musicOn;audio();showMusic();try{localStorage.setItem('melyaram.music',musicOn?'1':'0')}catch{}};
@@ -602,18 +615,25 @@ TABLES.forEach(thumb3);let first=0;try{first=Math.max(0,TABLES.findIndex(t=>t.id
 let fullT=-1e9;
 function toggleFull(){const d=document,h=d.documentElement,on=d.fullscreenElement||d.webkitFullscreenElement,f=on?(d.exitFullscreen||d.webkitExitFullscreen):(h.requestFullscreen||h.webkitRequestFullscreen);if(!f)return;fullT=performance.now();setTimeout(()=>{if(!d.hasFocus()&&G.mode==='play')pause(true)},1600);try{f.call(on?d:h)?.catch?.(()=>{})}catch{}}
 const KEY={ArrowLeft:0,ShiftLeft:0,ArrowRight:1,ShiftRight:1};
-addEventListener('keydown',e=>{if((e.target.tagName==='SELECT'&&e.code!=='Enter'&&e.code!=='NumpadEnter')||e.metaKey||e.ctrlKey)return;const onBtn=e.target.tagName==='BUTTON';
- if(e.code in KEY){e.preventDefault();if(!e.repeat)flip(KEY[e.code],true)}
+/* minden gombot külön követünk, hogy a Shift ne ragadjon be */
+const keys=new Set(),keyUp=c=>{if(keys.delete(c)&&![...keys].some(k=>KEY[k]===KEY[c]))flip(KEY[c],false)};
+/* macOS: ha a másik Shift is le van nyomva, a felengedés is keydown eseményként érkezhet */
+const keyDown=c=>{const o={ShiftLeft:'ShiftRight',ShiftRight:'ShiftLeft'}[c];if(!keys.has(c)){keys.add(c);flip(KEY[c],true)}else if(o&&keys.has(o))keyUp(c)};
+/* ha a böngésző szerint egyik Shift sincs lenyomva, mindkettőt elengedjük */
+const syncShift=e=>{if(!e.shiftKey){keyUp('ShiftLeft');keyUp('ShiftRight')}};
+addEventListener('pointermove',syncShift);addEventListener('blur',()=>[...keys].forEach(keyUp));
+addEventListener('keydown',e=>{if(e.key!=='Shift')syncShift(e);if((e.target.tagName==='SELECT'&&e.code!=='Enter'&&e.code!=='NumpadEnter')||e.metaKey||e.ctrlKey)return;const onBtn=e.target.tagName==='BUTTON';
+ if(e.code in KEY){e.preventDefault();if(!e.repeat)keyDown(e.code)}
  else if(e.code==='ArrowDown'){if(G.mode==='play'){e.preventDefault();pull()}}
  /* szóköz: a kilövőben várakozó golyónál rugó, játék közben lökés */
- else if(e.code==='Space'&&!onBtn){e.preventDefault();if(G.mode==='play'){const l=laneBall();if(l&&!l.auto)pull();else if(!e.repeat)nudge()}}
+ else if(e.code==='Space'&&!onBtn){e.preventDefault();if(G.mode==='play'){const l=laneBall();if(l)pull();else if(!e.repeat)nudge()}}
  else if(e.code==='ArrowUp'){if(G.mode==='play'){e.preventDefault();if(!e.repeat)nudge()}}
- else if(e.repeat);else if((e.code==='Enter'||e.code==='NumpadEnter')&&!onBtn){if(G.mode==='attract'||G.mode==='over'){e.preventDefault();e.target.blur?.();startGame()}}else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}else if(e.code==='KeyF'&&!e.altKey){e.preventDefault();toggleFull()}else if(e.code==='KeyK')toggleView();else if(e.code==='KeyV')toggle3();else if(/^(Digit|Numpad)[1-6]$/.test(e.code))choose(+e.code.at(-1)-1);else if(e.key.toLowerCase()==='z')toggleMusic();else if(e.code==='KeyM')sound()});
-addEventListener('keyup',e=>{if(e.code in KEY)flip(KEY[e.code],false);else if(e.code==='ArrowDown'||e.code==='Space')release()});
+ else if(e.repeat);else if((e.code==='Enter'||e.code==='NumpadEnter')&&!onBtn){if(G.mode==='attract'||G.mode==='over'){e.preventDefault();e.target.blur?.();startGame()}else if(G.mode==='play'){e.preventDefault();quick()}}else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}else if(e.code==='KeyF'&&!e.altKey){e.preventDefault();toggleFull()}else if(e.code==='KeyK')toggleView();else if(e.code==='KeyV')toggle3();else if(/^(Digit|Numpad)[1-6]$/.test(e.code))choose(+e.code.at(-1)-1);else if(e.key.toLowerCase()==='z')toggleMusic();else if(e.code==='KeyM')sound()});
+addEventListener('keyup',e=>{if(e.code in KEY)keyUp(e.code);else if(e.code==='ArrowDown'||e.code==='Space')release();/* Cmd mellett a macOS elnyeli a többi gomb felengedését */if(e.key==='Meta')[...keys].forEach(keyUp);syncShift(e)});
 const touches=new Map();
 const MAIN=document.querySelector('main');
 /* érintéssel játék közben a teljes képernyő számít, az asztal középvonala a határ */
-MAIN.addEventListener('pointerdown',e=>{if(e.target.closest('button,select')||(e.target!==cv&&!(e.pointerType==='touch'&&document.body.classList.contains('playing'))))return;e.preventDefault();try{MAIN.setPointerCapture(e.pointerId)}catch{}if(G.mode==='attract'||G.mode==='over'){startGame();return}if(paused){pause(false);return}if(laneBall()&&!laneBall().auto){touches.set(e.pointerId,2);pull();return}const r=cv.getBoundingClientRect(),i=e.clientX-r.left>r.width/2?1:0;touches.set(e.pointerId,i);flip(i,true)});
+MAIN.addEventListener('pointerdown',e=>{if(e.target.closest('button,select')||(e.target!==cv&&!(e.pointerType==='touch'&&document.body.classList.contains('playing'))))return;e.preventDefault();try{MAIN.setPointerCapture(e.pointerId)}catch{}if(G.mode==='attract'||G.mode==='over'){startGame();return}if(paused){pause(false);return}if(laneBall()&&balls.some(b=>!b.lane))quick();else if(laneBall()){touches.set(e.pointerId,2);pull();return}const r=cv.getBoundingClientRect(),i=e.clientX-r.left>r.width/2?1:0;touches.set(e.pointerId,i);flip(i,true)});
 for(const n of ['pointerup','pointercancel'])MAIN.addEventListener(n,e=>{const i=touches.get(e.pointerId);touches.delete(e.pointerId);if(i===2)release();else if(i!=null&&![...touches.values()].includes(i))flip(i,false)});
 /* érintés */
 const touchOn=()=>document.body.classList.add('touch');if(matchMedia('(pointer:coarse)').matches)touchOn();
