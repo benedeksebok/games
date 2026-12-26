@@ -543,63 +543,151 @@
     gap: 3px;
   }
 
-  /* === Mobil érintővezérlők === */
+  /* === Mobil vezérlők – klasszikus "Brick Game" konzol elrendezés === */
+  :root {
+    /* Egy iránygomb átmérője: szélességhez és magassághoz is igazodik */
+    --key: clamp(46px, min(17.5vw, 9dvh), 72px);
+  }
+
   .pad {
     display: none;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 7px;
-    margin-top: 12px;
+    align-items: stretch;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 0 4px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, var(--key));
+    /* A sorok kissé egymásba csúsznak, így alacsonyabb a pad azonos gombméret mellett */
+    grid-template-rows: repeat(2, calc(var(--key) * 0.8)) var(--key);
+  }
+
+  .dpad [data-a="hd"] { grid-area: 1 / 2; }
+  .dpad [data-a="l"]  { grid-area: 2 / 1; }
+  .dpad [data-a="r"]  { grid-area: 2 / 3; }
+  .dpad [data-a="sd"] { grid-area: 3 / 2; }
+
+  .pad-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .pad button {
-    font-family: inherit;
+    width: var(--key);
+    height: var(--key);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
     cursor: pointer;
-    padding: 13px 0;
-    border-radius: 14px;
-    font-size: 16px;
-    font-weight: 700;
-    background: var(--surface-elevated);
-    color: var(--text-main);
-    border: 1px solid var(--border);
-    box-shadow: inset 0 1px 0 var(--border-highlight), 0 4px 12px rgba(0, 0, 0, 0.12);
+    touch-action: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    user-select: none;
-    transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    color: #422006;
+    background: radial-gradient(circle at 35% 28%, #fef08a, #facc15 48%, #eab308);
+    box-shadow: 0 5px 0 #a16207, 0 9px 16px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+    transition: transform 0.06s ease, box-shadow 0.06s ease;
   }
 
   .pad button:active {
-    transform: scale(0.92);
-    background: var(--surface-hover);
-    border-color: var(--accent-primary);
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #a16207, 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5);
   }
 
-  .pad button.pad-accent {
-    background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(168, 85, 247, 0.25));
-    border-color: rgba(56, 189, 248, 0.35);
-    color: var(--accent-primary);
+  .pad button svg {
+    width: 42%;
+    height: 42%;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .pad button .line { fill: none; stroke-width: 2.4; }
+
+  .pad .pad-hold {
+    width: calc(var(--key) * 0.75);
+    height: calc(var(--key) * 0.75);
+  }
+
+  .pad .pad-rot {
+    width: calc(var(--key) * 1.7);
+    height: calc(var(--key) * 1.7);
   }
 
   @media (pointer: coarse), (max-width: 600px) {
     .pad {
-      display: grid;
+      display: flex;
     }
     .hint-card {
       display: none;
     }
+    /* A tábla akkora, hogy a gombokkal együtt kiférjen görgetés nélkül */
+    .stage {
+      --board-h: calc(100dvh - 122px - 2.6 * var(--key) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      max-width: clamp(130px, calc(var(--board-h) / 2), 308px);
+    }
+    #next {
+      max-height: 24dvh;
+      object-fit: contain;
+    }
   }
 
   @media (max-width: 600px) {
+    body {
+      justify-content: flex-start;
+      padding-top: max(8px, env(safe-area-inset-top));
+    }
     .shell {
       gap: 10px;
     }
+    /* Bal oldalt a tábla, jobb oldalt egyetlen oszlopban az összes panel */
     .app {
+      --board-h: calc(100dvh - 101px - 2.6 * var(--key) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      --board-w: clamp(130px, min(var(--board-h) / 2, 100vw - 126px), 308px);
+      display: grid;
+      grid-template-columns: calc(var(--board-w) + 6px) minmax(0, 130px);
+      grid-template-rows: minmax(0, 2.2fr) minmax(0, 1fr) repeat(4, auto);
+      height: calc(var(--board-w) * 2 + 6px);
       gap: 8px;
+      align-items: stretch;
     }
     .side {
-      width: 82px;
-      gap: 8px;
+      display: contents;
+    }
+    .stage {
+      grid-area: 1 / 1 / -1 / 2;
+      max-width: none;
+    }
+    .app .card { grid-column: 2; }
+    .next-card { grid-row: 1; }
+    .hold-card { grid-row: 2; }
+    .level-card { grid-row: 3; }
+    .lines-card { grid-row: 4; }
+    .score-card { grid-row: 5; }
+    #best-card { grid-row: 6; }
+    .next-card, .hold-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    #next, #hold {
+      flex: 1 1 0;
+      height: 0;
+      min-height: 0;
+      max-height: none;
+      object-fit: contain;
     }
     .card {
       padding: 9px 8px;
@@ -621,6 +709,33 @@
     }
     .board-inner, .over {
       border-radius: 15px;
+    }
+  }
+
+  /* Alacsony kijelző: a számok a címke mellé kerülnek */
+  @media (max-width: 600px) and (max-height: 850px) {
+    .app {
+      gap: 6px 8px;
+    }
+    .app .card {
+      padding: 5px 8px;
+    }
+    .card-head {
+      margin-bottom: 2px;
+    }
+    .stat {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .stat .card-head {
+      margin: 0;
+    }
+    .card .v {
+      font-size: 14px;
+    }
+    .trophy-badge {
+      display: none !important;
     }
   }
 </style>
@@ -669,14 +784,14 @@
         <canvas id="hold" width="80" height="72"></canvas>
       </div>
 
-      <div class="card">
+      <div class="card stat score-card">
         <div class="card-head">
           <h3>Score</h3>
         </div>
         <div class="v" id="score">0</div>
       </div>
 
-      <div class="card" id="best-card">
+      <div class="card stat" id="best-card">
         <div class="card-head">
           <h3>Best</h3>
           <span class="trophy-badge" title="New high score!">★</span>
@@ -707,34 +822,25 @@
         </div>
       </div>
 
-      <!-- Érintőképernyős vezérlőpad -->
-      <div class="pad" aria-label="Touch controls">
-        <button type="button" data-a="hold" aria-label="Hold" title="Hold">⇄</button>
-        <button type="button" data-a="l" aria-label="Left">◀</button>
-        <button type="button" data-a="r" aria-label="Right">▶</button>
-        <button type="button" data-a="rot" aria-label="Rotate">⟳</button>
-        <button type="button" data-a="sd" aria-label="Soft drop">▼</button>
-        <button type="button" class="pad-accent" data-a="hd" aria-label="Hard drop">⤓</button>
-      </div>
     </section>
 
     <!-- Jobb oldali Bento oszlop -->
     <aside class="side">
-      <div class="card">
+      <div class="card next-card">
         <div class="card-head">
           <h3>Next</h3>
         </div>
         <canvas id="next" width="80" height="224"></canvas>
       </div>
 
-      <div class="card">
+      <div class="card stat level-card">
         <div class="card-head">
           <h3>Level</h3>
         </div>
         <div class="v" id="level">1</div>
       </div>
 
-      <div class="card">
+      <div class="card stat lines-card">
         <div class="card-head">
           <h3>Lines</h3>
         </div>
@@ -756,6 +862,20 @@
       </div>
     </aside>
   </main>
+
+  <!-- Érintőképernyős vezérlőpad: bal oldalt iránykereszt, jobb oldalt nagy forgatógomb -->
+  <div class="pad" role="group" aria-label="Touch controls">
+    <div class="dpad">
+      <button type="button" data-a="hd" aria-label="Hard drop"><svg viewBox="0 0 24 24"><path d="M6 4h12l-6 9z"/><path class="line" d="M5 19h14"/></svg></button>
+      <button type="button" data-a="l" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M17 4v16L5 12z"/></svg></button>
+      <button type="button" data-a="r" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M7 4v16l12-8z"/></svg></button>
+      <button type="button" data-a="sd" aria-label="Soft drop"><svg viewBox="0 0 24 24"><path d="M4 7h16l-8 12z"/></svg></button>
+    </div>
+    <div class="pad-right">
+      <button type="button" class="pad-hold" data-a="hold" aria-label="Hold"><svg viewBox="0 0 24 24"><path class="line" d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>
+      <button type="button" class="pad-rot" data-a="rot" aria-label="Rotate"><svg viewBox="0 0 24 24"><path class="line" d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 3.5v5h-5"/></svg></button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1399,14 +1519,20 @@ $('go').onclick = () => state === 'pause' ? resume() : newGame();
 $('btn-pause').onclick = () => { if (state === 'play' || state === 'pause') togglePause(); };
 
 document.querySelectorAll('.pad button').forEach(b => {
-  let iv;
+  let iv, delay;
   const a = b.dataset.a;
+  const stop = () => { clearTimeout(delay); clearInterval(iv); };
+  const repeat = () => { iv = setInterval(() => act(a), 85); };
   b.addEventListener('pointerdown', e => {
     e.preventDefault();
+    stop();
     act(a);
-    if (a === 'l' || a === 'r' || a === 'sd') iv = setInterval(() => act(a), 85);
+    // Oldalirányban rövid késleltetés, hogy egy koppintás csak egy mezőt lépjen
+    if (a === 'l' || a === 'r') delay = setTimeout(repeat, 180);
+    else if (a === 'sd') repeat();
   });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(iv)));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
 });
 
 grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
