@@ -256,7 +256,11 @@ function step(S,i){
  // the knight climbs the wall while the clock runs, then gives chase
  if(S.chase>0){S.chase--;if(S.chase===0){S.kn={x:S.cam-50,y:p.gy,st:0,d:1};S.ev.push(['knight'])}}
  if(S.kn){const k=S.kn;if(k.st>0)k.st--;else{k.d=p.x+13>k.x?1:-1;if(Math.abs(cx-k.x)>4)k.x+=k.d*(3.3+S.round*.25)}
-  k.x=Math.max(k.x,S.cam-50);const s=segAt(L,k.x);let ky=k.y;if(s)ky=s.y;else{const q=L.pits.find(q=>k.x>=q.x&&k.x<q.x+q.w);if(q)ky=q.y-Math.sin((k.x-q.x)/q.w*Math.PI)*110}
+  k.x=Math.max(k.x,S.cam-50);const s=segAt(L,k.x);let ky=k.y;
+  // he follows the wall and leaps pits in an arc, but goes to the player's level once close to a platform or rope they are using
+  if(Math.abs(cx-k.x)>70)k.low=0;else if(p.on>=0||p.rope>=0)k.low=1;
+  const ly=p.rope>=0?p.y:p.gy;
+  if(s)ky=k.low&&!k.st?Math.min(s.y,ly):s.y;else if(k.low){if(!k.st)ky=ly}else{const q=L.pits.find(q=>k.x>=q.x&&k.x<q.x+q.w);if(q)ky=q.y-Math.sin((k.x-q.x)/q.w*Math.PI)*110}
   k.y=toward(k.y,ky,9);
   if(!k.st&&box(k.x-12,k.y-50,24,50)){if(stomp(k.y-50)){k.st=100;bounce(k.x,k.y-54)}else hurt(S,'knight')}}
  S.cam+=clamp(clamp(p.x-360+p.f*50,0,L.len-W)-S.cam,-9,9)*.12*(Math.abs(p.vx)>RUN?1.5:1);
