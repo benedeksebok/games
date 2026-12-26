@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="hu"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mélyáram flipper</title>
+<title>Mélyáram Pinball</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230d6474%22/%3E%3Cg fill=%22none%22 stroke=%22%23e4533f%22 stroke-width=%228%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M20 40Q8 48 8 34M44 40Q56 48 56 34M25 42Q22 56 14 55M39 42Q42 56 50 55M32 44V57%22/%3E%3C/g%3E%3Cpath fill=%22%23ff7a5c%22 d=%22M32 5C16 5 11 17 13 27C14 34 16 38 16 42Q32 53 48 42C48 38 50 34 51 27C53 17 48 5 32 5z%22/%3E%3Cg fill=%22%23fff6e0%22%3E%3Ccircle cx=%2224%22 cy=%2231%22 r=%227.500%22/%3E%3Ccircle cx=%2240%22 cy=%2231%22 r=%227.500%22/%3E%3C/g%3E%3Cg fill=%22%232a1030%22%3E%3Ccircle cx=%2225.500%22 cy=%2230%22 r=%223.800%22/%3E%3Ccircle cx=%2241.500%22 cy=%2230%22 r=%223.800%22/%3E%3C/g%3E%3C/svg%3E">
-<meta name="claude:search" content="Mélyáram flipper: eredeti flippergyűjtemény a 90-es évek számítógépes flippereinek stílusában. Hat választható asztal: Mélyáram (óriáspolip a tengerben), Űrposta (futárrobot), Tűzhegy (kovácssárkány), Sarkfény (jegesmedve), a halloweeni Töklámpás (fekete macska) és Őserdő (kaméleon). Billentyűzettel vagy érintéssel, 1-4 játékossal játszható, pontmátrix kijelzővel, rámpákkal, küldetésekkel és multiballal. Pinball, arcade game.">
+<meta name="claude:search" content="Mélyáram Pinball: an original pinball collection in the style of 90s computer pinball games. Six tables to choose from: Deep Sea (giant octopus), Space Post (courier robot), Fire Peak (blacksmith dragon), Aurora (polar bear), Halloween (black cat) and Rainforest (chameleon). Play with keyboard or touch, 1-4 players, with a dot-matrix display, ramps, missions and multiball. Pinball, arcade game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Lilita+One&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#02141c;--btn:#0a4a53;--bd:#1d6a72;--ink:#f6ecd2;--coral:#ff7a5c;--brass:#d9b46a}
@@ -29,14 +29,19 @@ button:hover,select:hover{filter:brightness(1.12)}
 #dmd{display:block;width:100%;max-width:560px;margin:auto;aspect-ratio:4/1;background:#170d0c;border:4px solid var(--brass);border-radius:8px}
 #stage{position:relative;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none}
+#side{display:contents}#hotkeys{display:none}
 @media(min-width:900px) and (min-height:501px){main{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 400px;column-gap:28px;padding:16px 28px}
-#stage{grid-area:1/1/4/2}.bar{grid-area:1/2}#dmd{grid-area:2/2}#pick{grid-area:3/2;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-content:start;overflow:auto;padding:8px 4px}#pick button{grid-column:span 2}#pick canvas{height:112px}#pick span{padding:9px 2px;font-size:18px}.bar h1{flex-basis:100%;font-size:46px}
+#stage{grid-area:1/1/4/2}.bar{grid-area:1/2}#dmd{grid-area:2/2}#side{display:block;grid-area:3/2;overflow:auto}#pick{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:8px 4px}#pick button{grid-column:span 2}#pick canvas{height:112px}#pick span{padding:9px 2px;font-size:18px}.bar h1{flex-basis:100%;font-size:46px}
 }
 #nudge{display:none}
 @media(max-width:560px){#pick{grid-template-columns:repeat(3,minmax(0,1fr))}#pick canvas{height:34px}}
 .touch.playing main,#nudge,#cv{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 @supports(height:100dvh){main{height:100dvh}}
 .touch{overscroll-behavior:none}
+/* gyorsgombok a pályák alatt, csak ahol van hely és billentyűzet */
+@media(min-width:900px) and (min-height:501px) and (pointer:fine){#hotkeys{display:flex;justify-content:space-between;gap:8px;margin:4px 4px 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--bg) 75%,transparent)}
+#hotkeys ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;align-content:start}#hotkeys li{display:flex;align-items:center;gap:4px;font-size:12px;line-height:18px;white-space:nowrap}
+#hotkeys kbd{font:600 11px/16px Figtree,system-ui,sans-serif;min-width:18px;padding:0 4px;text-align:center;border:1px solid var(--bd);border-radius:4px;background:var(--btn)}#hotkeys kbd:last-of-type{margin-right:2px}}
 /* telefon, játék közben: csak kijelző és asztal; a képernyő bal és jobb fele a két kar */
 @media(max-width:899px),(max-height:500px){
 .touch.playing main{min-height:0;padding:6px;gap:6px;grid-template:"dmd bar" auto "stage stage" minmax(0,1fr)/minmax(0,1fr) 92px}
@@ -83,19 +88,20 @@ main{min-height:0;padding:8px 12px;grid-template:auto auto minmax(0,1fr)/minmax(
 <path fill="#14251e" d="M0 780Q260 720 520 780T1040 770T1600 770V900H0z"/><g fill="#241a2a"><path d="M900 860V770l9-14l9 14v90z"/><path d="M934 860V770l9-14l9 14v90z"/><path d="M968 860V770l9-14l9 14v90z"/><path d="M1002 860V770l9-14l9 14v90z"/><path d="M1036 860V770l9-14l9 14v90z"/><path d="M1070 860V770l9-14l9 14v90z"/><path d="M1104 860V770l9-14l9 14v90z"/><path d="M1138 860V770l9-14l9 14v90z"/><path d="M890 790h270v10H890zM890 830h270v10H890z"/></g><path fill="#0b1611" d="M0 850Q300 810 700 852T1600 846V900H0z"/><g transform="translate(90 826) scale(1.15)"><g fill="#6b2f16"><ellipse cx="-34" rx="30" ry="42"/><ellipse cx="34" rx="30" ry="42"/></g><ellipse rx="32" ry="46" fill="#87401d"/><path d="M0-42Q2-60 18-62" fill="none" stroke="#2f5236" stroke-width="9" stroke-linecap="round"/><path fill="#e0a040" d="M-34-6L-20-24L-8-6zM34-6L20-24L8-6zM-34 10Q0 22 34 10Q0 46-34 10z"/></g><g transform="translate(200 850) scale(0.7)"><g fill="#6b2f16"><ellipse cx="-34" rx="30" ry="42"/><ellipse cx="34" rx="30" ry="42"/></g><ellipse rx="32" ry="46" fill="#87401d"/><path d="M0-42Q2-60 18-62" fill="none" stroke="#2f5236" stroke-width="9" stroke-linecap="round"/></g><g transform="translate(1200 840) scale(0.8)"><g fill="#6b2f16"><ellipse cx="-34" rx="30" ry="42"/><ellipse cx="34" rx="30" ry="42"/></g><ellipse rx="32" ry="46" fill="#87401d"/><path d="M0-42Q2-60 18-62" fill="none" stroke="#2f5236" stroke-width="9" stroke-linecap="round"/></g><g transform="translate(1440 822) scale(1.25)"><g fill="#6b2f16"><ellipse cx="-34" rx="30" ry="42"/><ellipse cx="34" rx="30" ry="42"/></g><ellipse rx="32" ry="46" fill="#87401d"/><path d="M0-42Q2-60 18-62" fill="none" stroke="#2f5236" stroke-width="9" stroke-linecap="round"/><path fill="#e0a040" d="M-34-6L-20-24L-8-6zM34-6L20-24L8-6zM-34 10Q0 22 34 10Q0 46-34 10z"/></g><g transform="translate(1545 850) scale(0.75)"><g fill="#6b2f16"><ellipse cx="-34" rx="30" ry="42"/><ellipse cx="34" rx="30" ry="42"/></g><ellipse rx="32" ry="46" fill="#87401d"/><path d="M0-42Q2-60 18-62" fill="none" stroke="#2f5236" stroke-width="9" stroke-linecap="round"/></g></svg>
 <svg class="scene" id="jungle" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="jungleg" x2="0" y2="1"><stop stop-color="#0c3a34"/><stop offset=".55" stop-color="#06221f"/><stop offset="1" stop-color="#020d0c"/></linearGradient></defs><path fill="url(#jungleg)" d="M0 0H1600V900H0z"/><circle cx="1180" cy="160" r="80" fill="#5f7a4a"/><path fill="#082c28" d="M0 520Q200 420 420 510T820 480T1240 470T1600 520V900H0z"/><path fill="#1f5a5c" d="M1000 500H1080L1100 860H980z"/><path stroke="#3a7f80" stroke-width="4" d="M1020 506L1012 850M1044 506V850M1064 506L1074 850"/><path fill="#051d1a" d="M0 700Q260 620 560 700T1100 690T1600 690V900H0z"/><g fill="#1a1a14"><path d="M20 0H100Q90 460 130 900H-10Q40 460 20 0zM1500 0H1570Q1560 460 1610 900H1460Q1510 460 1500 0z"/></g><path d="M180 0Q214 198 180 330" fill="none" stroke="#0e3f2b" stroke-width="7"/><ellipse cx="195" cy="82" rx="17" ry="7" transform="rotate(-40 195 82)" fill="#125036"/><ellipse cx="195" cy="132" rx="17" ry="7" transform="rotate(40 195 132)" fill="#125036"/><ellipse cx="195" cy="181" rx="17" ry="7" transform="rotate(-40 195 181)" fill="#125036"/><ellipse cx="195" cy="230" rx="17" ry="7" transform="rotate(40 195 230)" fill="#125036"/><ellipse cx="195" cy="280" rx="17" ry="7" transform="rotate(-40 195 280)" fill="#125036"/><path d="M250 0Q284 132 250 220" fill="none" stroke="#0e3f2b" stroke-width="7"/><ellipse cx="265" cy="55" rx="17" ry="7" transform="rotate(-40 265 55)" fill="#125036"/><ellipse cx="265" cy="88" rx="17" ry="7" transform="rotate(40 265 88)" fill="#125036"/><ellipse cx="265" cy="121" rx="17" ry="7" transform="rotate(-40 265 121)" fill="#125036"/><ellipse cx="265" cy="154" rx="17" ry="7" transform="rotate(40 265 154)" fill="#125036"/><ellipse cx="265" cy="187" rx="17" ry="7" transform="rotate(-40 265 187)" fill="#125036"/><path d="M880 0Q914 180 880 300" fill="none" stroke="#0e3f2b" stroke-width="7"/><ellipse cx="895" cy="75" rx="17" ry="7" transform="rotate(-40 895 75)" fill="#125036"/><ellipse cx="895" cy="120" rx="17" ry="7" transform="rotate(40 895 120)" fill="#125036"/><ellipse cx="895" cy="165" rx="17" ry="7" transform="rotate(-40 895 165)" fill="#125036"/><ellipse cx="895" cy="210" rx="17" ry="7" transform="rotate(40 895 210)" fill="#125036"/><ellipse cx="895" cy="255" rx="17" ry="7" transform="rotate(-40 895 255)" fill="#125036"/><path d="M960 0Q994 114 960 190" fill="none" stroke="#0e3f2b" stroke-width="7"/><ellipse cx="975" cy="47" rx="17" ry="7" transform="rotate(-40 975 47)" fill="#125036"/><ellipse cx="975" cy="76" rx="17" ry="7" transform="rotate(40 975 76)" fill="#125036"/><ellipse cx="975" cy="104" rx="17" ry="7" transform="rotate(-40 975 104)" fill="#125036"/><ellipse cx="975" cy="133" rx="17" ry="7" transform="rotate(40 975 133)" fill="#125036"/><ellipse cx="975" cy="161" rx="17" ry="7" transform="rotate(-40 975 161)" fill="#125036"/><path d="M1420 0Q1454 204 1420 340" fill="none" stroke="#0e3f2b" stroke-width="7"/><ellipse cx="1435" cy="85" rx="17" ry="7" transform="rotate(-40 1435 85)" fill="#125036"/><ellipse cx="1435" cy="136" rx="17" ry="7" transform="rotate(40 1435 136)" fill="#125036"/><ellipse cx="1435" cy="187" rx="17" ry="7" transform="rotate(-40 1435 187)" fill="#125036"/><ellipse cx="1435" cy="237" rx="17" ry="7" transform="rotate(40 1435 237)" fill="#125036"/><ellipse cx="1435" cy="289" rx="17" ry="7" transform="rotate(-40 1435 289)" fill="#125036"/><path transform="translate(-10 880) rotate(-70) scale(1.3)" fill="#0f4a33" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(0 890) rotate(-42) scale(1.4)" fill="#14583c" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(10 900) rotate(-14) scale(1.2)" fill="#0f4a33" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(1610 880) rotate(-110) scale(1.3)" fill="#0f4a33" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(1600 890) rotate(-138) scale(1.4)" fill="#14583c" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(1590 900) rotate(-166) scale(1.2)" fill="#0f4a33" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(900 910) rotate(-60) scale(0.8)" fill="#0f4a33" d="M0 0Q90-60 190 0Q90 60 0 0z"/><path transform="translate(910 910) rotate(-100) scale(0.8)" fill="#14583c" d="M0 0Q90-60 190 0Q90 60 0 0z"/><g transform="translate(230 560)"><path fill="#7a3448" d="M-20 0Q-30-60 20-64Q56-60 50-10Q44 50-16 60z"/><path fill="#b5782c" d="M30-58Q100-66 96-10Q66-34 40-26z"/><circle cx="24" cy="-40" r="6" fill="#e8e0c0"/><path fill="#5a2636" d="M-16 56L-44 130L-4 60z"/></g><path stroke="#2a221a" stroke-width="16" stroke-linecap="round" d="M120 640L350 612"/></svg>
 <main>
-<div class="bar"><h1 id="name">Mélyáram</h1>
-<select id="players" aria-label="Játékosok száma"><option value="1">1 játékos</option><option value="2">2 játékos</option><option value="3">3 játékos</option><option value="4">4 játékos</option></select>
-<button id="start" title="Enter (játék közben: gyors kilövés)">Start</button><button id="pause" title="Esc vagy P">Szünet</button><button id="sound" title="M" aria-pressed="true">Hang: be</button><button id="music" title="Z" aria-pressed="true">Zene: be</button><button id="view" title="K" aria-pressed="true">Kamera: be</button><button id="v3" title="V" style="display:none">3D: be</button><button id="nudge" title="Szóköz">Lökés</button></div>
-<canvas id="dmd" width="640" height="160" role="img" aria-label="Pontmátrix kijelző"></canvas>
-<div id="pick" role="group" aria-label="Asztalválasztó"></div>
-<div id="stage"><canvas id="cv" role="img" aria-label="Mélyáram flipperasztal"></canvas></div>
+<div class="bar"><h1 id="name">Deep Sea</h1>
+<select id="players" aria-label="Number of players"><option value="1">1 player</option><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
+<button id="start" title="Enter (during play: quick launch)">Start</button><button id="pause" title="Esc or P">Pause</button><button id="sound" title="M" aria-pressed="true">Sound: on</button><button id="music" title="Z" aria-pressed="true">Music: on</button><button id="view" title="K" aria-pressed="true">Camera: on</button><button id="v3" title="V" style="display:none">3D: on</button><button id="nudge" title="Space">Nudge</button></div>
+<canvas id="dmd" width="640" height="160" role="img" aria-label="Dot-matrix display"></canvas>
+<div id="side"><div id="pick" role="group" aria-label="Table selection"></div>
+<div id="hotkeys" role="group" aria-label="Keyboard shortcuts"><ul><li><kbd>←</kbd><kbd>→</kbd><kbd>Shift</kbd>Flippers</li><li><kbd>Enter</kbd>Start / launch</li><li><kbd>P</kbd>Pause</li><li><kbd>1–6</kbd>Table</li></ul><ul><li><kbd>↓</kbd>Launch (hold)</li><li><kbd>Space</kbd>Launch / nudge</li><li><kbd>↑</kbd>Nudge</li><li><kbd>F</kbd>Full screen</li></ul><ul><li><kbd>M</kbd>Sound</li><li><kbd>Z</kbd>Music</li><li><kbd>K</kbd>Camera</li><li><kbd>V</kbd>3D</li></ul></div></div>
+<div id="stage"><canvas id="cv" role="img" aria-label="Mélyáram pinball table"></canvas></div>
 </main>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d'),dc=$('dmd').getContext('2d');
 const W=420,H=860,R=8,GR=520,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const fmt=n=>String(Math.floor(n)).replace(/\B(?=(\d{3})+$)/g,'.');
+const fmt=n=>String(Math.floor(n)).replace(/\B(?=(\d{3})+$)/g,',');
 
 /* ---------- asztalok: közös alsó rész, asztalonként más felső pálya ---------- */
 const arch=[];for(let i=0;i<=56;i++){const a=Math.PI+Math.PI*i/56;arch.push([210+196*Math.cos(a),190+176*Math.sin(a)])}
@@ -253,58 +259,58 @@ function artJungle(g){
  g.beginPath();g.moveTo(206,568);g.quadraticCurveTo(212,592,222,588);g.quadraticCurveTo(230,580,222,562);g.closePath();g.fillStyle='#ff5d84';g.fill();
 }
 /* Őserdő: a rámpák léptetik, az odú beváltja a nyereményt */
-const LADDER=[['1','100.000'],['×','BÓNUSZ SZORZÓ'],['L','LIÁNAMENTŐ'],['5','500.000'],['E','EXTRA GOLYÓ'],['M','MULTIBALL']];
+const LADDER=[['1','100,000'],['×','BONUS MULTIPLIER'],['V','VINE SAVE'],['5','500,000'],['E','EXTRA BALL'],['M','MULTIBALL']];
 
 const TABLES=[
-{id:'sea',n:'Mélyáram',best:'melyaram.best',css:['#02141c','#0a4a53','#1d6a72','#ff7a5c'],art:artSea,
+{id:'sea',n:'Deep Sea',best:'melyaram.best',css:['#02141c','#0a4a53','#1d6a72','#ff7a5c'],art:artSea,
  mouths:[[92,132,350],[264,304,398]],lock:[168,330],bell:1,L:[92,132,352],R:[92,132,400],bd:25,pc:['#ffffff','#c9b8e8'],peg:[[262,262,5],[298,244,5],[112,226,5]],lanes:[166,198,230],
  bumps:[[136,170,18,{x:0,y:12,w:1.3}],[258,176,18,{x:0,y:14,w:1.1,p:2}],[198,208,18,{x:18,y:0,w:.9}]],paths:[[[112,352],[110,290],[104,200],[84,125],[54,110],...EXL],[[284,400],[287,310],[306,200],[326,132],[350,130],...EXR]],
  word:'SONAR',split:[[.3,.68],[.2,.5,.8]],eyes:[[170,536],[226,536]],eye:[17,15,'#fff6e0','#c43d42','#5b1630'],bump:'jelly',bc:['#ff9ddc','#a03a9a','#ffe9f8','#4a1450'],
  frame:['#c98f52','#8a5530','#b97b45'],rock:['#35a7a0','#0e4a5f'],side:['#e8c98a','#8d5a3a'],sl:['#ff9d7a','#b43a45'],acc:'#ff7a5c',bl:'#ffe2a0,#a8692f',unit:'M',
- zones:['NAPFÉNYZÓNA','SZÜRKÜLETI ZÓNA','ÉJFÉLI ZÓNA','ABISSZÁLIS ZÓNA','HADÁLIS ZÓNA'],mis:[null,{n:'MEDÚZARAJ',ev:['bump'],need:12},{n:'SZONÁRJEL',ev:['target'],need:5},{n:'RÁMPAFUTAM',ev:['ramp'],need:3},{n:'MÉLYÁRAMLAT',ev:['ramp','orbit'],need:4}],
- t:{ready:'MERÜLÉSRE KÉSZ',lock:'ZSILIP',open:['A ZSILIP NYITVA','LŐDD A HARANGBA!'],word:'BUBORÉKFÚVÓ ÉLES',save:'BUBORÉKMENTÉS!',end:'ELÉRTED A FENEKET!'},
+ zones:['SUNLIGHT ZONE','TWILIGHT ZONE','MIDNIGHT ZONE','ABYSSAL ZONE','HADAL ZONE'],mis:[null,{n:'JELLY SWARM',ev:['bump'],need:12},{n:'SONAR PING',ev:['target'],need:5},{n:'RAMP RUN',ev:['ramp'],need:3},{n:'DEEP CURRENT',ev:['ramp','orbit'],need:4}],
+ t:{ready:'READY TO DIVE',lock:'AIRLOCK',open:['AIRLOCK OPEN','SHOOT THE BELL!'],word:'BUBBLE JET ARMED',save:'BUBBLE SAVE!',end:'YOU HIT THE BOTTOM!'},
  root:110,tempo:.125,lw:'square',bass:[0,0,7,0,3,0,10,7,-4,-4,3,-4,-2,-2,5,10],lead:[12,null,15,null,null,19,17,null,20,null,19,15,null,14,null,null,24,null,22,null,19,null,null,15,17,null,null,14,10,null,14,null],arp:[12,15,19,22]},
-{id:'space',n:'Űrposta',best:'melyaram.best.space',css:['#050818','#1d2c6e','#3b4fa6','#ffc64a'],art:artSpace,
+{id:'space',n:'Space Post',best:'melyaram.best.space',css:['#050818','#1d2c6e','#3b4fa6','#ffc64a'],art:artSpace,
  mouths:[[92,132,350],[170,210,344]],lock:[256,376],PL:stub(92,132,352,64),PR:mir(stub(80,140,376,52)),sun:[198,200,54],pc:['#c9d2f0','#5a6596'],peg:[[62,462,14],[334,474,14]],hood:[190,346],lanes:[150,182,214,246],
  bumps:[[198,200,20],...[0,1,2].map(k=>[198,200,11,{x:54,y:54,w:.9,p:k*2.0944}])],paths:[[[112,352],[110,290],[104,200],[84,125],[54,110],...EXL],[[190,346],[190,290],[194,210],[220,126],[274,78],[332,98],...EXR]],
- word:'POSTA',split:[[.17,.5,.83],[.25,.78]],eyes:[[174,488],[222,488]],eye:[13,13,'#7ff0ff','#0f1848','#0f1848'],bump:'planet',bc:['#ffb36b','#b8436a','#fff0c8','#5a1c44'],
- frame:['#9aa6d8','#4a5596','#7d8ac4'],rock:['#6f86e0','#26337e'],side:['#dfe6ff','#6474ba'],sl:['#ffe07a','#e08a2c'],acc:'#ffb62e',unit:'FÉ',
- zones:['FÖLD KÖRÜL','HOLDBÁZIS','GYŰRŰK ÖVE','ÜSTÖKÖSFELHŐ','GALAXIS SZÉLE'],mis:[null,{n:'EXPRESSZ',ev:['ramp'],need:2},{n:'BOLYGÓJÁRAT',ev:['bump'],need:18},{n:'CÍMZÉS',ev:['target'],need:6},{n:'KÉZBESÍTÉS',ev:['ramp','orbit'],need:4}],
- t:{ready:'KILÖVÉSRE KÉSZ',lock:'CSOMAG',open:['A POSTALÁDA NYITVA','LŐDD BE A CSOMAGOT!'],word:'SEGÉDRAKÉTA ÉLES',save:'VISSZA A FELADÓNAK!',end:'KÉZBESÍTVE!'},
+ word:'STAMP',split:[[.17,.5,.83],[.25,.78]],eyes:[[174,488],[222,488]],eye:[13,13,'#7ff0ff','#0f1848','#0f1848'],bump:'planet',bc:['#ffb36b','#b8436a','#fff0c8','#5a1c44'],
+ frame:['#9aa6d8','#4a5596','#7d8ac4'],rock:['#6f86e0','#26337e'],side:['#dfe6ff','#6474ba'],sl:['#ffe07a','#e08a2c'],acc:'#ffb62e',unit:'LY',
+ zones:['EARTH ORBIT','MOON BASE','RING BELT','COMET CLOUD','EDGE OF THE GALAXY'],mis:[null,{n:'EXPRESS',ev:['ramp'],need:2},{n:'PLANET ROUTE',ev:['bump'],need:18},{n:'ADDRESSING',ev:['target'],need:6},{n:'DELIVERY',ev:['ramp','orbit'],need:4}],
+ t:{ready:'READY FOR LAUNCH',lock:'PARCEL',open:['MAILBOX OPEN','SHOOT THE PARCEL IN!'],word:'BOOSTER ARMED',save:'RETURN TO SENDER!',end:'DELIVERED!'},
  root:123.5,tempo:.112,lw:'triangle',bass:[0,7,12,7,5,12,17,12,-3,4,9,4,-5,2,7,2],lead:[null,null,16,19,null,21,null,19,17,null,null,12,14,null,17,null,16,null,12,null,null,9,12,16,14,null,null,11,7,null,null,null],arp:[12,16,19,24]},
-{id:'fire',n:'Tűzhegy',best:'melyaram.best.fire',css:['#16060c','#5c1b26','#93323a','#ff9a3c'],art:artFire,
+{id:'fire',n:'Fire Peak',best:'melyaram.best.fire',css:['#16060c','#5c1b26','#93323a','#ff9a3c'],art:artFire,
  mouths:[[84,124,370],[272,312,358]],lock:[168,302],bell:1,L:[84,124,372],R:[84,124,360],upper:{x:332,y:450,s:-1,L:44},lanes:[182,214],
  bumps:[[100,186,17],[162,164,17],[234,164,17],[296,186,17]],paths:[[[104,372],[104,300],[124,200],[196,100],[286,72],[346,122],...EXR],[[292,360],[292,296],[272,200],[200,100],[110,72],[50,122],...EXL]],
  word:'MAGMA',split:[[.3,.68],[.14,.41,.68]],eyes:[[166,512],[230,512]],eye:[18,16,'#ffe27a','#38b79c','#12454c'],bump:'ember',bc:['#ffb03c','#c22a1c','#fff6b8','#5a0f14'],
- frame:['#6a5560','#2f2430','#574450'],rock:['#8a3d44','#3a1326'],side:['#a9959c','#4b3642'],sl:['#ffc14a','#d1402a'],acc:'#ff8a2e',bl:'#c9ced8,#565c6e',unit:'FOK',
- zones:['PARÁZS','KOVÁCSTŰZ','LÁVATÓ','MAGMAKAMRA','A HEGY SZÍVE'],mis:[null,{n:'KALAPÁLÁS',ev:['bump'],need:14},{n:'LÁVAÚT',ev:['orbit','ramp'],need:3},{n:'ÖNTÉS',ev:['target'],need:6},{n:'KITÖRÉS',ev:['ramp'],need:4}],
- t:{ready:'ÉG A KOVÁCSTŰZ',lock:'KOHÓ',open:['A KOHÓ NYITVA','LŐDD A TŰZBE!'],word:'GEJZÍR ÉLES',save:'MÉG IZZIK!',end:'KITÖRT A VULKÁN!'},
+ frame:['#6a5560','#2f2430','#574450'],rock:['#8a3d44','#3a1326'],side:['#a9959c','#4b3642'],sl:['#ffc14a','#d1402a'],acc:'#ff8a2e',bl:'#c9ced8,#565c6e',unit:'DEG',
+ zones:['EMBERS','FORGE FIRE','LAVA LAKE','MAGMA CHAMBER','HEART OF THE PEAK'],mis:[null,{n:'HAMMERING',ev:['bump'],need:14},{n:'LAVA TRAIL',ev:['orbit','ramp'],need:3},{n:'CASTING',ev:['target'],need:6},{n:'ERUPTION',ev:['ramp'],need:4}],
+ t:{ready:'THE FORGE IS LIT',lock:'FURNACE',open:['FURNACE OPEN','SHOOT THE FIRE!'],word:'GEYSER ARMED',save:'STILL GLOWING!',end:'VOLCANO ERUPTED!'},
  root:98,tempo:.118,lw:'sawtooth',bass:[0,0,0,1,0,0,7,5,0,0,0,1,8,7,5,1],lead:[12,null,null,13,12,null,8,null,7,null,null,null,5,7,8,null,12,null,null,17,15,null,13,null,12,null,8,null,7,null,null,null],arp:[12,13,19,24]},
-{id:'ice',n:'Sarkfény',best:'melyaram.best.ice',css:['#040f1e','#17456f','#3174a6','#ff6b70'],art:artIce,
+{id:'ice',n:'Aurora',best:'melyaram.best.ice',css:['#040f1e','#17456f','#3174a6','#ff6b70'],art:artIce,
  mouths:[[214,254,358],[268,308,378]],lock:[80,360],L:[80,140,360],PR:[[214,360],[210,316],[250,280],[334,240],[350,262],[350,464],[336,470],[308,380]],walls:[[[254,342],[254,360],[268,380],[268,360]]],rotor:[178,240,30,1.7],lanes:[166,198,230],
  bumps:[[118,182,15],[198,158,15],[276,176,15],[246,222,15]],paths:[[[234,360],[232,300],[222,205],[180,122],[108,82],[56,108],...EXL],[[288,380],[290,300],[306,200],[326,132],[350,130],...EXR]],
- word:'JÉGÁR',split:[[.35,.75],[.2,.5,.8]],eyes:[[174,498],[222,498]],eye:[10,11,'#ffffff','#e3f1f8','#1b2a40'],bump:'snow',bc:['#ffffff','#7fb6d6','#ffffff','#1b2a40'],
+ word:'FROST',split:[[.35,.75],[.2,.5,.8]],eyes:[[174,498],[222,498]],eye:[10,11,'#ffffff','#e3f1f8','#1b2a40'],bump:'snow',bc:['#ffffff','#7fb6d6','#ffffff','#1b2a40'],
  frame:['#f0f7fa','#a9c6d6','#dcebf2'],rock:['#c9eefa','#4a94bd'],side:['#ffffff','#8fbdd4'],sl:['#ff8d8d','#b3232f'],acc:'#e8434e',unit:'M',
- zones:['JÉGMEZŐ','FENYVES','GLECCSER','ÉJSARK','SARKFÉNY'],mis:[null,{n:'HÓCSATA',ev:['bump'],need:16},{n:'SZÁNKÓPÁLYA',ev:['ramp'],need:3},{n:'JÉGTÖRÉS',ev:['target'],need:6},{n:'HÓVIHAR',ev:['ramp','orbit'],need:5}],
- t:{ready:'INDUL A TÚRA',lock:'BARLANG',open:['A BARLANG NYITVA','GURÍTSD BE A LABDÁT!'],word:'HÓÁGYÚ ÉLES',save:'PUHA HÓ! ÚJRA!',end:'MÉRD FEL AZ EGET!'},
+ zones:['ICE FIELD','PINE FOREST','GLACIER','NORTH POLE','AURORA'],mis:[null,{n:'SNOW FIGHT',ev:['bump'],need:16},{n:'SLED RUN',ev:['ramp'],need:3},{n:'ICEBREAKER',ev:['target'],need:6},{n:'BLIZZARD',ev:['ramp','orbit'],need:5}],
+ t:{ready:'THE TREK BEGINS',lock:'CAVE',open:['CAVE OPEN','ROLL THE BALL IN!'],word:'SNOW CANNON ARMED',save:'SOFT SNOW! AGAIN!',end:'REACH FOR THE SKY!'},
  root:130.8,tempo:.138,lw:'sine',bass:[0,null,7,null,-3,null,4,null,-7,null,0,null,-5,null,2,null],lead:[16,null,19,null,24,null,null,23,19,null,16,null,14,null,null,null,12,null,14,16,null,19,null,null,21,null,19,null,14,null,null,null],arp:[12,19,16,24]},
-{id:'hall',n:'Töklámpás',best:'melyaram.best.hall',css:['#0c0a16','#2c2447','#574a80','#ff8f38'],art:artHall,
+{id:'hall',n:'Halloween',best:'melyaram.best.hall',css:['#0c0a16','#2c2447','#574a80','#ff8f38'],art:artHall,
  mouths:[[92,132,350],[264,304,370]],lock:[168,362],bell:1,L:[92,132,352],PR:mir(stub(92,132,372,52)),pc:['#ffb45e','#d9601c'],peg:[[128,162,5],[168,158,5],[228,158,5],[268,162,5],[146,206,5],[250,206,5],[198,250,5],[334,470,14]],lanes:[134,166,198,230,262],
  bumps:[[198,198,19],[150,252,15],[246,252,15]],
  paths:[[[112,352],[112,290],[124,190],[150,118],[204,84],[258,116],[264,176],[214,216],[152,200],[108,142],[60,112],...EXL],[[284,372],[290,300],[312,200],[330,132],[352,130],...EXR]],
- word:'CUKOR',split:[[.2,.5,.8],[.25,.77]],eyes:[[168,518],[228,518]],eye:[17,15,'#c8f06a','#2b2238','#17121f'],bump:'candy',bc:['#ff9ab8','#c2306a','#fff0f6','#4a1030'],
- frame:['#7a5236','#40281f','#694330'],rock:['#5f9a5c','#1f4634'],side:['#ffb45e','#a8481c'],sl:['#ffc14a','#d3541e'],acc:'#ff8f38',bl:'#ffa648,#b0441a',glow:'#ffe27a',tube:['#c9ff9a55','#2f7a3a66'],unit:'DB',
- zones:['ALKONYAT','TÖKFÖLD','MACSKAKÖVES UTCA','ÉJFÉL','A HOLD UDVARA'],mis:[null,{n:'CUKORESŐ',ev:['bump'],need:15},{n:'INDAFUTAM',ev:['ramp'],need:3},{n:'CSEMEGE',ev:['target'],need:6},{n:'TÖKPARÁDÉ',ev:['ramp','orbit'],need:5}],
- t:{ready:'CSOKI VAGY CSÍNY?',lock:'LÁMPÁS',open:['A LÁMPÁS NYITVA','GYÚJTSD MEG!'],word:'SEPRŰ ÉLES',save:'KILENC ÉLETED VAN!',end:'TELE A CUKROSZSÁK!'},
+ word:'CANDY',split:[[.2,.5,.8],[.25,.77]],eyes:[[168,518],[228,518]],eye:[17,15,'#c8f06a','#2b2238','#17121f'],bump:'candy',bc:['#ff9ab8','#c2306a','#fff0f6','#4a1030'],
+ frame:['#7a5236','#40281f','#694330'],rock:['#5f9a5c','#1f4634'],side:['#ffb45e','#a8481c'],sl:['#ffc14a','#d3541e'],acc:'#ff8f38',bl:'#ffa648,#b0441a',glow:'#ffe27a',tube:['#c9ff9a55','#2f7a3a66'],unit:'PCS',
+ zones:['DUSK','PUMPKIN PATCH','COBBLED STREET','MIDNIGHT','MOON HALO'],mis:[null,{n:'CANDY RAIN',ev:['bump'],need:15},{n:'VINE RUN',ev:['ramp'],need:3},{n:'TREATS',ev:['target'],need:6},{n:'PUMPKIN WALK',ev:['ramp','orbit'],need:5}],
+ t:{ready:'TRICK OR TREAT?',lock:'LANTERN',open:['LANTERN OPEN','LIGHT IT UP!'],word:'BROOM ARMED',save:'YOU HAVE NINE LIVES!',end:'CANDY BAG FULL!'},
  root:104,tempo:.13,lw:'triangle',bass:[0,null,7,8,null,7,3,null,-2,null,5,6,null,5,-1,null],lead:[null,15,null,14,12,null,null,8,null,11,null,12,null,null,7,null,17,null,15,null,null,14,null,18,19,null,null,null,11,null,12,null],arp:[24,20,23,15]},
-{id:'jungle',n:'Őserdő',best:'melyaram.best.jungle',css:['#03140f','#0f4a3a','#2a7a5c','#ff7fae'],art:artJungle,ladder:1,
+{id:'jungle',n:'Rainforest',best:'melyaram.best.jungle',css:['#03140f','#0f4a3a','#2a7a5c','#ff7fae'],art:artJungle,ladder:1,
  mouths:[[92,132,350],[178,218,260]],lock:[256,376],PL:stub(92,132,352,64),R:[80,140,376],hood:[198,262],lanes:[214,246,278],pc:['#fff3c0','#e09a2c'],peg:[[166,302,5],[230,302,5]],
  bumps:[[112,172,16],[284,172,16],[130,226,16],[266,222,16]],
  paths:[[[112,352],[112,290],[118,215],[150,112],[214,58],[290,64],[338,104],...EXR],[[198,262],[198,216],[190,150],[152,86],[98,82],[54,116],...EXL]],
- word:'LIÁNA',split:[[.17,.5,.83],[.32,.72]],eyes:[[150,512],[246,512]],eye:[15,14,'#fffbe0','#ff7fae','#1c2a10'],bump:'fruit',bc:['#ffc23d','#e0521f','#fff6c8','#5a1c10'],
- frame:['#8a6a3c','#4a3a24','#7a5c34'],rock:['#7fbf5a','#1f5a48'],side:['#c9a06a','#5f4430'],sl:['#ff9ac0','#c23a78'],acc:'#ff7fae',tube:['#ffe6a855','#8a5c3c77'],unit:'LÉPÉS',
- zones:['FOLYÓPART','ALJNÖVÉNYZET','LIÁNARENGETEG','LOMBKORONA','FELHŐERDŐ'],mis:[null,{n:'GYÜMÖLCSÖS',ev:['bump'],need:14},{n:'LIÁNAUGRÁS',ev:['ramp'],need:3},{n:'SZÍNVÁLTÁS',ev:['target'],need:6},{n:'NAGY KALAND',ev:['ramp','orbit'],need:5}],
- t:{ready:'IRÁNY A DZSUNGEL',lock:'ODÚ',open:['AZ ODÚ NYITVA','KINCS VÁR BENNE!'],word:'LIÁNAMENTŐ ÉLES',save:'ELKAPOTT EGY LIÁNA!',end:'FELFEDEZTED AZ ERDŐT!'},
+ word:'VINES',split:[[.17,.5,.83],[.32,.72]],eyes:[[150,512],[246,512]],eye:[15,14,'#fffbe0','#ff7fae','#1c2a10'],bump:'fruit',bc:['#ffc23d','#e0521f','#fff6c8','#5a1c10'],
+ frame:['#8a6a3c','#4a3a24','#7a5c34'],rock:['#7fbf5a','#1f5a48'],side:['#c9a06a','#5f4430'],sl:['#ff9ac0','#c23a78'],acc:'#ff7fae',tube:['#ffe6a855','#8a5c3c77'],unit:'STEPS',
+ zones:['RIVERBANK','UNDERGROWTH','VINE THICKET','CANOPY','CLOUD FOREST'],mis:[null,{n:'FRUIT GROVE',ev:['bump'],need:14},{n:'VINE SWING',ev:['ramp'],need:3},{n:'COLOR CHANGE',ev:['target'],need:6},{n:'ADVENTURE',ev:['ramp','orbit'],need:5}],
+ t:{ready:'INTO THE JUNGLE',lock:'HOLLOW',open:['HOLLOW OPEN','TREASURE INSIDE!'],word:'VINE SAVE ARMED',save:'A VINE CAUGHT YOU!',end:'FOREST EXPLORED!'},
  root:116.5,tempo:.108,lw:'triangle',bass:[0,null,0,7,null,9,7,null,5,null,5,12,null,9,7,4],lead:[12,null,14,16,null,null,21,null,19,16,null,14,null,null,12,null,9,null,12,14,null,null,16,null,14,null,12,null,7,null,null,null],arp:[12,19,21,16]}
 ];
 function geo(t){
@@ -353,32 +359,32 @@ const say=(a,b='',t=1.7,pri=0)=>{if(pri)msgs=[];if(msgs.length<3)msgs.push({a,b,
 const add=n=>{if(!tilted&&G.mode==='play')P().score+=n};
 const puff=(x,y,n,col)=>{if(!calm)for(let i=0;i<n&&parts.length<160;i++)parts.push({x,y,vx:rnd(-60,60),vy:rnd(-90,10),r:rnd(1,3.5),t:rnd(.4,1),c:col})};
 function deeper(m){if(tilted)return;const p=P(),z=zoneOf(p.depth);p.depth+=m;const n=zoneOf(p.depth);
- if(p.depth>=10900){p.depth=0;p.score+=5e6;p.extra++;mission=null;say(TB.t.end,'5.000.000 + EXTRA GOLYÓ',3.5,1);sfx('jack');return}
- if(n>z){say(ZN[n],'KÜLDETÉS: '+MIS[n].n,2.6,1);mission={z:n,left:MIS[n].need,t:50};sfx('zone');if(n===3&&!p.xb){p.xb=1;p.extra++;say('EXTRA GOLYÓ!')}}}
+ if(p.depth>=10900){p.depth=0;p.score+=5e6;p.extra++;mission=null;say(TB.t.end,'5,000,000 + EXTRA BALL',3.5,1);sfx('jack');return}
+ if(n>z){say(ZN[n],'MISSION: '+MIS[n].n,2.6,1);mission={z:n,left:MIS[n].need,t:50};sfx('zone');if(n===3&&!p.xb){p.xb=1;p.extra++;say('EXTRA BALL!')}}}
 function ev(k){if(tilted||G.mode!=='play')return;const z=zoneOf(P().depth);
- if(mission&&MIS[mission.z].ev.includes(k)&&--mission.left<=0){const w=mission.z*400000;add(w);say('KÜLDETÉS KÉSZ!',fmt(w),2.5,1);mission=null;sfx('jack')}
+ if(mission&&MIS[mission.z].ev.includes(k)&&--mission.left<=0){const w=mission.z*400000;add(w);say('MISSION COMPLETE!',fmt(w),2.5,1);mission=null;sfx('jack')}
  if(k==='ramp')deeper(GAIN[z]);if(k==='orbit')deeper(GAIN[z]/2);if(k==='bump')deeper([2,5,15,12,20][z])}
 const mkBall=(x,y,vx=0,vy=0,o={})=>{const b={x,y,vx,vy,tr:[],still:0,spin:0,...o};balls.push(b);return b};
 /* minden golyó a kilövőben vár a játékosra; ha már áll ott egy, fölé kerül */
 const serve=()=>mkBall(394,812-24*balls.filter(b=>b.lane&&b.y>700).length,0,0,{lane:true});
 function newBall(){balls=[];held=[];doors=[0,0,0];lit=[0,0,0,0,0];lanes=TB.lanes.map(()=>0);kick=true;mission=null;multi=false;tilt=0;tilted=false;combo=0;save=0;boost=[0,0];lastOrb=null;P().mult=1;P().fresh=true;serve();
- say(G.pl.length>1?(G.cur+1)+'. JÁTÉKOS':TB.t.ready,P().ball+'. GOLYÓ',1.8,1)}
-function startGame(){audio();const n=+$('players').value;G={mode:'play',cur:0,pl:Array.from({length:n},()=>({score:0,ball:1,depth:0,extra:0,locks:0,mult:1,xb:0}))};paused=false;$('pause').textContent='Szünet';newBall()}
+ say(G.pl.length>1?'PLAYER '+(G.cur+1):TB.t.ready,'BALL '+P().ball,1.8,1)}
+function startGame(){audio();const n=+$('players').value;G={mode:'play',cur:0,pl:Array.from({length:n},()=>({score:0,ball:1,depth:0,extra:0,locks:0,mult:1,xb:0}))};paused=false;$('pause').textContent='Pause';newBall()}
 function drained(){if(balls.length||held.length)return;
- if(T<save&&!tilted){serve();say(TB.t.save,'JÁTSSZ TOVÁBB',1.6,1);return}
- const p=P();bonus=tilted?0:Math.floor(20000+p.depth*100)*p.mult;p.score+=bonus;G.mode='bonus';bonusT=T+3;mission=null;say(tilted?'TILT! NINCS BÓNUSZ':'BÓNUSZ '+p.mult+'×',fmt(bonus),2.8,1);sfx('drain')}
-function nextTurn(){const p=P();G.mode='play';if(p.extra>0){p.extra--;newBall();say('EXTRA GOLYÓ','LŐDD ÚJRA');return}
+ if(T<save&&!tilted){serve();say(TB.t.save,'KEEP PLAYING',1.6,1);return}
+ const p=P();bonus=tilted?0:Math.floor(20000+p.depth*100)*p.mult;p.score+=bonus;G.mode='bonus';bonusT=T+3;mission=null;say(tilted?'TILT! NO BONUS':'BONUS '+p.mult+'×',fmt(bonus),2.8,1);sfx('drain')}
+function nextTurn(){const p=P();G.mode='play';if(p.extra>0){p.extra--;newBall();say('EXTRA BALL','SHOOT AGAIN');return}
  p.ball++;for(let i=1;i<=G.pl.length;i++){const k=(G.cur+i)%G.pl.length;if(G.pl[k].ball<=3){G.cur=k;newBall();return}}
  G.mode='over';sfx('over');best=[...best,...G.pl.map(p=>p.score)].filter(n=>n>0).sort((a,b)=>b-a).slice(0,5);try{localStorage.setItem(TB.best,JSON.stringify(best))}catch{}
- say('JÁTÉK VÉGE',G.pl.length>1?'NYERT: '+(G.pl.reduce((m,p,i,a)=>p.score>a[m].score?i:m,0)+1)+'. JÁTÉKOS':fmt(p.score),5,1)}
+ say('GAME OVER',G.pl.length>1?'WINNER: PLAYER '+(G.pl.reduce((m,p,i,a)=>p.score>a[m].score?i:m,0)+1):fmt(p.score),5,1)}
 function rampDone(i){const p=P();combo=T<comboT?combo+1:1;comboT=T+6;let w=25000*combo*(T<boost[i]?2:1);
- if(multi){w=250000*combo;say('JACKPOT!',fmt(w),1.8,1);sfx('jack')}else{say(combo>1?combo+'× KOMBÓ':'RÁMPA',fmt(w));sfx('ramp')}add(w);if(TB.ladder&&!multi){p.rung=((p.rung||0)+1)%6;say('KINCS AZ ODÚBAN',LADDER[p.rung][1])}ev('ramp')}
+ if(multi){w=250000*combo;say('JACKPOT!',fmt(w),1.8,1);sfx('jack')}else{say(combo>1?combo+'× COMBO':'RAMP',fmt(w));sfx('ramp')}add(w);if(TB.ladder&&!multi){p.rung=((p.rung||0)+1)%6;say('HOLLOW PRIZE',LADDER[p.rung][1])}ev('ramp')}
 function enterBell(b){balls.splice(balls.indexOf(b),1);const p=P();doors=[0,0,0];
- if(multi){add(500000);say('SZUPER JACKPOT!','500.000',2,1);held.push(T+.8);sfx('jack');return}
- if(TB.ladder){const k=p.rung||0;p.rung=0;if(k<5){held.push(T+1.6);if(k===0)add(100000);if(k===3)add(500000);if(k===1)p.mult=Math.min(6,p.mult+1);if(k===2){kick=true;save=T+20}if(k===4)p.extra++;say('KINCS!',k===1?'BÓNUSZ '+p.mult+'×':LADDER[k][1],2,1);sfx(k>2?'jack':'lock');return}p.locks=2}
- p.locks++;add(50000);if(p.locks>=3){p.locks=0;multi=true;save=T+15;held.push(T+1.6,T+2.3,T+3);say('MULTIBALL!','A RÁMPÁK JACKPOTOT ÉRNEK',2.8,1);sfx('zone')}else{held.push(T+1.3);say(TB.t.lock+' '+p.locks+' / 3','50.000');sfx('lock')}}
+ if(multi){add(500000);say('SUPER JACKPOT!','500,000',2,1);held.push(T+.8);sfx('jack');return}
+ if(TB.ladder){const k=p.rung||0;p.rung=0;if(k<5){held.push(T+1.6);if(k===0)add(100000);if(k===3)add(500000);if(k===1)p.mult=Math.min(6,p.mult+1);if(k===2){kick=true;save=T+20}if(k===4)p.extra++;say('TREASURE!',k===1?'BONUS '+p.mult+'×':LADDER[k][1],2,1);sfx(k>2?'jack':'lock');return}p.locks=2}
+ p.locks++;add(50000);if(p.locks>=3){p.locks=0;multi=true;save=T+15;held.push(T+1.6,T+2.3,T+3);say('MULTIBALL!','RAMPS SCORE JACKPOTS',2.8,1);sfx('zone')}else{held.push(T+1.3);say(TB.t.lock+' '+p.locks+' / 3','50,000');sfx('lock')}}
 function nudge(){if(G.mode!=='play'||paused||tilted)return;tilt+=1;sfx('nudge');shake=calm?0:6;for(const b of balls)if(!b.lane&&b.ramp==null){b.vy-=90;b.vx+=rnd(-70,70)}
- if(tilt>3.2){tilted=true;save=0;flips.forEach(f=>f.on=false);say('TILT!','',2.5,1);sfx('tilt')}else if(tilt>2.2)say('VIGYÁZZ!','',.8,1)}
+ if(tilt>3.2){tilted=true;save=0;flips.forEach(f=>f.on=false);say('TILT!','',2.5,1);sfx('tilt')}else if(tilt>2.2)say('CAREFUL!','',.8,1)}
 
 /* ---------- fizika ---------- */
 function hitSeg(b,s){if(s.door!=null&&doors.every(Boolean))return;const dx=s.x2-s.x1,dy=s.y2-s.y1,t=clamp(((b.x-s.x1)*dx+(b.y-s.y1)*dy)/(dx*dx+dy*dy),0,1),nx=b.x-s.x1-dx*t,ny=b.y-s.y1-dy*t,d2=nx*nx+ny*ny;
@@ -386,7 +392,7 @@ function hitSeg(b,s){if(s.door!=null&&doors.every(Boolean))return;const dx=s.x2-
  const d=Math.sqrt(d2),ux=nx/d,uy=ny/d,v=b.vx*ux+b.vy*uy;b.x+=ux*(R-d);b.y+=uy*(R-d);if(v>=0)return;b.vx-=(1+s.e)*v*ux;b.vy-=(1+s.e)*v*uy;
  if(G.mode!=='play')return;
  if(s.door!=null&&v<-60&&!doors[s.door]){doors[s.door]=1;add(5000);sfx('tgt',1);if(doors.every(Boolean))say(...TB.t.open)}
- else if(s.target!=null&&v<-50){const q=targets[s.target];q.f=1;add(3000);sfx('tgt');if(!lit[s.target]){lit[s.target]=1;ev('target');if(lit.every(Boolean)){lit=[0,0,0,0,0];kick=true;add(100000);say(TB.word+' TELJES',TB.t.word)}}}
+ else if(s.target!=null&&v<-50){const q=targets[s.target];q.f=1;add(3000);sfx('tgt');if(!lit[s.target]){lit[s.target]=1;ev('target');if(lit.every(Boolean)){lit=[0,0,0,0,0];kick=true;add(100000);say(TB.word+' COMPLETE',TB.t.word)}}}
  else if(s.sling!=null&&v<-70){b.vx+=ux*300;b.vy+=uy*300;slingF[s.sling]=1;add(500);sfx('sling')}
  else if((1+s.e)*-v>130)sfx('wall',(1+s.e)*-v)}
 function hitFlip(b,f){const ca=Math.cos(f.a)*f.s,sa=Math.sin(f.a),t=clamp((b.x-f.x)*ca+(b.y-f.y)*sa,0,f.L),px=f.x+ca*t,py=f.y+sa*t,rr=R+(f.r0??8.5)-(f.r1??4.3)*t/f.L,nx=b.x-px,ny=b.y-py,d=Math.hypot(nx,ny);
@@ -405,8 +411,8 @@ function stepBall(b,dt){
  if(G.mode!=='play')return;
  for(let i=0;i<2;i++){const m=mouths[i];if(b.x>m[0]&&b.x<m[1]&&b.y<m[2]&&b.y>m[2]-20&&b.vy<0){b.ramp=i;b.s=1;b.v=Math.hypot(b.vx,b.vy)*.95;return}}
  if(doors.every(Boolean)&&b.x>TB.lock[0]&&b.x<TB.lock[0]+60&&b.y<TB.lock[1]-8&&b.y>TB.lock[1]-40){enterBell(b);return}
- if(b.y>96&&oy<=96)for(let i=0;i<lanes.length;i++)if(Math.abs(b.x-TB.lanes[i])<15){add(2000);if(!lanes[i]){lanes[i]=1;sfx('lane');if(lanes.every(Boolean)){lanes.fill(0);const p=P();p.mult=Math.min(6,p.mult+1);add(25000);say('BÓNUSZ '+p.mult+'×')}}}
- for(const [k,x0,x1,y] of [['L',14,46,320],['R',350,382,340]])if(b.x>x0&&b.x<x1&&(oy-y)*(b.y-y)<=0&&oy!==b.y){if(b.vy<0)lastOrb={k,t:T,b};else if(lastOrb&&lastOrb.b===b&&lastOrb.k!==k&&T-lastOrb.t<3){lastOrb=null;add(20000);say('KÖRPÁLYA','20.000');sfx('ramp');ev('orbit')}}
+ if(b.y>96&&oy<=96)for(let i=0;i<lanes.length;i++)if(Math.abs(b.x-TB.lanes[i])<15){add(2000);if(!lanes[i]){lanes[i]=1;sfx('lane');if(lanes.every(Boolean)){lanes.fill(0);const p=P();p.mult=Math.min(6,p.mult+1);add(25000);say('BONUS '+p.mult+'×')}}}
+ for(const [k,x0,x1,y] of [['L',14,46,320],['R',350,382,340]])if(b.x>x0&&b.x<x1&&(oy-y)*(b.y-y)<=0&&oy!==b.y){if(b.vy<0)lastOrb={k,t:T,b};else if(lastOrb&&lastOrb.b===b&&lastOrb.k!==k&&T-lastOrb.t<3){lastOrb=null;add(20000);say('ORBIT','20,000');sfx('ramp');ev('orbit')}}
  if(b.y>640&&oy<=640){if(b.x>46&&b.x<74){boost[1]=T+6;add(1000);sfx('lane')}else if(b.x>322&&b.x<350){boost[0]=T+6;add(1000);sfx('lane')}}
  if(kick&&!tilted&&b.x<46&&b.y>740){kick=T<save;b.x=30;b.vx=0;b.vy=-820;kickF=1;puff(30,740,16,'#d7fbff');sfx('launch')}
 }
@@ -421,11 +427,11 @@ function step(dt){T+=dt;
   if(b.y>852||b.x<-20||b.x>440||b.y<-20||!isFinite(b.x+b.y)){const i=balls.indexOf(b);if(i>=0)balls.splice(i,1);if(G.mode==='play'){if(multi&&T<save&&balls.length+held.length<3)serve();else drained()}}}
  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j];if(a.ramp!=null||b.ramp!=null)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<2*R&&d){const ux=dx/d,uy=dy/d,o=(2*R-d)/2,v=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy;a.x-=ux*o;a.y-=uy*o;b.x+=ux*o;b.y+=uy*o;if(v<0){a.vx+=v*ux*.95;a.vy+=v*uy*.95;b.vx-=v*ux*.95;b.vy-=v*uy*.95}}}
  if(held.length&&T>held[0]){held.shift();const lx=TB.lock[0]+30,ly=TB.lock[1];mkBall(lx,ly+20,(lx===198?(Math.random()<.5?-1:1):Math.sign(198-lx))*rnd(38,58),150);sfx('launch');puff(lx,ly+10,10,'#d7fbff')}
- if(multi&&!held.length&&balls.length<2&&T>save){multi=false;say('MULTIBALL VÉGE')}
+ if(multi&&!held.length&&balls.length<2&&T>save){multi=false;say('MULTIBALL OVER')}
  tilt=Math.max(0,tilt-dt*.6);
  /* amíg minden golyó a kilövőben vár, a golyómentés és a küldetés ideje áll */
  if(balls.length&&!held.length&&balls.every(b=>b.lane&&b.y>700)){if(save>T)save+=dt;if(mission)mission.t+=dt}
- if(mission&&(mission.t-=dt)<=0){mission=null;say('LEJÁRT AZ IDŐ')}
+ if(mission&&(mission.t-=dt)<=0){mission=null;say('TIME IS UP')}
  if(charging)charge=Math.min(1,charge+dt*.9);
  if(G.mode==='bonus'&&T>bonusT)nextTurn();
 }
@@ -528,7 +534,7 @@ function eyes3(g,t,x,y,dx,dy){const hl=(a,b,r=2.4)=>{g.beginPath();g.ellipse(a,b
 /* képek: a kiválasztott asztalé töltődik be, a kártyákhoz kis kép tartozik */
 const load3=t=>{if(t.want)return;t.want=1;const m=new Image();m.onload=()=>{t.img=m;show3()};m.src='3d/'+t.id+'.webp'};
 const thumb3=t=>{const m=new Image();m.onload=()=>{const g=$('t-'+t.id).querySelector('canvas').getContext('2d'),s=390/363;g.setTransform(1,0,0,1,0,0);g.drawImage(m,0,0,390,260);g.setTransform(s,0,0,s,-17*s,-385*s);for(const [x,y] of t.eyes)eyes3(g,t,x,y,0,0)};m.src='3d/kis-'+t.id+'.webp'};
-const show3=()=>{const b=$('v3');b.style.display=TB.img?'':'none';b.textContent='3D: '+(use3?'be':'ki');b.setAttribute('aria-pressed',use3)};
+const show3=()=>{const b=$('v3');b.style.display=TB.img?'':'none';b.textContent='3D: '+(use3?'on':'off');b.setAttribute('aria-pressed',use3)};
 const toggle3=()=>{if(!TB.img)return;use3=!use3;show3();try{localStorage.setItem('melyaram.3d',use3?'1':'0')}catch{}};
 let eye=[0,0];
 function draw(dt){
@@ -550,7 +556,7 @@ function draw(dt){
  mouths.forEach((m,i)=>arrow((m[0]+m[1])/2,m[2]-13,0,on(multi||T<boost[i],i)&&(att||fl),multi?'#ff7a5c':'#9fffd0'));
  arrow(34,430,-.1,on(mission&&MIS[mission.z].ev.includes('orbit'),2),'#7fe8ff');arrow(362,452,.1,on(mission&&MIS[mission.z].ev.includes('orbit'),3),'#7fe8ff');arrow(TB.lock[0]+30,TB.lock[1]+22,0,on(doors.every(Boolean)&&fl,4),'#ffe27a');
  for(let i=0;i<5;i++){const a=Math.PI*(.86-.18*i);lamp(198+88*Math.cos(a),610+44*Math.sin(a),9,on(z>=i&&(z>i||!mission||fl),i),['#ffe27a','#7fe8ff','#8fa8ff','#d59bff','#ff7a5c'][i],String(i+1))}
- lamp(198,768,9,on(T<save&&(save-T>4||fl),2),'#ffb39b','M');lamp(30,712,8,on(kick,3),'#7fe8ff','B');
+ lamp(198,768,9,on(T<save&&(save-T>4||fl),2),'#ffb39b','S');lamp(30,712,8,on(kick,3),'#7fe8ff','B');
  if(TB.ladder)LADDER.forEach((q,i)=>lamp(138+24*i,410,8,on(p&&(p.rung||0)===i,i),['#ffe27a','#9fffd0','#7fe8ff','#ffe27a','#ffb13d','#ff7fae'][i],q[0]));
  else for(let i=0;i<3;i++)lamp(TB.lock[0]+14+16*i,TB.lock[1]-48,4,on(p&&p.locks>i,i),'#ff7a5c');
  doors.forEach((d,i)=>{if(!d){const x=TB.lock[0]+i*20+1,y=TB.lock[1]-3;if(D3)return bar3(x+3,y+3,x+15,y+3,7,...m3().bar);c.fillStyle=TB.acc;c.fillRect(x,y,18,7);c.fillStyle='#ffffff88';c.fillRect(x,y,18,2)}});
@@ -579,35 +585,35 @@ function draw(dt){
 }
 
 /* ---------- pontmátrix ---------- */
-const F={A:'ehhvhhh',B:'uhhuhhu',C:'ehggghe',D:'uhhhhhu',E:'vgguggv',F:'vgguggg',G:'ehgnhhe',H:'hhhvhhh',I:'e44444e',J:'72222ic',K:'hikokih',L:'ggggggv',M:'hrllhhh',N:'hhpljhh',O:'ehhhhhe',P:'uhhuggg',Q:'ehhhlid',R:'uhhukih',S:'fgge11u',T:'v444444',U:'hhhhhhe',V:'hhhhha4',W:'hhhllla',X:'hha4ahh',Y:'hha4444',Z:'v1248gv',0:'ehjlphe',1:'4c4444e',2:'eh1248v',3:'v2421he',4:'26aiv22',5:'vgu11he',6:'68guhhe',7:'v124888',8:'ehhehhe',9:'ehhf12c','.':'00000cc','!':'4444404','?':'eh12404',':':'0cc0cc0','-':'000v000','+':'044v440','×':'0ha4ah0','/':'01248g0'};
+const F={A:'ehhvhhh',B:'uhhuhhu',C:'ehggghe',D:'uhhhhhu',E:'vgguggv',F:'vgguggg',G:'ehgnhhe',H:'hhhvhhh',I:'e44444e',J:'72222ic',K:'hikokih',L:'ggggggv',M:'hrllhhh',N:'hhpljhh',O:'ehhhhhe',P:'uhhuggg',Q:'ehhhlid',R:'uhhukih',S:'fgge11u',T:'v444444',U:'hhhhhhe',V:'hhhhha4',W:'hhhllla',X:'hha4ahh',Y:'hha4444',Z:'v1248gv',0:'ehjlphe',1:'4c4444e',2:'eh1248v',3:'v2421he',4:'26aiv22',5:'vgu11he',6:'68guhhe',7:'v124888',8:'ehhehhe',9:'ehhf12c','.':'00000cc',',':'0000cc8','!':'4444404','?':'eh12404',':':'0cc0cc0','-':'000v000','+':'044v440','×':'0ha4ah0','/':'01248g0'};
 const AC={Á:'A1',É:'E1',Í:'I1',Ó:'O1',Ú:'U1',Ö:'O2',Ü:'U2',Ő:'O3',Ű:'U3'},DOT={1:[[3,-3],[2,-2]],2:[[1,-2],[3,-2]],3:[[2,-3],[1,-2],[4,-3],[3,-2]]};
 const dm=new Uint8Array(128*32),px=(x,y,v=2)=>{x|=0;y|=0;if(x>=0&&x<128&&y>=0&&y<32)dm[y*128+x]=v};
-const adv=(ch,s)=>(ch==='.'?3:ch===' '?4:6)*s;
+const adv=(ch,s)=>(ch==='.'||ch===','?3:ch===' '?4:6)*s;
 function txt(t,y,s=1,x=null,v=2){t=t.toUpperCase();const w=[...t].reduce((a,k)=>a+adv(k,s),0)-s;if(s>1&&w>126)return txt(t,y+3,1,x,v);x??=Math.floor((128-w)/2);
- for(const ch of t){const a=AC[ch],g=F[a?a[0]:ch],o=ch==='.'?-1:0,dot=(i,j)=>{for(let m=0;m<s;m++)for(let n=0;n<s;n++)px(x+(i+o)*s+m,y+j*s+n,v)};
+ for(const ch of t){const a=AC[ch],g=F[a?a[0]:ch],o=ch==='.'||ch===','?-1:0,dot=(i,j)=>{for(let m=0;m<s;m++)for(let n=0;n<s;n++)px(x+(i+o)*s+m,y+j*s+n,v)};
   if(g)for(let j=0;j<7;j++){const b=parseInt(g[j],32);for(let i=0;i<5;i++)if(b>>(4-i)&1)dot(i,j)}if(a)DOT[a[1]].forEach(q=>dot(...q));x+=adv(ch,s)}}
 function dmd(dt){dm.fill(0);const p=P();
- if(msgs.length){const m=msgs[0];if((m.t-=dt)<=0)msgs.shift();txt(m.a,m.b?5:12);if(m.b)txt(m.b,18,/^[\d.]+$/.test(m.b)?2:1)}
- else if(paused)txt('SZÜNET',12);
- else if(G.mode==='play'&&!charging&&T%4<2&&document.body.classList.contains('touch')&&laneBall()){txt('TARTSD NYOMVA',5);txt('ÉS ENGEDD EL',19)}
- else if(G.mode==='attract'||G.mode==='over'){const k=Math.floor(T/3)%(best.length?3:2);if(k===0){txt(TB.n,9,2)}else if(k===1){txt('NYOMD MEG',5);txt('A START GOMBOT',19)}else{txt('REKORD',5);txt(fmt(best[0]),17,2)}
+ if(msgs.length){const m=msgs[0];if((m.t-=dt)<=0)msgs.shift();txt(m.a,m.b?5:12);if(m.b)txt(m.b,18,/^[\d,]+$/.test(m.b)?2:1)}
+ else if(paused)txt('PAUSED',12);
+ else if(G.mode==='play'&&!charging&&T%4<2&&document.body.classList.contains('touch')&&laneBall()){txt('PRESS AND HOLD',5);txt('THEN RELEASE',19)}
+ else if(G.mode==='attract'||G.mode==='over'){const k=Math.floor(T/3)%(best.length?3:2);if(k===0){txt(TB.n,9,2)}else if(k===1){txt('PRESS THE',5);txt('START BUTTON',19)}else{txt('HIGH SCORE',5);txt(fmt(best[0]),17,2)}
   const x=(T*22)%170-20;for(let i=0;i<13;i++)px(x+i,30,1);for(let i=2;i<11;i++)px(x+i,29,1);px(x+6,28,1);px(x+6,27,1)}
- else{txt(mission?MIS[mission.z].n+' '+mission.left:(G.pl.length>1?(G.cur+1)+'.J ':'')+p.ball+'. GOLYÓ',4,1,2,1);const r=mission?Math.ceil(mission.t)+' S':fmt(p.depth)+' '+TB.unit;txt(r,4,1,127-[...r].reduce((a,k)=>a+adv(k,1),0),1);txt(fmt(p.score),15,2)}
+ else{txt(mission?MIS[mission.z].n+' '+mission.left:(G.pl.length>1?'P'+(G.cur+1)+' ':'')+'BALL '+p.ball,4,1,2,1);const r=mission?Math.ceil(mission.t)+' S':fmt(p.depth)+' '+TB.unit;txt(r,4,1,127-[...r].reduce((a,k)=>a+adv(k,1),0),1);txt(fmt(p.score),15,2)}
  dc.fillStyle='#170d0c';dc.fillRect(0,0,640,160);for(const [v,col] of [[0,'#35201c'],[1,'#d9785a'],[2,'#ffd9b8']]){dc.fillStyle=col;dc.beginPath();for(let i=0;i<4096;i++)if(dm[i]===v)dc.rect((i%128)*5+.5,(i>>7)*5+.5,4,4);dc.fill()}}
 
 /* ---------- vezérlés ---------- */
 const flip=(i,v)=>{if(v&&!flips[i].on&&G.mode==='play'&&!tilted){sfx('flip');lanes=i?[lanes.at(-1),...lanes.slice(0,-1)]:[...lanes.slice(1),lanes[0]]}for(const f of flips)if((f.s<0)===!!i)f.on=v};
-const pause=v=>{if(G.mode==='attract'||G.mode==='over')return;paused=v??!paused;$('pause').textContent=paused?'Folytatás':'Szünet'};
-const sound=()=>{muted=!muted;audio();if(mg)mg.gain.value=muted?0:.5;$('sound').textContent='Hang: '+(muted?'ki':'be');$('sound').setAttribute('aria-pressed',!muted);sfx('peg')};
-const showMusic=()=>{$('music').textContent='Zene: '+(musicOn?'be':'ki');$('music').setAttribute('aria-pressed',musicOn)};
+const pause=v=>{if(G.mode==='attract'||G.mode==='over')return;paused=v??!paused;$('pause').textContent=paused?'Resume':'Pause'};
+const sound=()=>{muted=!muted;audio();if(mg)mg.gain.value=muted?0:.5;$('sound').textContent='Sound: '+(muted?'off':'on');$('sound').setAttribute('aria-pressed',!muted);sfx('peg')};
+const showMusic=()=>{$('music').textContent='Music: '+(musicOn?'on':'off');$('music').setAttribute('aria-pressed',musicOn)};
 try{musicOn=localStorage.getItem('melyaram.music')!=='0'}catch{}showMusic();
 const toggleMusic=()=>{musicOn=!musicOn;audio();showMusic();try{localStorage.setItem('melyaram.music',musicOn?'1':'0')}catch{}};
-const toggleView=()=>{follow=!follow;$('view').textContent='Kamera: '+(follow?'be':'ki');$('view').setAttribute('aria-pressed',follow)};
+const toggleView=()=>{follow=!follow;$('view').textContent='Camera: '+(follow?'on':'off');$('view').setAttribute('aria-pressed',follow)};
 let ask=null;
 function setTable(i){tb=i;TB=TABLES[i];({segs,targets,bumpers,pegs,rot,ramps,mouths,bg}=TB);flips=mkFlips(TB);ZN=TB.zones;MIS=TB.mis;loadBest();load3(TB);show3();lanes=TB.lanes.map(()=>0);document.body.dataset.t=TB.id;$('name').textContent=TB.n;
  ['--bg','--btn','--bd','--coral'].forEach((k,n)=>document.documentElement.style.setProperty(k,TB.css[n]));[...$('pick').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===i))}
-function choose(i){if(i===tb)return;if((G.mode==='play'||G.mode==='bonus')&&!(ask&&ask.i===i&&performance.now()<ask.t)){ask={i,t:performance.now()+4000};say('ASZTALVÁLTÁS?','NYOMD MEG ÚJRA',4,1);return}
- ask=null;G={mode:'attract',pl:[],cur:0};balls=[];held=[];msgs=[];parts=[];mission=null;multi=false;tilted=false;doors=[0,0,0];lit=[0,0,0,0,0];charging=false;charge=0;save=0;boost=[0,0];T=0;paused=false;$('pause').textContent='Szünet';flips.forEach(f=>f.on=false);setTable(i);try{localStorage.setItem('melyaram.table',TB.id)}catch{}}
+function choose(i){if(i===tb)return;if((G.mode==='play'||G.mode==='bonus')&&!(ask&&ask.i===i&&performance.now()<ask.t)){ask={i,t:performance.now()+4000};say('CHANGE TABLE?','PRESS AGAIN',4,1);return}
+ ask=null;G={mode:'attract',pl:[],cur:0};balls=[];held=[];msgs=[];parts=[];mission=null;multi=false;tilted=false;doors=[0,0,0];lit=[0,0,0,0,0];charging=false;charge=0;save=0;boost=[0,0];T=0;paused=false;$('pause').textContent='Pause';flips.forEach(f=>f.on=false);setTable(i);try{localStorage.setItem('melyaram.table',TB.id)}catch{}}
 TABLES.forEach((t,i)=>{const b=document.createElement('button'),k=document.createElement('canvas'),n=document.createElement('span');k.width=390;k.height=260;k.getContext('2d').drawImage(t.bg,34,770,726,484,0,0,390,260);const x=k.getContext('2d'),s=390/363;x.setTransform(s,0,0,s,-17*s,-385*s);for(const [ex,ey] of t.eyes){const [w,h,white,,ink]=t.eye;x.fillStyle=white;x.strokeStyle=ink;x.lineWidth=3;x.beginPath();x.ellipse(ex,ey,w,h,0,0,7);x.fill();x.stroke();x.fillStyle=ink;x.beginPath();x.ellipse(ex,ey,t.id==='fire'?4.5:w*.48,h*.5,0,0,7);x.fill()}
  n.textContent=t.n;b.id='t-'+t.id;b.title=String(i+1);b.append(k,n);b.onclick=()=>{choose(i);b.blur()};$('pick').append(b)});
 TABLES.forEach(thumb3);let first=0;try{first=Math.max(0,TABLES.findIndex(t=>t.id===localStorage.getItem('melyaram.table')))}catch{}setTable(first);
