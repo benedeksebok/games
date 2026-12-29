@@ -286,12 +286,13 @@ button.sound-btn:focus-visible {
 <div class="stage" id="stage"><canvas id="c" width="480" height="800" aria-label="Pinball 2026 Turbo table"></canvas></div>
 
 <div class="help">
-  <span><kbd>Left Shift</kbd> / <kbd>←</kbd> left flipper</span>
-  <span><kbd>Right Shift</kbd> / <kbd>→</kbd> right flipper</span>
+  <span><kbd>Left Shift</kbd> / <kbd>←</kbd> / <kbd>Q</kbd> left flipper</span>
+  <span><kbd>Right Shift</kbd> / <kbd>→</kbd> / <kbd>Ű</kbd> right flipper</span>
   <span><kbd>Space</kbd> tilt</span>
   <span><kbd>F</kbd> fullscreen</span>
   <span><kbd>Enter</kbd> start / new game</span>
   <span>JACKPOT: clear lanes & targets</span>
+  <span id="padhelp" hidden>Controller: <kbd>LT</kbd> / <kbd>RT</kbd> flippers, <kbd>A</kbd> start, <kbd>X</kbd> tilt</span>
   <button class="tilt" id="tiltbtn" type="button">Tilt</button>
   <button class="sound-btn" id="soundbtn" type="button" aria-pressed="true">Sound (M): ON</button>
 </div>
@@ -726,7 +727,10 @@ button.sound-btn:focus-visible {
   // Minden fizikai billentyűt külön követünk, így a Shift és a nyíl nem zavarja egymást.
   const heldKeys = new Set();
 
+  // A magyar billentyűzeten az Ű helye (code) a Backslash.
   function flipperKey(e) {
+    if (e.code === 'KeyQ') return 'KeyQ';
+    if (e.code === 'Backslash' || (e.key || '').toLowerCase() === 'ű') return 'Backslash';
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') return e.code;
     if (e.code === 'ShiftLeft' || (e.key === 'Shift' && e.location === 1)) return 'ShiftLeft';
     if (e.code === 'ShiftRight' || (e.key === 'Shift' && e.location === 2)) return 'ShiftRight';
@@ -735,18 +739,91 @@ button.sound-btn:focus-visible {
 
   // Ha a böngésző szerint egyik Shift sincs lenyomva, akkor egyik sem ragadhat be.
   function syncShift(e) {
+    if (!e.shiftKey) resetWinShift();
     if (e.shiftKey || !(heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight'))) return;
     heldKeys.delete('ShiftLeft');
     heldKeys.delete('ShiftRight');
     updateFlippersFromKeys();
   }
 
+  // Windows: ha mindkét Shift le van nyomva, az elsőként elengedettről nem jön keyup,
+  // az újabb lenyomás pedig ismétlésnek látszhat. Magától sosem ejtjük le a kart, mert lehet,
+  // hogy tényleg nyomva tartják; az újabb lenyomást viszont felismerjük, és újra ütünk.
+  const IS_WIN = /Win/.test(navigator.platform);
+  const shiftTimers = {}, shiftSeenAt = {};
+  let lastShift = '';
+
+  function resetWinShift() {
+    clearTimeout(shiftTimers.ShiftLeft);
+    clearTimeout(shiftTimers.ShiftRight);
+    lastShift = '';
+  }
+
+  function strikeAgain(key) {
+    if (!heldKeys.has(key)) return;
+    onActionTrigger();
+    setFlipperPressed(key === 'ShiftLeft' ? 0 : 1, false);
+    setTimeout(updateFlippersFromKeys, 60);
+  }
+
+  function winShiftDown(key, e) {
+    const other = key === 'ShiftLeft' ? 'ShiftRight' : 'ShiftLeft';
+    const now = e.timeStamp || performance.now();
+    const gap = now - (shiftSeenAt[key] || 0);
+    const wasLast = lastShift === key;
+    shiftSeenAt[key] = now;
+    lastShift = key;
+    clearTimeout(shiftTimers[key]);
+    if (!heldKeys.has(key)) {
+      heldKeys.add(key);
+      // A játék végén is nyomva tartott gomb ismétlése ne indítson új játékot.
+      if (!e.repeat || gap > 1100) onActionTrigger();
+      updateFlippersFromKeys();
+      return;
+    }
+    if (!heldKeys.has(other)) return;
+    // Csak az utolsó gomb ismétel, legkorábban 250 ms után, onnantól sűrűn.
+    if (!wasLast || !e.repeat || (gap > 110 && gap < 240)) strikeAgain(key);
+    // Az első ismétlés és az új lenyomás egyforma: ha nem követi gyorsan másik, új lenyomás volt.
+    else if (gap >= 240) shiftTimers[key] = setTimeout(() => strikeAgain(key), 120);
+  }
+
   function updateFlippersFromKeys() {
-    const leftPressed = heldKeys.has('ShiftLeft') || heldKeys.has('ArrowLeft');
-    const rightPressed = heldKeys.has('ShiftRight') || heldKeys.has('ArrowRight');
+    const leftPressed = heldKeys.has('ShiftLeft') || heldKeys.has('ArrowLeft') || heldKeys.has('KeyQ') || padHeld[0];
+    const rightPressed = heldKeys.has('ShiftRight') || heldKeys.has('ArrowRight') || heldKeys.has('Backslash') || padHeld[1];
 
     setFlipperPressed(0, leftPressed);
     setFlipperPressed(1, rightPressed);
+  }
+
+  // Controller: LT/LB és RT/RB a két kar, A vagy Start indít, X/B/D-pad fel lök.
+  // A Gamepad API nem küld gombeseményt, ezért képkockánként olvassuk ki.
+  const padHeld = [false, false];
+  let padAction = false, padNudge = false;
+
+  function pollGamepads() {
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected); } catch (_) {}
+    const help = document.getElementById('padhelp');
+    if (help.hidden === pads.length > 0) help.hidden = !pads.length;
+    if (!document.hasFocus()) pads = [];
+
+    const down = (...ids) => pads.some(p => ids.some(i => p.buttons[i]?.pressed));
+    // Az analóg triggernél a két küszöb megakadályozza a remegést.
+    const trigger = (i, held) => pads.some(p => (p.buttons[i]?.value || 0) > (held ? 0.2 : 0.35));
+    const now = [trigger(6, padHeld[0]) || down(4), trigger(7, padHeld[1]) || down(5)];
+    const action = down(0, 9), tilt = down(1, 2, 12);
+    const fresh = now.some((v, i) => v && !padHeld[i]);
+    const changed = now.some((v, i) => v !== padHeld[i]);
+
+    if (fresh || (action && !padAction) || (tilt && !padNudge)) sfx.unlock();
+    padHeld[0] = now[0];
+    padHeld[1] = now[1];
+    if (changed || now.some((v, i) => v && !flippers[i].pressed)) updateFlippersFromKeys();
+    if (fresh || (action && !padAction)) onActionTrigger();
+    if (tilt && !padNudge) nudge();
+    padAction = action;
+    padNudge = tilt;
   }
 
   function setFlipperPressed(side, pressed) {
@@ -759,6 +836,7 @@ button.sound-btn:focus-visible {
   }
 
   function releaseAllFlippers() {
+    resetWinShift();
     heldKeys.clear();
     flippers[0].pressed = false;
     flippers[1].pressed = false;
@@ -784,7 +862,12 @@ button.sound-btn:focus-visible {
     let handled = false;
 
     const key = flipperKey(e);
-    if (key) {
+    if (IS_WIN && key && key.startsWith('Shift')) {
+      winShiftDown(key, e);
+      e.preventDefault();
+      return;
+    }
+    if (key && !((key === 'KeyQ' || key === 'Backslash') && (e.ctrlKey || e.metaKey || e.altKey))) {
       const otherShift = key === 'ShiftLeft' ? 'ShiftRight' : key === 'ShiftRight' ? 'ShiftLeft' : null;
       if (heldKeys.has(key)) {
         // macOS: ha a másik Shift is le van nyomva, a felengedés is keydown eseményként érkezhet
@@ -1698,9 +1781,10 @@ button.sound-btn:focus-visible {
   let last = performance.now(), acc = 0, tiltShown = '';
   const DT = 1 / 240;
   function frame(now) {
-    const dt = Math.min(0.033, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.033, (now - last) / 1000));
     last = now;
     acc += dt;
+    pollGamepads();
     g.time += dt;
     g.pinballPulse = Math.max(0, g.pinballPulse - dt);
     while (acc >= DT) { step(DT); acc -= DT; }
