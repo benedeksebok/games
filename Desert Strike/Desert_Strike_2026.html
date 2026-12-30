@@ -8,7 +8,7 @@
 :root{--ink:#f6e7cf;--amb:#ffb347;--bg:#1a1210;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;font-family:Oswald,system-ui,sans-serif;color:var(--ink)}
 canvas{display:block;width:100%;height:100%}
-#ov{position:fixed;inset:0;display:flex;align-items:flex-end;padding:6vmin;background:linear-gradient(100deg,rgba(20,10,6,.88),rgba(20,10,6,.2) 70%)}
+#ov{position:fixed;inset:0;display:flex;align-items:safe flex-end;overflow:auto;padding:6vmin;background:linear-gradient(100deg,rgba(20,10,6,.88),rgba(20,10,6,.2) 70%)}
 .card{max-width:600px}
 h1{font-size:clamp(40px,8vw,84px);line-height:.95;margin:0 0 14px;font-weight:700;letter-spacing:.01em}
 p{margin:0 0 12px;font-size:18px;line-height:1.4;font-family:system-ui,sans-serif;font-weight:400}
@@ -20,8 +20,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="ov"><div class="card"><h1 id="t">Desert Strike</h1>
-<p id="d">Destroy all four radar stations and pick up the three missing soldiers before you run out of fuel.</p>
-<div class="k"><kbd>WASD</kbd>/<kbd>arrows</kbd> move · <kbd>Space</kbd> machine gun · <kbd>Z</kbd> Hydra rocket · <kbd>X</kbd> Hellfire (homing)<br>Mouse: hold the <kbd>right button</kbd> and drag to steer the helicopter (the farther you drag, the faster it flies), <kbd>left button</kbd> fire · <kbd>Enter</kbd> start · <kbd>Esc</kbd> pause · <kbd>F</kbd> full screen · <kbd>1</kbd>–<kbd>8</kbd> choose level<br>Fly over crates and soldiers to pick them up. Cliffs and buildings block your way, but also enemy fire. Buildings can be destroyed, and some hide supplies.</div>
+<p id="d">Destroy all four radar stations and pick up the three missing soldiers before you run out of fuel. Then fly the soldiers to the evacuation point.</p>
+<div class="k"><kbd>WASD</kbd>/<kbd>arrows</kbd> move · <kbd>Space</kbd> machine gun · <kbd>Z</kbd> Hydra rocket · <kbd>X</kbd> Hellfire (homing)<br>Mouse: hold the <kbd>right button</kbd> and drag to steer the helicopter (the farther you drag, the faster it flies), <kbd>left button</kbd> fire · <kbd>Enter</kbd> start · <kbd>Esc</kbd> pause · <kbd>F</kbd> full screen · <kbd>1</kbd>–<kbd>8</kbd> choose level<br>Fly over crates and soldiers to pick them up, and hover over the green landing circle to drop the soldiers off. Cliffs and buildings block your way, but also enemy fire. Buildings can be destroyed, and some hide supplies.</div>
 <div id="lv"><button class="s" data-l="0">Desert</button><button class="s" data-l="1">Jungle</button><button class="s" data-l="2">Snowfield</button><button class="s" data-l="3">Canyon</button><button class="s" data-l="4">City</button><button class="s" data-l="5">Islands</button><button class="s" data-l="6">River</button><button class="s" data-l="7">Ocean</button></div><button id="go">Start</button> <button id="again" class="s" hidden>Restart level</button></div></div>
 <script>
 /* ---------- Controller (Gamepad API) ----------
@@ -238,6 +238,8 @@ const MS={
  bridge:{t:'bridge',n:3,hud:'Bridges down',msg:'Bridge destroyed',txt:'Cut off the enemy supply line: destroy all three bridges over the river and pick up the three missing soldiers.'},
  rig:{t:'rig',n:4,hud:'Platforms down',msg:'Platform destroyed',txt:'Take off from the aircraft carrier, destroy all four armed drilling platforms and pick up the three soldiers from their life rafts. Hover over the deck of the carrier to refuel, rearm and repair.'}
 };
+// Minden küldetés a katonák elszállításával zárul
+for(const k in MS)MS[k].txt+=k=='rig'?' Then fly the soldiers back to the carrier.':' Then fly the soldiers to the evacuation point.';
 const LM=['radar','radar','radar','truck','radar','ship','bridge','rig'];
 // Terepakadályok színei pályánként: szikla [árnyalat, telítettség, világosság], épületek [falak], tető
 const OBC=[
@@ -311,7 +313,7 @@ const ang=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 
 function init(){
  seed=11+LV*17;
- G={t:0,score:0,p:{x:300,y:300,vx:0,vy:0,a:.8,armor:100,fuel:100,gun:400,rk:40,hl:10,cd:[0,0,0]},en:[],pk:[],pr:[],pt:[],dc:[],mia:0,rad:0,ms:MS[LM[LV]],wet:null,over:0,msg:'',mt:0,flash:0};
+ G={t:0,score:0,p:{x:300,y:300,vx:0,vy:0,a:.8,armor:100,fuel:100,gun:400,rk:40,hl:10,cd:[0,0,0]},en:[],pk:[],pr:[],pt:[],dc:[],mia:0,rad:0,ms:MS[LM[LV]],wet:null,evac:null,over:0,msg:'',mt:0,flash:0};
  const oc=LV==7;if(oc)G.base={x:330,y:270,l:240,b:64};
  if(TH[LV].w)water();
  // Az óceánon minden a vízre kerül, egymástól távolabb
@@ -335,6 +337,7 @@ function init(){
  if(oc)fleet(add,rp,2,9,0);
  if(LV==6)bridges(add);
  terrain();
+ if(oc)openSea();
  if(LV==3)convoy(add);
  cam.x=300-300;cam.y=300;
 }
@@ -347,7 +350,7 @@ const sea=(x,y,m)=>!(G.base&&Math.hypot(x-G.base.x,y-G.base.y)<340)&&x>m&&y>m&&x
 // A folyó közepe (csempében) az adott sorban
 const river=j=>25+Math.sin(j*.13+.6)*6+Math.sin(j*.31)*1.6;
 const ISL=[[4,4,6],[16,12,4.5],[28,6,5],[41,9,6],[7,20,4.5],[22,23,6],[38,24,5.5],[9,36,6],[25,39,5.5],[41,41,6]];
-// Óceán: sziklazátonyok és fúrótornyok helye (csempében)
+// Óceán: a REEF csak a kiosztáshoz kell (hogy minden a megszokott helyén maradjon), a pályán nem látszik; RIGS: fúrótornyok (csempében)
 const REEF=[[16,9,4.2],[30,14,4.6],[7,20,3.8],[14,26,4.5],[34,29,4.6],[25,40,4.5],[44,21,4],[26,3,3.6],[18,33,3.8]],RIGS=[[39,8],[25,23],[9,40],[42,40]];
 function water(){
  const isl=LV==7?REEF:ISL;
@@ -356,6 +359,11 @@ function water(){
  G.wet=w.map((q,k)=>{const i=Math.floor(k/V),j=k%V,nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>i+a>=0&&j+b>=0&&i+a<V&&j+b<V).map(([a,b])=>!!on(i+a,j+b));return q?(nb.includes(false)?2:1):nb.includes(true)?3:0});
  // Kis kép a minitérképhez
  const c=G.map=document.createElement('canvas');c.width=c.height=V;const m=c.getContext('2d');G.wet.forEach((q,k)=>{if(q==1||q==2){m.fillStyle=`hsl(${TH[LV].w[0]},55%,42%)`;m.fillRect(Math.floor(k/V),k%V,1,1)}});
+}
+// Nyílt óceán: sziget és szikla nélkül, csak az anyahajó tornya marad akadály
+function openSea(){
+ G.wet.fill(1);G.dc=[];G.ob=G.ob.filter(o=>o.t=='tower');G.gr.forEach((o,k)=>{if(o&&o.t!='tower')G.gr[k]=null});
+ const m=G.map.getContext('2d');m.fillStyle=`hsl(${TH[LV].w[0]},55%,42%)`;m.fillRect(0,0,V,V);
 }
 // Ellenséges flotta: négy hadihajó és hat gyors őrhajó
 function fleet(add,rp,nb=4,all=10,sams=2){
@@ -499,6 +507,76 @@ function resupply(p,sp,dt){
  if(need){p.sup=1;toast('Resupplying on the carrier')}
  else if(p.sup){p.sup=0;toast('Ready for takeoff');snd('pick')}
 }
+// ---------- Kimenekítés: ha megvan minden célpont és mindhárom katona, a katonákat el kell vinni a kimenekítési pontra ----------
+const PAD=62;
+// Szabad, száraz, ellenségtől távoli hely, nagyjából 1200 képpontnyi repülésre; az óceánon az anyahajó leszállóköre
+const hides=(o,x,y)=>{const u=o.x-x,v=o.y-y;return !o.dead&&u+v>0&&Math.abs(u-v)<o.w*2+70&&(u+v)/2-o.w-o.h<30};
+function evacSpot(){
+ if(G.base)return{x:300,y:300,z:DECK,tx:368,ty:236};
+ const p=G.p,s=cell(p.x,p.y),dist=new Map([[s,0]]),q=[s];
+ for(let h=0;h<q.length;h++){const k=q[h],i=Math.floor(k/N),j=k%N;for(const[a,b]of[[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){const n=a*N+b;if(a>=0&&b>=0&&a<N&&b<N&&!dist.has(n)&&!(G.gr[n]&&!G.gr[n].dead)){dist.set(n,dist.get(k)+Q);q.push(n)}}}
+ let best=null,bs=1e9;
+ for(let i=2;i<N-1;i++)for(let j=2;j<N-1;j++){
+  const c=[[i,j],[i-1,j],[i,j-1],[i-1,j-1]].map(([a,b])=>a*N+b),x=i*Q,y=j*Q;
+  if(c.some(k=>!dist.has(k)||G.gr[k])||!dry(x,y,100)||!dry(x,y,50))continue;
+  let v=Math.abs(dist.get(c[0])-1200)/300+(Math.hypot(x-p.x,y-p.y)<500?6:0)+rnd();
+  for(const e of G.en){const d=distTo(e,x,y);if(d<150)v+=9;if(!e.dead&&e.t!='radar'&&e.t!='truck'&&e.t!='bridge'&&d<(e.t=='sam'?950:700))v+=sees(e.x,e.y,x,y)?(d<350?6:3):.5}
+  // Előtte álló magas ház vagy szikla ne takarja el a leszállókört
+  for(const o of G.ob)if(hides(o,x,y))v+=o.t=='cliff'?1.5:4;
+  for(const d of G.dc)if(Math.hypot(d.x-x,d.y-y)<115)v+=.7;
+  for(const k of G.pk)if(Math.hypot(k.x-x,k.y-y)<100)v+=2;
+  if(v<bs){bs=v;best={x,y,z:0,tx:x-52,ty:y-62}}
+ }
+ return best||{x:300,y:300,z:0,tx:248,ty:238};
+}
+function callEvac(){
+ const e=G.evac=evacSpot();Object.assign(e,{men:[],out:0,cd:.3});
+ G.dc=G.dc.filter(d=>Math.hypot(d.x-e.x,d.y-e.y)>=115);
+ toast(G.base?'Fly the soldiers back to the carrier':'Fly the soldiers to the evacuation point');G.mt=5;snd('pick');
+}
+// A leszállókör fölött lebegve a katonák egyenként leereszkednek, majd a sátorhoz (a hajón a toronyhoz) futnak
+function evacuate(p,sp,dt){
+ const e=G.evac,over=Math.hypot(p.x-e.x,p.y-e.y)<PAD;e.cd-=dt;
+ if(over&&sp<110&&e.men.length<3&&e.cd<=0){e.cd=.8;e.men.push({x:p.x,y:p.y,h:40});snd('pick')}
+ for(const m of e.men){
+  if(m.in)continue;
+  if(m.h>0){m.h-=70*dt;continue}
+  const dx=e.tx-m.x,dy=e.ty-m.y,d=Math.hypot(dx,dy);
+  if(d<6){m.in=1;e.out++;G.score+=200;toast('Soldier evacuated '+e.out+'/3')}else{m.x+=dx/d*Math.min(d,95*dt);m.y+=dy/d*Math.min(d,95*dt)}
+ }
+ if(over&&e.men.length<3&&sp>=110&&G.mt<=0)toast('Slow down over the landing circle');
+ if(e.out>=3){G.score+=Math.round(p.fuel*10+p.armor*10);end('',1)}
+}
+const flatEl=(x,y,z,r)=>{const s=P(x,y,z);X.beginPath();X.ellipse(s[0],s[1],r*1.41,r*.71,0,0,7)};
+function drawPad(){
+ const e=G.evac,z=e.z,u=.5+.5*Math.sin(G.t*4);
+ if(!G.base){flatEl(e.x,e.y,0,PAD);X.fillStyle='rgba(28,34,38,.82)';X.fill();X.strokeStyle='#f3f5f4';X.lineWidth=3;X.stroke();
+  for(const v of[-16,16])ln(P(e.x+v,e.y-22),P(e.x+v,e.y+22),6,'#f3f5f4');ln(P(e.x-16,e.y),P(e.x+16,e.y),6,'#f3f5f4')}
+ flatEl(e.x,e.y,z,PAD+6+u*7);X.strokeStyle=`rgba(110,255,150,${.5+u*.45})`;X.lineWidth=4;X.stroke();
+ // Zöld fényoszlop, hogy messziről is látszódjon
+ const s=P(e.x,e.y,z),g=X.createLinearGradient(0,s[1],0,s[1]-190);g.addColorStop(0,'rgba(110,255,150,.3)');g.addColorStop(1,'rgba(110,255,150,0)');X.fillStyle=g;X.fillRect(s[0]-26,s[1]-190,52,190);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4,c=P(e.x+Math.cos(a)*PAD,e.y+Math.sin(a)*PAD,z+2);X.fillStyle=(Math.floor(G.t*6)+i)%4?'#2f8f4d':'#b8ffcb';X.beginPath();X.arc(c[0],c[1],3.5,0,7);X.fill()}
+}
+// Tábori sátor vörös kereszttel; a bejárata a leszállókör felé néz
+function drawTent(){
+ const e=G.evac,x=e.x-58,y=e.y-94,w=36,d=26,h=36;shadow(x,y+4,40);
+ poly([P(x-w,y+d),P(x+w,y+d),P(x+w,y,h),P(x-w,y,h)],'#8d9a5e');poly([P(x+w,y-d),P(x+w,y+d),P(x+w,y,h)],'#66713f');
+ poly([P(x-11,y+d),P(x+11,y+d),P(x+8,y+d*.35,h*.65),P(x-8,y+d*.35,h*.65)],'#23281a');
+ const c=P(x+22,y+d*.5,h*.5);X.fillStyle='#f4f4ee';X.beginPath();X.arc(c[0],c[1],8,0,7);X.fill();ln([c[0]-4,c[1]],[c[0]+4,c[1]],3,'#d3302a');ln([c[0],c[1]-4],[c[0],c[1]+4],3,'#d3302a');
+}
+function drawMan(m){
+ const z=G.evac.z,s=P(m.x,m.y,z+Math.max(0,m.h)),r=m.h>0?0:Math.sin(G.t*22)*4;
+ if(m.h>0)ln(P(m.x,m.y,z),P(m.x,m.y,z+44),1.5,'rgba(20,20,20,.7)');
+ ln([s[0],s[1]-7],[s[0]-r,s[1]],2.5,'#2f3a1c');ln([s[0],s[1]-7],[s[0]+r,s[1]],2.5,'#2f3a1c');ln([s[0],s[1]-7],[s[0],s[1]-16],4.5,'#5b6d35');X.fillStyle='#e8b98f';X.beginPath();X.arc(s[0],s[1]-22,4.5,0,7);X.fill();
+}
+// Iránymutató a képernyő szélén, amíg a pont nem látszik
+function evacHint(){
+ const e=G.evac,s=P(e.x,e.y,e.z),cx=W/2,cy=H/2,dx=s[0]-cx,dy=s[1]-cy,mx=W/2-70,my=H/2-120;
+ if(Math.abs(dx)<mx&&Math.abs(dy)<my)return;
+ const k=Math.min(mx/Math.abs(dx||1),my/Math.abs(dy||1)),x=cx+dx*k,y=cy+dy*k,a=Math.atan2(dy,dx),b=1+Math.sin(G.t*6)*.1;
+ X.save();X.translate(x,y);X.rotate(a);X.scale(b,b);X.beginPath();X.moveTo(26,0);X.lineTo(-12,17);X.lineTo(-4,0);X.lineTo(-12,-17);X.closePath();X.fillStyle='#6eff96';X.strokeStyle='rgba(5,30,14,.85)';X.lineWidth=3;X.stroke();X.fill();X.restore();
+ X.font='700 14px Oswald,sans-serif';X.textAlign='center';X.lineWidth=4;X.lineJoin='round';X.strokeStyle='rgba(5,30,14,.85)';X.fillStyle='#d6ffe0';const ty=y+(dy>0?-28:40);X.strokeText('EVACUATION',x,ty);X.fillText('EVACUATION',x,ty);
+}
 function upd(dt){
  const g=G,p=g.p;g.t+=dt;shake*=Math.exp(-6*dt);g.flash=Math.max(0,g.flash-dt);g.mt-=dt;
  if(!g.over){
@@ -520,7 +598,7 @@ function upd(dt){
    else if(k.t=='armor'){p.armor=Math.min(100,p.armor+40);toast('Armor +40')}
    else{g.mia++;g.score+=300;toast('Soldier rescued '+g.mia+'/3')}}}
   if(g.base)resupply(p,sp,dt);
-  if(g.rad>=g.ms.n&&g.mia>=3){g.score+=Math.round(p.fuel*10+p.armor*10);end('',1)}
+  if(g.evac)evacuate(p,sp,dt);else if(g.rad>=g.ms.n&&g.mia>=3)callEvac();
  }
  const p0=g.p;
  for(const e of g.en){
@@ -770,7 +848,7 @@ function bar(x,y,w,v,c,l){X.fillStyle='rgba(255,255,255,.1)';X.fillRect(x,y,w,8)
 function hud(){
  const g=G,p=g.p;X.textBaseline='alphabetic';
  panel(16,16,200,78);bar(30,42,170,p.armor/100,p.armor<30?'#ff4b3a':'#7bd88f','ARMOR');bar(30,74,170,p.fuel/100,p.fuel<25?'#ff4b3a':'#ffb347','FUEL');
- const run=g.exit?Math.min(...g.en.filter(e=>e.t=='truck'&&!e.dead).map(e=>e.left/e.sp)):Infinity;panel(W-216,16,200,run<Infinity?100:78);X.fillStyle='#f6e7cf';X.textAlign='left';X.font='500 14px Oswald,sans-serif';X.fillText(g.ms.hud+'  '+g.rad+'/'+g.ms.n,W-202,40);if(run<Infinity){const s=Math.max(0,Math.ceil(run+Math.max(0,8-g.t)));X.fillStyle=s<40?'#ff6a5a':'#ffb347';X.fillText('Convoy escapes in  '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),W-202,106);X.fillStyle='#f6e7cf'}X.fillText('Soldiers rescued  '+g.mia+'/3',W-202,62);X.fillText('Score  '+g.score,W-202,84);
+ const run=g.exit?Math.min(...g.en.filter(e=>e.t=='truck'&&!e.dead).map(e=>e.left/e.sp)):Infinity;panel(W-216,16,200,run<Infinity?100:78);X.fillStyle='#f6e7cf';X.textAlign='left';X.font='500 14px Oswald,sans-serif';X.fillText(g.ms.hud+'  '+g.rad+'/'+g.ms.n,W-202,40);if(run<Infinity){const s=Math.max(0,Math.ceil(run+Math.max(0,8-g.t)));X.fillStyle=s<40?'#ff6a5a':'#ffb347';X.fillText('Convoy escapes in  '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),W-202,106);X.fillStyle='#f6e7cf'}if(g.evac)X.fillStyle='#8dffab';X.fillText(g.evac?'Soldiers evacuated  '+g.evac.out+'/3':'Soldiers rescued  '+g.mia+'/3',W-202,62);X.fillStyle='#f6e7cf';X.fillText('Score  '+g.score,W-202,84);
  const w=[['Machine gun',p.gun],['Hydra',p.rk],['Hellfire',p.hl]],bw=330,bx=W/2-bw/2,by=H-62;panel(bx,by,bw,46);X.textAlign='center';
  w.forEach((a,i)=>{const cx=bx+bw/6+i*bw/3;X.fillStyle=a[1]>0?'#f6e7cf':'#ff6a5a';X.font='700 20px Oswald,sans-serif';X.fillText(a[1],cx,by+22);X.fillStyle='rgba(246,231,207,.6)';X.font='500 11px Oswald,sans-serif';X.fillText(a[0],cx,by+38)});
  const m=130,mx=16,my=H-m-16,sc=m/S;panel(mx,my,m,m);if(g.map){X.globalAlpha=.55;X.drawImage(g.map,mx,my,m,m);X.globalAlpha=1}
@@ -779,6 +857,7 @@ function hud(){
  for(const o of g.ob)if(!o.dead&&o.t!='tower'){X.fillStyle=o.t=='cliff'?'rgba(190,165,140,.38)':'rgba(150,180,215,.5)';const w=o.w*sc;X.fillRect(mx+o.x*sc-w,my+o.y*sc-w,w*2,w*2)}
  for(const e of g.en){if(e.dead)continue;const goal=e.t==g.ms.t;X.fillStyle=goal?'#ff4b3a':'rgba(255,150,100,.55)';const r=goal?4:2;X.fillRect(mx+e.x*sc-r/2,my+e.y*sc-r/2,r,r)}
  for(const k of g.pk)if(k.t=='mia'){X.fillStyle='#fff';X.beginPath();X.arc(mx+k.x*sc,my+k.y*sc,3,0,7);X.fill()}
+ if(g.evac){const e=g.evac;X.strokeStyle='#6eff96';X.lineWidth=2;X.beginPath();X.arc(mx+e.x*sc,my+e.y*sc,5+Math.sin(g.t*5)*1.5,0,7);X.stroke();if(!g.over)evacHint()}
  X.fillStyle='#ffb347';X.beginPath();X.arc(mx+p.x*sc,my+p.y*sc,4,0,7);X.fill();
  if(g.mt>0){X.globalAlpha=Math.min(1,g.mt);X.font='700 24px Oswald,sans-serif';X.textAlign='center';X.fillStyle='#fff';X.fillText(g.msg,W/2,H*.2);X.globalAlpha=1}
 }
@@ -787,9 +866,10 @@ function draw(){
  ground();
  if(G.base)drawCarrier();
  for(const e of G.en)if(e.t=='bridge')drawBridge(e);
+ if(G.evac)drawPad();
  // A konvoj kijárata
  if(G.exit&&G.rad<G.ms.n){const s=P(G.exit[0],G.exit[1]),u=.5+.5*Math.sin(G.t*4);X.strokeStyle=`rgba(255,75,58,${.45+u*.45})`;X.lineWidth=4;X.beginPath();X.ellipse(s[0],s[1],62+u*8,31+u*4,0,0,7);X.stroke();X.fillStyle='rgba(255,75,58,.16)';X.fill()}
- const L=[];for(const d of G.dc)L.push([d.x+d.y,()=>drawDc(d)]);for(const e of G.en)L.push([e.x+e.y,()=>drawEnt(e)]);for(const k of G.pk)L.push([k.x+k.y,()=>drawPk(k)]);for(const o of G.ob)L.push([o.dead?o.x+o.y-o.w*2:o.x+o.y,()=>drawOb(o)]);L.push([G.p.x+G.p.y,drawHeli]);
+ const L=[];for(const d of G.dc)L.push([d.x+d.y,()=>drawDc(d)]);for(const e of G.en)L.push([e.x+e.y,()=>drawEnt(e)]);for(const k of G.pk)L.push([k.x+k.y,()=>drawPk(k)]);for(const o of G.ob)L.push([o.dead?o.x+o.y-o.w*2:o.x+o.y,()=>drawOb(o)]);if(G.evac){const e=G.evac;if(!G.base)L.push([e.x+e.y-150,drawTent]);for(const m of e.men)if(!m.in)L.push([m.x+m.y,()=>drawMan(m)])}L.push([G.p.x+G.p.y,drawHeli]);
  L.sort((a,b)=>a[0]-b[0]);for(const l of L)l[1]();
  G.pr.forEach(drawPr);G.pt.forEach(drawPt);if(LV==2)flakes();
  if(M.r&&state=='play'){X.strokeStyle='rgba(255,230,180,.6)';X.fillStyle='rgba(255,230,180,.8)';X.lineWidth=2;X.beginPath();X.arc(M.ax,M.ay,14,0,7);X.stroke();X.beginPath();X.moveTo(M.ax,M.ay);X.lineTo(M.x,M.y);X.stroke();X.beginPath();X.arc(M.x,M.y,5,0,7);X.fill()}

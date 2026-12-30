@@ -30,6 +30,7 @@ A menükben a D-paddal vagy a bal karral lehet választani, az A gomb jóváhagy
 | Játék | Fő gombok |
 | --- | --- |
 | Asteroids 2026 | Bal kar: forgás · B / LT / RB: hajtómű · A / RT: lövés · X / Y / LB: hiperugrás |
+| Boltie | Bal kar: mozgás · A / B / X / RT: villanás (elkábítja a közeli ellenfeleket) · Start (menü gomb): szünet |
 | Brick Breaker | Bal kar: ütő · A / X / RT: labda indítása · B: főmenü · Y: grafikai mód |
 | Desert Strike 2026 | Bal kar: repülés · A / RT: géppuska · X / RB: Hydra rakéta · B / Y / LB: Hellfire · Start (menü gomb): szünet |
 | Dropzone | Bal kar: repülés · A / RT: lézer · B / LB: Smart Bomb · X / Y: álcázópajzs |
@@ -78,3 +79,4 @@ A 🎮 jelű oldalak controllerrel is irányíthatók.
 - [Tetris 2026](Tetris/Tetris_2026.html) 🎮
 - [Load Runner](Load%20Runner/Load_Runner.html) 🎮
 - [Wizard of Wor](Wizard%20of%20Wor/Wizard_of_Wor_2026.html) 🎮
+- [Boltie](Boltie/Boltie.html) 🎮

@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boltie</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M35%201%2024%2011h6l-3%208%2012-11h-6z%22%20fill%3D%22%236fd8ff%22%2F%3E%3Crect%20x%3D%221%22%20y%3D%2228%22%20width%3D%229%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22%23e09a00%22%2F%3E%3Crect%20x%3D%2254%22%20y%3D%2228%22%20width%3D%229%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22%23e09a00%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%2217%22%20width%3D%2252%22%20height%3D%2245%22%20rx%3D%2212%22%20fill%3D%22%23b87400%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%2219%22%20width%3D%2248%22%20height%3D%2241%22%20rx%3D%2210%22%20fill%3D%22%23ffd21f%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2225%22%20width%3D%2238%22%20height%3D%2224%22%20rx%3D%227%22%20fill%3D%22%230b1a5c%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2230%22%20width%3D%228%22%20height%3D%2213%22%20rx%3D%223.5%22%20fill%3D%22%237fe6ff%22%2F%3E%3Crect%20x%3D%2236%22%20y%3D%2230%22%20width%3D%228%22%20height%3D%2213%22%20rx%3D%223.5%22%20fill%3D%22%237fe6ff%22%2F%3E%3Crect%20x%3D%2226%22%20y%3D%2253%22%20width%3D%2212%22%20height%3D%223%22%20rx%3D%221.5%22%20fill%3D%22%23b87400%22%2F%3E%3C%2Fsvg%3E">
+<style>
+:root{--ink:#e8f0ff;--glow:#ffd21f;--night:#030720;color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ink);font-family:system-ui,"Segoe UI",sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+[hidden]{display:none!important}
+#ov{position:fixed;inset:0;display:flex;align-items:center;padding:6vmin;box-sizing:border-box;overflow:auto;background:linear-gradient(100deg,rgba(3,7,32,.95) 25%,rgba(3,7,32,.25) 85%)}
+.card{max-width:560px;margin:auto 0}
+h1{margin:0 0 14px;font-size:clamp(48px,10vw,104px);line-height:.95;font-weight:900;letter-spacing:-.03em;color:var(--glow);text-shadow:0 0 36px rgba(255,180,0,.55)}
+p{margin:0 0 16px;font-size:19px;line-height:1.45}
+ul{margin:0 0 18px;padding:0;list-style:none;font-size:15px;line-height:1.75;color:#b9cbff}
+b{color:var(--glow)}
+.k{font-size:14px;line-height:1.9;color:#b9cbff;margin-bottom:24px}
+kbd{font:600 13px system-ui,sans-serif;color:#fff;background:#1b3fae;border-radius:5px;padding:2px 7px}
+button{font:800 20px system-ui,"Segoe UI",sans-serif;border:0;border-radius:12px;padding:14px 38px;margin-right:10px;cursor:pointer;background:var(--glow);color:#1a1200}
+button:hover{background:#ffe27a}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#home{background:#1b3fae;color:#fff}#home:hover{background:#2a55d8}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="ov"><div class="card"><h1 id="t">Boltie</h1>
+<p id="d"></p>
+<ul><li><b>Dots</b> charge your flash. When it is full, set it off to stun nearby robots.</li>
+<li><b>Sunblooms</b> make you radiant: the enemy robots flee, and you can chase them away for points.</li>
+<li><b>Moon nectar</b> appears twice per level. Grab it before it fades.</li></ul>
+<div class="k"><kbd>WASD</kbd> / <kbd>arrows</kbd> move · <kbd>Space</kbd> flash · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute · <kbd>F</kbd> full screen</div>
+<button id="go">Start</button><button id="home" hidden>Main menu</button></div></div>
+<script>
+/* ---------- Controller (Gamepad API) ----------
+   A Gamepad API nem küld eseményeket, ezért képkockánként olvassuk ki, és a gombokat a játék
+   meglévő billentyűire fordítjuk. Az egér, az érintés és a billentyűzet változatlanul működik. */
+const PadControl = (() => {
+  const NAMES = ['a','b','x','y','lb','rb','lt','rt','back','start','l3','r3','dup','ddown','dleft','dright'];
+  const DIRS = ['left','right','up','down'];
+  const DEAD = 0.22, GRACE = 400, NONE = Object.freeze({ x: 0, y: 0, m: 0 });
+  const REPEAT = Object.fromEntries(DIRS.flatMap(d => [[d, [300, 100]], ['d' + d, [300, 100]]]));
+  const api = { left: NONE, right: NONE, speed, init };
+  let cfg = null, sources = [], memory = [], prev = new Set(), blocked = new Set();
+  const held = new Map(); // kiosztás (billentyűkód vagy függvény) -> következő ismétlés ideje
+  let mode = [], since = 0, last = 0, sel = null, selIndex = 0, hint = null, seenAt = 0;
+
+  // Sugárirányú holtsáv: a kar enyhe elmozdulása is használható marad
+  function stick(x = 0, y = 0) {
+    const m = Math.hypot(x, y);
+    if (m < DEAD) return NONE;
+    const n = Math.min(1, (m - DEAD) / (0.95 - DEAD));
+    return { x: x / m * n, y: y / m * n, m: n };
+  }
+
+  function connected() {
+    try { return [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.buttons.length > 3); }
+    catch (_) { return []; }
+  }
+
+  // Egy (vagy több, összevont) controller állapota
+  function read(pads, i) {
+    const mem = memory[i] || (memory[i] = { on: {}, dir: null, cand: [] }), on = {};
+    NAMES.forEach((n, k) => {
+      const limit = mem.on[n] ? 0.2 : 0.35; // két küszöb, hogy az analóg trigger ne remegjen
+      on[n] = pads.some(p => p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > limit));
+    });
+    const best = k => pads.map(p => stick(p.axes[k], p.axes[k + 1])).reduce((a, b) => b.m > a.m ? b : a, NONE);
+    const l = best(0), r = best(2);
+    if (cfg.fourWay) {
+      // Rácsos játékok: egyszerre csak egy irány, mindig a legutóbb megnyomott
+      const cand = DIRS.filter(d => on['d' + d]), wasX = mem.stick === 'left' || mem.stick === 'right';
+      const horizontal = Math.abs(l.x) > Math.abs(l.y) * (wasX ? 0.77 : 1.3);
+      mem.stick = l.m < (mem.stick ? 0.3 : 0.45) ? null : horizontal ? (l.x < 0 ? 'left' : 'right') : (l.y < 0 ? 'up' : 'down');
+      if (mem.stick && !cand.includes(mem.stick)) cand.push(mem.stick);
+      const fresh = cand.find(d => !mem.cand.includes(d));
+      if (fresh) mem.dir = fresh; else if (!cand.includes(mem.dir)) mem.dir = cand[0] || null;
+      mem.cand = cand;
+      DIRS.forEach(d => { on[d] = mem.dir === d; });
+    } else {
+      const part = { left: -l.x, right: l.x, up: -l.y, down: l.y };
+      DIRS.forEach(d => { on[d] = on['d' + d] || (part[d] > (mem.on[d] ? 0.08 : 0.14) && part[d] > l.m * 0.38); });
+    }
+    mem.on = on;
+    return { on, l, r };
+  }
+
+  // Analóg kar esetén 0..1, minden más bemenetnél 1: a játék ezzel szorozza a mozgás sebességét
+  function speed(axis, i = 0) {
+    const s = sources[i];
+    if (!s) return 1;
+    const digital = axis === 'x' ? s.on.dleft || s.on.dright : s.on.dup || s.on.ddown;
+    return digital || !s.l[axis] ? 1 : Math.max(0.12, Math.abs(s.l[axis]));
+  }
+
+  function send(type, code, repeat = false) {
+    const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace(/^(Shift|Control)(Left|Right)$/, '$1');
+    document.dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true }));
+  }
+  const fire = (b, repeat) => typeof b === 'function' ? b() : send('keydown', b, repeat);
+  function release(b) { held.delete(b); if (typeof b === 'string') send('keyup', b); }
+
+  const visible = el => !!el && !el.hidden && !el.classList.contains('hidden') && el.getClientRects().length > 0;
+  const items = menu => [...menu.querySelectorAll('button:not([disabled])')].filter(visible);
+
+  function primary(menu) {
+    for (const q of cfg.primary || []) { const el = menu.querySelector(q); if (visible(el)) return el; }
+    return items(menu)[0] || null;
+  }
+  function select(el) {
+    if (sel === el) return;
+    sel?.classList.remove('pad-selected');
+    sel = el;
+    el?.classList.add('pad-selected');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  function navigate(menu, dir) {
+    const from = sel.getBoundingClientRect(), side = dir === 'left' || dir === 'right', sign = dir === 'left' || dir === 'up' ? -1 : 1;
+    let best = null, score = Infinity;
+    for (const el of items(menu)) {
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - from.left - from.width / 2, dy = r.top + r.height / 2 - from.top - from.height / 2;
+      const main = (side ? dx : dy) * sign, cross = Math.abs(side ? dy : dx);
+      if (el === sel || main < 5 || (side && cross > from.height)) continue;
+      if (main + cross * 0.5 < score) { score = main + cross * 0.5; best = el; }
+    }
+    if (best) select(best);
+  }
+
+  function showHint(on) {
+    if (!hint) {
+      const css = document.createElement('style');
+      css.textContent = '.pad-selected{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(0,0,0,.55)!important}' +
+        '#pad-hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;pointer-events:none;box-sizing:border-box;width:max-content;max-width:96vw;' +
+        'padding:6px 14px;border-radius:14px;background:rgba(5,10,22,.88);border:1px solid rgba(255,255,255,.3);color:#eef4ff;font:600 13px/1.4 system-ui,sans-serif;text-align:center}' +
+        '#pad-hint[hidden]{display:none}';
+      hint = document.createElement('div');
+      hint.id = 'pad-hint';
+      hint.textContent = '🎮 ' + cfg.hint;
+      if (cfg.hintTop) { hint.style.bottom = 'auto'; hint.style.top = '8px'; }
+      document.head.append(css);
+      document.body.append(hint);
+    }
+    if (hint.hidden === on) hint.hidden = !on;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const found = connected(), pads = document.hasFocus() ? found : [];
+    if (!found.length) seenAt = 0; else if (!seenAt) seenAt = now;
+    if (!pads.length) {
+      [...held.keys()].forEach(release);
+      sources = []; memory = []; mode = []; prev.clear(); blocked.clear();
+      api.left = api.right = NONE;
+      if (!found.length) { select(null); if (hint) showHint(false); }
+      return;
+    }
+
+    const menu = [...document.querySelectorAll(cfg.menus || '#pad-none')].find(visible) || null;
+    const idle = !!menu || !!cfg.idle?.();
+    const map = menu ? { a: 'Enter', start: 'Enter', ...cfg.menuKeys } : typeof cfg.keys === 'function' ? cfg.keys() : cfg.keys;
+    const perPad = !menu && Array.isArray(map);
+    sources = perPad ? map.map((_, i) => read(pads.slice(i, i + 1), i)) : [read(pads, 0)];
+    api.left = menu ? NONE : sources[0].l;
+    api.right = menu ? NONE : sources[0].r;
+    showHint(idle || (!!cfg.brief && now - seenAt < 12000));
+
+    // Módváltáskor (menü <-> játék) a még nyomva tartott gomb nem számít újnak
+    const id = [menu, menu ? null : map, idle], changed = id.some((v, i) => v !== mode[i]);
+    if (changed) {
+      mode = id; since = now;
+      [...held.keys()].forEach(release);
+      select(null);
+    }
+
+    const active = new Set(), fresh = new Set();
+    sources.forEach((s, i) => {
+      for (const n in s.on) {
+        const k = i + n, dir = DIRS.includes(n) || DIRS.includes(n.slice(1));
+        if (!s.on[n]) { blocked.delete(k); continue; }
+        if (menu ? changed || (!dir && now - since < GRACE) : !dir && (changed || (idle && now - since < GRACE))) blocked.add(k);
+        if (blocked.has(k)) continue;
+        active.add(k);
+        if (!prev.has(k)) fresh.add(k);
+      }
+    });
+    prev = active;
+
+    if (menu) {
+      const list = items(menu);
+      if (!list.includes(sel)) select(sel && !sel.isConnected && list[selIndex] || primary(menu));
+      if (sel) for (const d of DIRS) if (fresh.has('0' + d)) navigate(menu, d);
+      selIndex = list.indexOf(sel);
+      if (fresh.has('0a')) sel?.click();
+      else if (fresh.has('0start')) primary(menu)?.click();
+      else for (const n in cfg.menuKeys) if (fresh.has('0' + n)) {
+        const b = cfg.menuKeys[n];
+        fire(b, false);
+        if (typeof b === 'string') send('keyup', b);
+        break;
+      }
+      return;
+    }
+
+    if (cfg.onUse && sources.some(s => s.l.m || s.r.m || Object.values(s.on).some(Boolean))) cfg.onUse();
+    cfg.frame?.(sources[0], dt);
+
+    const want = new Map();
+    (perPad ? map : [map]).forEach((m, i) => {
+      for (const n in m) if (active.has(i + n)) want.set(m[n], idle ? null : (cfg.repeat || REPEAT)[n]);
+    });
+    for (const b of [...held.keys()]) if (!want.has(b)) release(b);
+    for (const [b, rep] of want) {
+      if (!held.has(b)) { held.set(b, rep ? now + rep[0] : Infinity); fire(b, false); }
+      else if (rep && now >= held.get(b)) { held.set(b, now + rep[1]); fire(b, true); }
+    }
+  }
+
+  function init(options) { cfg = options; requestAnimationFrame(t => { last = t; frame(t); }); }
+  return api;
+})();
+</script>
+<script>
+/* BOLTIE – egy kis sárga robot pöttyöket gyűjt a kék kristálylabirintusban.
+   Három saját tervezésű, tükörszimmetrikus pálya váltja egymást, középen az ellenfelek odújával. */
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+const COLS = 25, ROWS = 17, TAU = Math.PI * 2;
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];       // 0 fel, 1 jobbra, 2 le, 3 balra
+const EXIT = [12, 6];                                // az odú kapuja fölötti mező, itt lépnek ki az ellenfelek
+
+/* A pályák folyosói a bal félen: [x1, y1, x2, y2] vízszintes vagy függőleges szakaszok, a jobb fél tükörkép.
+   Az odú körüli gyűrű minden pályán azonos, ezért külön szerepel. */
+const RING = [[9, 6, 12, 6], [9, 10, 12, 10], [9, 6, 9, 10]];
+const MAZES = [
+  { portal: 8, start: [12, 15], halls: [[1, 1, 12, 1], [1, 1, 1, 6], [4, 1, 4, 8], [7, 1, 7, 13], [10, 1, 10, 3], [7, 3, 12, 3], [12, 3, 12, 6], [1, 4, 7, 4],
+    [1, 6, 7, 6], [0, 8, 9, 8], [3, 8, 3, 12], [1, 10, 7, 10], [1, 10, 1, 15], [1, 12, 7, 12], [5, 12, 5, 15], [9, 10, 9, 13], [7, 13, 12, 13], [10, 13, 10, 15], [1, 15, 12, 15]] },
+  { portal: 11, start: [12, 13], halls: [[1, 1, 10, 1], [1, 1, 1, 15], [10, 1, 10, 4], [5, 1, 5, 6], [1, 4, 12, 4], [12, 4, 12, 6], [1, 6, 9, 6], [3, 6, 3, 11], [7, 6, 7, 13],
+    [0, 11, 7, 11], [5, 11, 5, 15], [5, 13, 12, 13], [1, 15, 9, 15], [9, 10, 9, 15]] },
+  { portal: 3, start: [12, 13], halls: [[3, 1, 12, 1], [3, 1, 3, 5], [0, 3, 6, 3], [6, 1, 6, 10], [1, 3, 1, 13], [3, 5, 9, 5], [9, 1, 9, 13], [9, 3, 12, 3], [12, 1, 12, 3], [1, 7, 6, 7],
+    [4, 7, 4, 13], [4, 10, 9, 10], [1, 13, 12, 13], [7, 10, 7, 15], [2, 15, 7, 15], [2, 13, 2, 15], [11, 13, 11, 15], [11, 15, 12, 15]] }
+];
+let START = MAZES[0].start, PORTAL_ROW = MAZES[0].portal;
+const HI_KEY = 'boltie-high-score';
+
+// Kék árnyalatú témák szintenként: fal, falperem, padló közepe és széle
+const THEMES = [
+  { wall: '#1238c8', edge: '#4f8dff', in: '#0a1650', out: '#030720' },
+  { wall: '#0b56b8', edge: '#3fc4ff', in: '#06234f', out: '#020a1c' },
+  { wall: '#3a2bc4', edge: '#8c86ff', in: '#17124f', out: '#07051f' },
+  { wall: '#0a6f9e', edge: '#4fe3f0', in: '#062c47', out: '#020d18' }
+];
+
+// A négy ellenfél: eltérő külső és eltérő viselkedés
+const KINDS = {
+  walker: { col: '#ff4d5e', dark: '#8c1226', led: '#ffe14d', speed: 1.0 },  // a legrövidebb úton követ
+  drone: { col: '#c77dff', dark: '#5b2391', led: '#8ff6ff', speed: 1.02 },   // elébed próbál kerülni
+  crusher: { col: '#4be39a', dark: '#0f6b45', led: '#fff27a', speed: .94 },  // a megmaradt pöttyök között járőrözik
+  glider: { col: '#ff8ad1', dark: '#8a2c66', led: '#8ff6ff', speed: .97 }      // kóborol, de ha meglát, nekilendül
+};
+
+let W, H, T, BX, BY, dpr;                 // ablak, csempeméret, a pálya bal felső sarka
+let state = 'menu', time = 0, stateAt = 0;
+let grid, motes, blooms, left, total, theme, board;
+let score = 0, hi = 0, level = 1, lives = 3, nextLife = 10000;
+let hero, foes = [], sparks = [], notes = [], nectar = null, nectarSeen = 0;
+let charge = 0, flash = 0, radiant = 0, chain = 0, muted = false, distHero = null;
+try { hi = +localStorage.getItem(HI_KEY) || 0; } catch (_) {}
+
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const wrap = x => (x + COLS) % COLS;
+const idx = (x, y) => y * COLS + x;
+const open = (x, y) => y >= 0 && y < ROWS && !grid[idx(wrap(x), y)];
+const can = (x, y, d) => open(x + DX[d], y + DY[d]);
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// ---------- Labirintus ----------
+function makeMaze() {
+  const plan = MAZES[(level - 1) % MAZES.length];
+  START = plan.start; PORTAL_ROW = plan.portal;
+  grid = new Uint8Array(COLS * ROWS).fill(1);         // 0 folyosó, 1 fal, 2 odú (csak az ellenfeleké)
+  for (const [x1, y1, x2, y2] of [...plan.halls, ...RING])
+    for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) grid[idx(x, y)] = grid[idx(COLS - 1 - x, y)] = 0;
+  for (const [x, y] of [[11, 8], [12, 8], [13, 8], [12, 7]]) grid[idx(x, y)] = 2;
+  const cells = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 1; x < 12; x++) if (!grid[idx(x, y)]) cells.push([x, y]);
+  // Pöttyök mindenhová, négy napvirág a kiindulóponttól és az odútól távolabb
+  motes = new Uint8Array(COLS * ROWS);
+  total = 0;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (!grid[idx(x, y)] && !(x === START[0] && y === START[1])) { motes[idx(x, y)] = 1; total++; }
+  }
+  blooms = new Set();
+  const far = cells.filter(([x, y]) => Math.abs(x - START[0]) + Math.abs(y - START[1]) > 5 && x < 8);
+  const a = pick(far), b = pick(far.filter(c => Math.abs(c[1] - a[1]) > 6));
+  for (const [x, y] of [a, b]) { blooms.add(idx(x, y)); blooms.add(idx(COLS - 1 - x, y)); }
+  left = total;
+}
+
+// Lépéstávolság minden mezőtől az adott pontig
+function distances(tx, ty) {
+  const dist = new Int16Array(COLS * ROWS).fill(-1), q = [[tx, ty]];
+  dist[idx(tx, ty)] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const [x, y] = q[i];
+    for (let d = 0; d < 4; d++) {
+      const a = wrap(x + DX[d]), b = y + DY[d];
+      if (open(a, b) && dist[idx(a, b)] < 0) { dist[idx(a, b)] = dist[idx(x, y)] + 1; q.push([a, b]); }
+    }
+  }
+  return dist;
+}
+
+// ---------- Mozgás: mezőről mezőre, folyamatos átmenettel ----------
+const mover = (x, y, d = -1) => ({ x, y, d, t: 0, face: d < 0 ? 0 : d, ang: 0 });
+const pos = e => e.d < 0 ? [e.x, e.y] : [e.x + DX[e.d] * e.t, e.y + DY[e.d] * e.t];
+function reverse(e) {
+  e.x = wrap(e.x + DX[e.d]); e.y += DY[e.d];
+  e.d = (e.d + 2) % 4; e.t = 1 - e.t;
+}
+function advance(e, dist, choose) {
+  if (e.d < 0) choose(e);
+  if (e.d < 0) return;
+  e.t += dist;
+  while (e.t >= 1) {
+    e.t -= 1;
+    e.x = wrap(e.x + DX[e.d]); e.y += DY[e.d];
+    choose(e);
+    if (e.d < 0) { e.t = 0; return; }
+  }
+}
+// Két pont távolsága a kapukon átérő pályán
+function gap(a, b) {
+  const [ax, ay] = pos(a), [bx, by] = pos(b), dx = Math.abs(ax - bx);
+  return Math.hypot(Math.min(dx, COLS - dx), ay - by);
+}
+
+// ---------- Játékmenet ----------
+function setState(s) { state = s; stateAt = time; }
+function addScore(n, x, y, text) {
+  score += n;
+  if (x !== undefined) notes.push({ x, y, text: text || '+' + n, l: 1.1 });
+  if (score >= nextLife) {
+    nextLife += 10000; lives++;
+    const [px, py] = pos(hero);
+    notes.push({ x: px, y: py - .8, text: 'EXTRA LIFE', l: 1.8 });
+    sfx('life');
+  }
+  if (score > hi) { hi = score; try { localStorage.setItem(HI_KEY, hi); } catch (_) {} }
+}
+function place() {
+  hero = Object.assign(mover(...START), { want: -1, wantAt: -9, back: null, turned: false, ox: 0, oy: 0, roll: 0, moving: false, face: 1, ang: 0 });
+  foes = Object.keys(KINDS).map((kind, i) => {
+    return Object.assign(mover(...EXIT), { kind, slot: i, wait: .4 + i * Math.max(1.2, 3 - level * .2), stun: 0, rush: 0, hold: 0, grow: 0, scared: false, goal: null });
+  });
+  flash = radiant = chain = 0;
+  sparks = [];
+}
+function newLevel() {
+  theme = THEMES[(level - 1) % THEMES.length];
+  makeMaze();
+  place();
+  notes = [];
+  nectar = null; nectarSeen = 0;
+  charge = Math.max(charge, .35);
+  paintBoard();
+  setState('ready');
+  sfx('start');
+}
+function newGame() {
+  audio();
+  score = 0; level = 1; lives = 3; nextLife = 10000; charge = 0;
+  hideMenu();
+  newLevel();
+}
+const foeSpeed = () => Math.min(6.1, 4.15 + level * .22);
+const heroSpeed = () => 6.3 + (radiant > 0 ? .7 : 0);
+const radiantTime = () => Math.max(3.5, 7.5 - level * .4);
+// Az üldözést rendszeres pihenők szakítják meg, ilyenkor mindenki kóborol
+const calm = () => (time - stateAt) % 24 > 24 - Math.max(2, 6 - level * .4);
+
+/* Irányváltás. LATE_TURN: ennyi mezővel a leágazás után is érvényes még a fordulás.
+   TURN_HOLD: ennyi ideig (mp) él a kért fordulás akkor is, ha közben az egyenes irány visszatér
+   (például a D-padon az oldalgomb elengedésekor). */
+const LATE_TURN = .7, TURN_HOLD = .4;
+const crosses = (a, b) => a >= 0 && b >= 0 && (a + b) % 2 === 1;
+function steer(d) {
+  if (d === hero.d && crosses(hero.want, d) && time - hero.wantAt < TURN_HOLD) { hero.back = d; return; }
+  hero.back = null;
+  hero.want = d; hero.wantAt = time;
+}
+// Ahol már befordult (hero.turned), ott nincs késői fordulás: átlósan tartott karral oda-vissza kapcsolna
+function lateTurn() {
+  if (hero.back !== null && time - hero.wantAt >= TURN_HOLD) { hero.want = hero.back; hero.back = null; }
+  if (hero.turned || !crosses(hero.want, hero.d) || time - hero.wantAt > .1 || hero.t <= 0 || hero.t > LATE_TURN || !can(hero.x, hero.y, hero.want)) return;
+  // A robot rögtön az új folyosón halad tovább, a kép pedig egy pillanat alatt, lágyan utánaér
+  const [ax, ay] = pos(hero);
+  hero.d = hero.face = hero.want; hero.t *= .5; hero.turned = true;
+  const [bx, by] = pos(hero);
+  hero.ox = ax - bx; hero.oy = ay - by;
+}
+function chooseHero(e) {
+  e.turned = crosses(e.d, e.want) && can(e.x, e.y, e.want);
+  if (e.want >= 0 && can(e.x, e.y, e.want)) { if (e.d !== e.want) e.back = null; e.d = e.want; }
+  else if (e.d >= 0 && !can(e.x, e.y, e.d)) e.d = -1;
+  if (e.d >= 0) e.face = e.d;
+}
+// Merre látja a denevér a robotot egyenes folyosón
+function sight(e) {
+  for (let d = 0; d < 4; d++) {
+    let x = e.x, y = e.y;
+    for (let i = 0; i < 8 && open(x + DX[d], y + DY[d]); i++) {
+      x = wrap(x + DX[d]); y += DY[d];
+      if (x === hero.x && y === hero.y) return d;
+    }
+  }
+  return -1;
+}
+function chooseFoe(e) {
+  let ways = [0, 1, 2, 3].filter(d => can(e.x, e.y, d));
+  const ahead = ways.filter(d => e.d < 0 || d !== (e.d + 2) % 4);
+  if (ahead.length) ways = ahead;
+  const by = (dist, sign) => ways.reduce((a, b) => {
+    const v = d => sign * dist[idx(wrap(e.x + DX[d]), e.y + DY[d])];
+    return v(b) < v(a) ? b : a;
+  });
+  let d = pick(ways);
+  if (e.scared) d = Math.random() < .85 ? by(distHero, -1) : d;
+  else if (e.rush > 0 && ways.includes(e.d)) { e.rush--; d = e.d; }
+  else if (!calm()) {
+    e.rush = 0;
+    if (e.kind === 'walker') { if (Math.random() < .88) d = by(distHero, 1); }
+    else if (e.kind === 'drone') {
+      // A robot előtti folyosószakasz végét célozza
+      let x = hero.x, y = hero.y;
+      for (let i = 0; i < 5 && can(x, y, hero.face); i++) { x = wrap(x + DX[hero.face]); y += DY[hero.face]; }
+      d = distHero[idx(e.x, e.y)] < 4 ? by(distHero, 1) : (x === e.x && y === e.y) ? d : by(distances(x, y), 1);
+    } else if (e.kind === 'crusher') {
+      if (distHero[idx(e.x, e.y)] < 6) d = by(distHero, 1);
+      else {
+        if (!e.goal || (e.goal[0] === e.x && e.goal[1] === e.y) || !motes[idx(...e.goal)]) {
+          const all = [];
+          motes.forEach((m, k) => { if (m) all.push([k % COLS, Math.floor(k / COLS)]); });
+          e.goal = all.length ? pick(all) : [hero.x, hero.y];
+        }
+        if (e.goal[0] !== e.x || e.goal[1] !== e.y) d = by(distances(...e.goal), 1);
+      }
+    } else {
+      const s = sight(e);
+      if (s >= 0) { d = s; e.rush = 8; e.hold = .38; sfx('spot'); }
+      else if (Math.random() < .3) d = by(distHero, 1);
+    }
+  }
+  e.d = d; e.face = d;
+}
+
+function eat() {
+  const near = hero.d >= 0 && hero.t > .55;
+  const x = near ? wrap(hero.x + DX[hero.d]) : hero.x, y = near ? hero.y + DY[hero.d] : hero.y, k = idx(x, y);
+  if (nectar && nectar.x === x && nectar.y === y) {
+    addScore(500 * level, x, y); burst(x, y, '#9fe8ff', 24); nectar = null; sfx('nectar');
+  }
+  if (!motes[k]) return;
+  motes[k] = 0; left--;
+  if (blooms.has(k)) {
+    blooms.delete(k);
+    addScore(50);
+    radiant = radiantTime(); chain = 0;
+    for (const e of foes) if (!e.wait) { e.scared = true; e.rush = e.hold = 0; if (e.d >= 0) reverse(e); }
+    burst(x, y, '#ffe27a', 40);
+    sfx('bloom');
+  } else {
+    addScore(10);
+    charge = Math.min(1, charge + 1 / 55);
+    for (let i = 0; i < 2; i++) spark(x, y, '#ffd84a', 1.6, .3);
+    sfx('mote');
+  }
+  // Kétszer szintenként holdnektár jelenik meg egy távoli mezőn
+  const eaten = 1 - left / total;
+  if (!nectar && nectarSeen < 2 && eaten > (nectarSeen ? .7 : .3)) {
+    const spots = [];
+    distHero.forEach((d, i) => { if (d > 7) spots.push(i); });
+    if (spots.length) { const s = pick(spots); nectar = { x: s % COLS, y: Math.floor(s / COLS), l: 11 }; nectarSeen++; }
+  }
+  if (!left) { setState('clear'); radiant = 0; sfx('clear'); }
+}
+// Fényvillanás: a pöttyökből gyűlt töltés a közeli ellenfeleket pár másodpercre elkábítja
+function useFlash() {
+  if (state !== 'play') return;
+  if (charge < 1) { sfx('empty'); return; }
+  charge = 0; flash = 1;
+  sfx('flash');
+  for (const e of foes) if (!e.wait && gap(e, hero) < 5) { e.stun = 3.2; e.rush = e.hold = 0; }
+}
+function banish(e) {
+  const [x, y] = pos(e), n = 250 * ++chain;
+  addScore(n, x, y);
+  burst(x, y, KINDS[e.kind].col, 34);
+  sfx('banish', chain);
+  // Az odúba kerül vissza, onnan jön elő újra
+  [e.x, e.y] = EXIT;
+  Object.assign(e, { d: -1, t: 0, wait: 5, grow: 0, scared: false, stun: 0, rush: 0, hold: 0 });
+}
+function lose() {
+  setState('dying');
+  const [x, y] = pos(hero);
+  burst(x, y, '#ffd84a', 60);
+  sfx('lose');
+}
+function tick(dt) {
+  if (radiant > 0) { radiant -= dt; if (radiant <= 0) { radiant = 0; foes.forEach(e => e.scared = false); } }
+  if (nectar && (nectar.l -= dt) <= 0) nectar = null;
+  if (hero.d >= 0 && hero.want === (hero.d + 2) % 4 && hero.t > 0) { reverse(hero); hero.face = hero.d; }
+  lateTurn();
+  const fade = Math.exp(-dt * 26);
+  hero.ox *= fade; hero.oy *= fade;
+  advance(hero, heroSpeed() * dt, chooseHero);
+  hero.moving = hero.d >= 0;
+  distHero = distances(hero.x, hero.y);
+  eat();
+  if (state !== 'play') return;
+  for (const e of foes) {
+    if (e.wait > 0) { e.wait = Math.max(0, e.wait - dt); continue; }
+    e.grow = Math.min(1, e.grow + dt * 1.3);
+    if (e.grow < 1) continue; // még a kapun jön kifelé
+    if (e.stun > 0) { e.stun -= dt; continue; }
+    if (e.hold > 0) e.hold -= dt;
+    else {
+      const k = e.scared ? .62 : e.rush > 0 ? 1.45 : calm() ? .85 : 1;
+      advance(e, foeSpeed() * KINDS[e.kind].speed * k * dt, chooseFoe);
+    }
+    if (gap(e, hero) < .62) {
+      if (e.scared) banish(e);
+      else { lose(); return; }
+    }
+  }
+}
+function update(dt) {
+  time += dt;
+  if (flash > 0) flash = Math.max(0, flash - dt * 1.8);
+  for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - 2.5 * dt; s.vy *= 1 - 2.5 * dt; s.l -= dt; }
+  sparks = sparks.filter(s => s.l > 0);
+  for (const n of notes) { n.y -= dt * .7; n.l -= dt; }
+  notes = notes.filter(n => n.l > 0);
+  if (hero) {
+    if (hero.moving) hero.roll += dt * 16;
+    const to = (hero.face - 1) * Math.PI / 2;
+    hero.ang += Math.atan2(Math.sin(to - hero.ang), Math.cos(to - hero.ang)) * Math.min(1, dt * 20);
+  }
+  const since = time - stateAt;
+  if (state === 'ready' && since > 1.7) setState('play');
+  else if (state === 'play') {
+    for (let r = dt; r > 0 && state === 'play'; r -= 1 / 120) tick(Math.min(r, 1 / 120));
+    // Csak sugárzás közben hagy maga után szikrákat
+    if (radiant > 0 && hero.moving && Math.random() < dt * 40) { const [x, y] = pos(hero); spark(x - DX[hero.face] * .35, y - DY[hero.face] * .35, '#fff3b0', .7, .55); }
+  } else if (state === 'dying' && since > 1.9) {
+    if (--lives > 0) { place(); setState('ready'); }
+    else { setState('over'); showMenu('over'); }
+  } else if (state === 'clear' && since > 2.1) { level++; newLevel(); }
+  else if (state === 'menu') {
+    // A menü mögött szabadon kóborolnak az ellenfelek
+    distHero = distHero || distances(...START);
+    for (const e of foes) { e.wait = 0; e.grow = 1; advance(e, 2.6 * dt, m => { const w = [0, 1, 2, 3].filter(d => can(m.x, m.y, d) && (m.d < 0 || d !== (m.d + 2) % 4)); m.d = m.face = pick(w); }); }
+  }
+  music();
+}
+
+// ---------- Részecskék ----------
+function spark(x, y, col, sp, l) {
+  const a = Math.random() * TAU, v = sp * (.4 + Math.random());
+  if (sparks.length < 400) sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l, m: l, col });
+}
+function burst(x, y, col, n) { for (let i = 0; i < n; i++) spark(x, y, col, 5, .5 + Math.random() * .5); }
+
+// ---------- Hang: minden effekt és a zene is itt, menet közben készül ----------
+let AC, out, beatAt = 0, beat = 0, moteTone = 0;
+function audio() {
+  if (AC) { AC.resume?.(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); out = AC.createGain(); out.gain.value = muted ? 0 : .5; out.connect(AC.destination); } catch (_) { AC = null; }
+}
+function tone(f, len, type = 'sine', vol = .15, to = f, at = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + at, o = AC.createOscillator(), a = AC.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + len);
+  a.gain.setValueAtTime(0, t);
+  a.gain.linearRampToValueAtTime(vol, t + .008);
+  a.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(a).connect(out);
+  o.start(t); o.stop(t + len + .02);
+}
+const SCALE = [0, 2, 3, 7, 9];
+const note = (n, base = 293.66) => base * 2 ** ((SCALE[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
+function sfx(k, n = 1) {
+  if (!AC) return;
+  if (k === 'mote') tone(note(5 + (moteTone = (moteTone + 1) % 5)), .07, 'triangle', .07);
+  else if (k === 'bloom') for (let i = 0; i < 6; i++) tone(note(i + 3), .3, 'triangle', .12, note(i + 3), i * .05);
+  else if (k === 'flash') { tone(1400, .5, 'sine', .2, 180); tone(90, .4, 'triangle', .25, 40); }
+  else if (k === 'empty') tone(150, .1, 'square', .04, 120);
+  else if (k === 'spot') tone(520, .22, 'sawtooth', .06, 1100);
+  else if (k === 'banish') for (let i = 0; i < 4; i++) tone(note(4 + n + i * 2), .14, 'square', .06, note(4 + n + i * 2), i * .055);
+  else if (k === 'nectar') [7, 9, 12].forEach((v, i) => tone(note(v), .25, 'sine', .16, note(v), i * .08));
+  else if (k === 'life') [5, 7, 10, 12].forEach((v, i) => tone(note(v), .3, 'triangle', .15, note(v), i * .1));
+  else if (k === 'lose') { tone(620, 1.1, 'triangle', .2, 60); tone(300, .9, 'sawtooth', .07, 40, .15); }
+  else if (k === 'clear') for (let i = 0; i < 9; i++) tone(note(i + 2), .35, 'triangle', .12, note(i + 2), i * .09);
+  else if (k === 'start') [0, 3, 5, 8].forEach((v, i) => tone(note(v), .3, 'triangle', .13, note(v), i * .13));
+}
+// Halk, véletlenszerűen variált kíséret; sugárzás közben élénkebb
+function music() {
+  if (!AC || state !== 'play' || AC.currentTime < beatAt) return;
+  const fast = radiant > 0, len = fast ? .15 : .24;
+  beatAt = Math.max(beatAt + len, AC.currentTime + len * .5);
+  const root = [0, -2, 1, -1][Math.floor(beat / 16) % 4];
+  if (beat % 4 === 0) tone(note(root - 5), len * 3, 'triangle', .1);
+  if (beat % 2 === 1 || Math.random() < .35) tone(note(root + [0, 2, 4, 3][beat % 4] + (fast ? 5 : 0)), len * 1.6, 'sine', .045);
+  beat++;
+}
+
+// ---------- Rajz ----------
+const glows = new Map();
+// Előre elkészített fényfolt, hogy ne kelljen képkockánként elmosást számolni
+function glow(x, y, r, col, a = 1) {
+  let s = glows.get(col);
+  if (!s) {
+    s = document.createElement('canvas'); s.width = s.height = 128;
+    const c = s.getContext('2d'), q = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    q.addColorStop(0, col); q.addColorStop(.35, col + '66'); q.addColorStop(1, col + '00');
+    c.fillStyle = q; c.fillRect(0, 0, 128, 128);
+    glows.set(col, s);
+  }
+  g.globalAlpha = a; g.globalCompositeOperation = 'lighter';
+  g.drawImage(s, x - r, y - r, r * 2, r * 2);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  T = Math.min(W / (COLS + .8), (H - 104) / (ROWS + .2));
+  BX = (W - COLS * T) / 2; BY = 56 + (H - 104 - ROWS * T) / 2;
+  if (grid) paintBoard();
+}
+// A labirintus álló része: padló, kristályfalak, odúk
+function paintBoard() {
+  board = document.createElement('canvas');
+  board.width = W * dpr; board.height = H * dpr;
+  const c = board.getContext('2d');
+  c.scale(dpr, dpr);
+  const bg = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2);
+  bg.addColorStop(0, theme.in); bg.addColorStop(1, theme.out);
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  c.translate(BX + T / 2, BY + T / 2);
+  // Halvány csillagpor a padlón
+  for (let i = 0; i < 260; i++) {
+    c.fillStyle = `rgba(150,190,255,${.05 + Math.random() * .14})`;
+    c.beginPath(); c.arc((Math.random() * COLS - .5) * T, (Math.random() * ROWS - .5) * T, .5 + Math.random() * 1.3, 0, TAU); c.fill();
+  }
+  // Az egymás melletti falmezőket összekötő vonalak
+  const path = new Path2D(), shine = new Path2D(), nodes = [], wall = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && grid[idx(x, y)] === 1;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (!wall(x, y)) continue;
+    const r = wall(x + 1, y), d = wall(x, y + 1);
+    if (r) { path.moveTo(x * T, y * T); path.lineTo((x + 1) * T, y * T); }
+    if (d) { path.moveTo(x * T, y * T); path.lineTo(x * T, (y + 1) * T); }
+    path.moveTo(x * T, y * T); path.lineTo(x * T + .01, y * T);
+    // Vastagabb falnál a négy szomszédos mező közti rész tömör
+    if (r && d && wall(x + 1, y + 1)) path.rect(x * T, y * T, T, T);
+    // Csillanás csak a vékony falakon fut végig, a tömbök belseje sima
+    const thick = (a, b) => wall(a, b) && wall(a + 1, b) && wall(a, b + 1) && wall(a + 1, b + 1);
+    if (r && !thick(x, y) && !thick(x, y - 1)) { shine.moveTo(x * T, y * T); shine.lineTo((x + 1) * T, y * T); }
+    if (d && !thick(x, y) && !thick(x - 1, y)) { shine.moveTo(x * T, y * T); shine.lineTo(x * T, (y + 1) * T); }
+    if ((x * 5 + y * 3) % 7 === 0) nodes.push([x, y]);
+  }
+  c.lineCap = c.lineJoin = 'round';
+  const line = (w, col, blur = 0, dy = 0, fill = true) => {
+    c.save(); c.translate(0, dy * T); c.lineWidth = w * T; c.strokeStyle = col;
+    c.shadowColor = theme.edge; c.shadowBlur = blur * T * dpr; c.stroke(fill ? path : shine);
+    c.shadowBlur = 0; c.fillStyle = col; if (fill) c.fill(path); c.restore();
+  };
+  line(.56, 'rgba(0,0,10,.55)', 0, .12);   // árnyék
+  line(.52, theme.edge, .45);              // izzó perem
+  line(.44, theme.out);
+  line(.38, theme.wall);
+  line(.2, theme.edge + '40', 0, -.05, false);
+  line(.05, '#e4f1ff66', 0, -.1, false);   // csillanás
+  // Kristályok a csomópontokon
+  for (const [x, y] of nodes) {
+    const s = T * (.13 + ((x * 7 + y * 13) % 5) * .012);
+    c.save(); c.translate(x * T, y * T - T * .02);
+    c.fillStyle = '#dff0ff'; c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, 0); c.lineTo(0, s); c.lineTo(-s * .75, 0); c.fill();
+    c.fillStyle = theme.edge; c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .75, 0); c.lineTo(0, s); c.fill();
+    c.restore();
+  }
+  // Az odú és a kapuja
+  const q = c.createRadialGradient(12 * T, 8 * T, 0, 12 * T, 8 * T, T * 2);
+  q.addColorStop(0, '#2a1458'); q.addColorStop(1, '#0a0522');
+  c.fillStyle = q; c.beginPath(); c.roundRect(10.32 * T, 7.32 * T, 3.36 * T, 1.36 * T, T * .3); c.fill();
+  c.fillStyle = '#ffd21f'; c.beginPath(); c.roundRect(11.3 * T, 6.93 * T, 1.4 * T, T * .14, T * .07); c.fill();
+}
+function drawStar(x, y, r, rot, col) {
+  g.fillStyle = col; g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i % 2 ? r * .36 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  g.fill();
+}
+function drawBloom(x, y) {
+  const p = 1 + Math.sin(time * 4) * .1, r = T * .3 * p;
+  glow(x, y, T * 1.1 * p, '#ffc21f', .7);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU + time * .5;
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = i % 2 ? '#ffd53d' : '#ff9f1a'; g.beginPath(); g.ellipse(r * .75, 0, r * .5, r * .24, 0, 0, TAU); g.fill(); g.restore();
+  }
+  g.fillStyle = '#fff6cf'; g.beginPath(); g.arc(x, y, r * .4, 0, TAU); g.fill();
+}
+// A robot: lekerekített sárga doboz, kék kijelző-arc, antenna és lánctalp. Mindig áll, csak a tekintete fordul.
+function drawHero(x, y, s, ang, roll, k = 1, hot = false) {
+  const lx = Math.cos(ang), ly = Math.sin(ang), hop = Math.abs(Math.sin(roll)) * .025;
+  const lit = hot && Math.floor(time * 8) % 2;
+  const box = (a, b, w, h, r, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(a, b, w, h, r); g.fill(); };
+  g.save(); g.translate(x, y); g.scale(s * k, s * k); g.rotate(lx * .07);
+  // Lánctalpak forgó bordákkal
+  for (const v of [-1, 1]) {
+    box(v * .2 - .13, .24, .26, .17, .08, '#14235f');
+    g.fillStyle = '#7fa6ff';
+    for (let i = 0; i < 3; i++) { const u = ((i / 3 + roll * .16 * (lx < -.3 ? -1 : 1)) % 1 + 1) % 1; g.fillRect(v * .2 - .1 + u * .18, .3, .025, .06); }
+  }
+  g.translate(0, -hop);
+  // Antenna villám alakú csúccsal
+  g.strokeStyle = '#c98a00'; g.lineWidth = .04; g.beginPath(); g.moveTo(0, -.28); g.lineTo(-lx * .04, -.4); g.stroke();
+  g.save(); g.translate(-lx * .04, -.44); g.fillStyle = '#6fd8ff'; g.beginPath();
+  for (const [a, b] of [[.03, -.1], [-.06, .02], [0, .02], [-.03, .1], [.06, -.02], [0, -.02]]) g.lineTo(a, b);
+  g.fill(); g.restore();
+  // Karok, test, kijelző
+  for (const v of [-1, 1]) box(v * .37 - .045, -.06 + Math.sin(roll + v) * .03, .09, .2, .045, '#e09a00');
+  const q = g.createLinearGradient(0, -.3, 0, .28);
+  q.addColorStop(0, lit ? '#ffffff' : '#ffe45c'); q.addColorStop(1, lit ? '#ffe89a' : '#ffb800');
+  box(-.34, -.29, .68, .57, .15, '#b87400'); box(-.315, -.265, .63, .52, .13, q);
+  box(-.25, -.2, .5, .31, .1, '#0b1a5c');
+  for (const v of [-1, 1]) box(v * .1 - .045 + lx * .07, -.11 + ly * .055, .09, .13, .04, '#7fe6ff');
+  box(-.07, .16, .14, .035, .015, '#b87400');
+  g.restore();
+}
+// Az ellenséges robotok kijelzője: haragos, ferde fénycsíkok; menekülve kerek szemek és hullámos száj; elkábítva X-ek
+function visor(e, y, w, h, dx, dy, led) {
+  g.fillStyle = '#0a0d2b'; g.beginPath(); g.roundRect(-w / 2, y - h / 2, w, h, h * .38); g.fill();
+  const ox = dx * w * .09, oy = y + dy * h * .1, sep = w * .23, r = h * .2;
+  g.fillStyle = g.strokeStyle = led; g.lineWidth = .035;
+  for (const v of [-1, 1]) {
+    const x = v * sep + ox;
+    g.beginPath();
+    if (e.stun > 0) { g.moveTo(x - r, oy - r); g.lineTo(x + r, oy + r); g.moveTo(x + r, oy - r); g.lineTo(x - r, oy + r); g.stroke(); }
+    else if (e.scared) { g.arc(x, oy - h * .1, r * .8, 0, TAU); g.fill(); }
+    else { g.moveTo(x - v * w * .13, oy - h * .02); g.lineTo(x + v * w * .13, oy - h * .3); g.lineTo(x + v * w * .11, oy + h * .24); g.lineTo(x - v * w * .1, oy + h * .24); g.fill(); }
+  }
+  if (e.scared && !(e.stun > 0)) { g.lineWidth = .022; g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(ox + (i - 2) * w * .09, y + h * (i % 2 ? .22 : .33)); g.stroke(); }
+}
+function drawFoe(e, x, y) {
+  const K = KINDS[e.kind], blink = e.scared && radiant < 1.8 && Math.floor(time * 7) % 2;
+  const col = e.scared ? (blink ? '#fff3c0' : '#5a78c9') : K.col, dark = e.scared ? (blink ? '#c9a640' : '#22397d') : K.dark;
+  const led = e.scared ? '#e8f0ff' : K.led, steel = '#aab6d8', iron = '#4a5688';
+  const dx = DX[e.face], dy = DY[e.face], s = T * (e.grow < 1 ? .8 + e.grow * .34 : 1.14), run = e.stun > 0 ? 0 : time;
+  const box = (a, b, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(a, b, w, h, r); g.fill(); };
+  const dot = (a, b, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(a, b, r, 0, TAU); g.fill(); };
+  const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+  glow(x, y, T * .95, col, e.scared ? .25 : .42);
+  g.save(); g.translate(x + (e.hold > 0 ? Math.sin(time * 90) * T * .04 : 0), y); g.scale(s, s);
+  if (e.stun > 0) g.globalAlpha = .6;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (e.kind === 'walker') {
+    // Lépegető: páncélkupola hat ízelt fémlábon
+    for (const v of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const m = Math.sin(run * 16 + i * 2.1 + v) * .045, kx = v * (.35 + (i === 1 ? .04 : 0)), ky = -.17 + i * .14 + m, fx = v * (.42 + (i === 1 ? .06 : 0)), fy = .06 + i * .15 + m;
+      g.strokeStyle = steel; g.lineWidth = .055; g.beginPath(); g.moveTo(v * .18, -.06 + i * .09); g.lineTo(kx, ky); g.lineTo(fx, fy); g.stroke();
+      dot(kx, ky, .045, dark); dot(fx, fy, .03, col);
+    }
+    g.fillStyle = dark; g.beginPath(); g.arc(0, .02, .31, Math.PI, 0); g.lineTo(.25, .24); g.lineTo(-.25, .24); g.fill();
+    g.fillStyle = col; g.beginPath(); g.arc(0, .02, .275, Math.PI, 0); g.lineTo(.22, .205); g.lineTo(-.22, .205); g.fill();
+    box(-.05, -.36, .1, .09, .025, steel);
+    visor(e, .01, .44, .2, dx, dy, led);
+    for (const v of [-.12, 0, .12]) dot(v, .16, .022, dark);
+  } else if (e.kind === 'drone') {
+    // Drón: két forgó légcsavar, alul fogókar
+    const f = Math.cos(run * 34) * .19;
+    for (const v of [-1, 1]) {
+      g.strokeStyle = steel; g.lineWidth = .06; g.beginPath(); g.moveTo(v * .15, 0); g.lineTo(v * .35, -.16); g.lineTo(v * .35, -.28); g.stroke();
+      g.fillStyle = '#ffffff30'; g.beginPath(); g.ellipse(v * .35, -.31, .2, .05, 0, 0, TAU); g.fill();
+      g.strokeStyle = col; g.lineWidth = .04; g.beginPath(); g.moveTo(v * .35 - f, -.31); g.lineTo(v * .35 + f, -.31); g.stroke();
+      dot(v * .35, -.31, .035, dark);
+      g.strokeStyle = steel; g.lineWidth = .045; g.beginPath(); g.moveTo(v * .07, .26); g.lineTo(v * .15, .35); g.lineTo(v * .07, .43); g.stroke();
+    }
+    poly(dark, -.17, -.23, .17, -.23, .3, .03, .17, .29, -.17, .29, -.3, .03);
+    poly(col, -.15, -.195, .15, -.195, .26, .03, .15, .255, -.15, .255, -.26, .03);
+    visor(e, .01, .4, .2, dx, dy, led);
+    box(-.07, .16, .14, .035, .015, dark);
+  } else if (e.kind === 'crusher') {
+    // Romboló: két lánctalp, széles páncél, elöl fogópofák
+    for (const v of [-1, 1]) {
+      box(v * .33 - .115, -.27, .23, .65, .08, steel); box(v * .33 - .09, -.245, .18, .6, .06, '#2b3668');
+      for (let i = 0; i < 5; i++) box(v * .33 - .07, -.21 + ((i / 5 + run * 1.6) % 1) * .5, .14, .04, .01, '#7f8dbd');
+      const c = Math.sin(run * 7) * .035;
+      g.strokeStyle = steel; g.lineWidth = .065; g.beginPath(); g.moveTo(v * .13, -.24); g.lineTo(v * (.21 + c), -.38); g.lineTo(v * (.08 + c), -.48); g.stroke();
+      dot(v * (.21 + c), -.38, .04, dark);
+    }
+    box(-.27, -.27, .54, .59, .1, dark); box(-.24, -.24, .48, .53, .08, col);
+    visor(e, -.07, .4, .2, dx, dy, led);
+    for (let i = 0; i < 3; i++) box(-.13, .1 + i * .055, .26, .028, .012, dark);
+    for (const v of [-.19, .19]) dot(v, .235, .02, dark);
+  } else {
+    // Vadászgép: hátranyilazott fémszárnyak hajtóművekkel, orrszonda, fősugár
+    const f = Math.sin(run * 12 + x) * .05, n = .1 + Math.abs(Math.sin(run * 25)) * .1;
+    poly('#ffb02e', -.08, .27, .08, .27, 0, .3 + n); poly('#fff3b0', -.04, .27, .04, .27, 0, .28 + n * .55);
+    for (const v of [-1, 1]) {
+      poly(steel, v * .14, -.14, v * .53, .1 + f * .5, v * .53, .22 + f * .5, v * .14, .14);
+      poly(dark, v * .14, -.07, v * .47, .12 + f * .5, v * .47, .165 + f * .5, v * .14, .09);
+      poly('#ffb02e', v * .36 - .04, .24, v * .36 + .04, .24, v * .36, .26 + n * .8);
+      box(v * .36 - .06, -.08, .12, .33, .05, iron); box(v * .36 - .04, -.06, .08, .1, .03, col);
+      dot(v * .53, .1 + f * .5, .03, led);
+    }
+    box(-.02, -.44, .04, .2, .02, steel); dot(0, -.44, .035, led);
+    poly(dark, -.17, -.25, .17, -.25, .25, -.13, .22, .12, .1, .3, -.1, .3, -.22, .12, -.25, -.13);
+    poly(col, -.15, -.215, .15, -.215, .215, -.11, .19, .105, .085, .265, -.085, .265, -.19, .105, -.215, -.11);
+    visor(e, -.06, .36, .19, dx, dy, led);
+    box(-.06, .11, .12, .03, .012, dark); box(-.045, .17, .09, .03, .012, dark);
+  }
+  // Fémes csillanás a test tetején
+  box(-.13, e.kind === 'crusher' ? -.222 : e.kind === 'walker' ? -.19 : -.2, .1, .03, .015, '#ffffff80');
+  g.restore();
+  if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = time * 5 + i * TAU / 3; drawStar(x + Math.cos(a) * T * .38, y - T * .42 + Math.sin(a) * T * .12, T * .1, a, '#fff3b0'); }
+  if (e.hold > 0) { g.fillStyle = '#fff'; g.font = `900 ${T * .5}px system-ui,sans-serif`; g.textAlign = 'center'; g.fillText('!', x, y - T * .5); }
+}
+const text = (s, x, y, size, col, align = 'left', w = 800) => { g.font = `${w} ${size}px system-ui,"Segoe UI",sans-serif`; g.textAlign = align; g.fillStyle = col; g.fillText(s, x, y); };
+
+function hud() {
+  const l = Math.max(16, BX), r = W - l, small = W < 700, f = small ? 18 : 25;
+  g.textBaseline = 'alphabetic';
+  text('SCORE', l, 20, 11, '#7fa6ff'); text(score.toLocaleString('en-US'), l, 44, f, '#ffd84a');
+  text('BEST', r, 20, 11, '#7fa6ff', 'right'); text(hi.toLocaleString('en-US'), r, 44, f, '#e8f0ff', 'right');
+  text('LEVEL ' + level, W / 2, 34, small ? 18 : 24, '#e8f0ff', 'center');
+  if (muted) text('MUTED (M)', W / 2, 50, 10, '#7fa6ff', 'center');
+  const y = H - 24;
+  // Villanás töltöttsége
+  const bw = Math.min(280, W * .36), bx = W / 2 - bw / 2, full = charge >= 1;
+  // Az élet-ikonok kis ablakban összébb húzódnak, hogy ne lógjanak a csíkra
+  const shown = Math.min(lives, 6), gapX = Math.min(42, (bx - l - 10) / Math.max(3, shown)), size = Math.min(36, gapX * .92);
+  for (let i = 0; i < shown; i++) drawHero(l + gapX * (i + .42), y, size, 0, 0);
+  g.fillStyle = 'rgba(120,160,255,.18)'; g.beginPath(); g.roundRect(bx, y - 5, bw, 10, 5); g.fill();
+  if (charge > .02) { g.fillStyle = full ? (Math.sin(time * 8) > 0 ? '#fff3b0' : '#ffd21f') : '#e0a800'; g.beginPath(); g.roundRect(bx, y - 5, bw * charge, 10, 5); g.fill(); }
+  text(full ? 'FLASH READY' : 'FLASH', W / 2, y - 10, 11, full ? '#ffe27a' : '#7fa6ff', 'center');
+  if (radiant > 0) text('RADIANT ' + radiant.toFixed(1), r, y + 5, 16, '#ffe27a', 'right');
+}
+function banner(a, b, col = '#ffd84a') {
+  const y = BY + ROWS * T / 2;
+  g.fillStyle = 'rgba(3,7,32,.72)'; g.fillRect(0, y - 58, W, 104);
+  text(a, W / 2, y + 4, Math.min(46, W * .08), col, 'center', 900);
+  if (b) text(b, W / 2, y + 32, 16, '#cfe0ff', 'center', 600);
+}
+function draw() {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(board, 0, 0);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sx = x => BX + (x + .5) * T, sy = y => BY + (y + .5) * T, since = time - stateAt;
+  if (state === 'clear' && Math.floor(since * 5) % 2 === 0) { g.fillStyle = 'rgba(255,216,74,.12)'; g.fillRect(BX, BY, COLS * T, ROWS * T); }
+  // Fénykapuk a pálya két szélén
+  for (const x of [-.3, COLS - .7]) {
+    glow(sx(x), sy(PORTAL_ROW), T * .9, '#ffc21f', .35);
+    g.lineWidth = T * .07; g.strokeStyle = '#ffd84a';
+    for (let i = 0; i < 2; i++) { g.globalAlpha = 1 - i * .5; g.beginPath(); g.ellipse(sx(x), sy(PORTAL_ROW), T * (.13 + i * .09), T * (.36 + Math.sin(time * 4 + i * 2) * .04), 0, 0, TAU); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  const [hx, hy] = pos(hero), bx = hx + hero.ox, by = hy + hero.oy, alive = state !== 'dying' && state !== 'over' && state !== 'menu';
+  // Pöttyök és napvirágok
+  for (let k = 0; k < motes.length; k++) {
+    if (!motes[k]) continue;
+    const x = sx(k % COLS), y = sy(Math.floor(k / COLS));
+    if (blooms.has(k)) { drawBloom(x, y); continue; }
+    g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(x, y, T * .1, 0, TAU); g.fill();
+  }
+  if (nectar) {
+    const x = sx(nectar.x), y = sy(nectar.y) + Math.sin(time * 4) * T * .05;
+    if (nectar.l > 2.5 || Math.floor(time * 8) % 2) {
+      glow(x, y, T * .9, '#6fd8ff', .7);
+      g.fillStyle = '#6fd8ff'; g.beginPath(); g.moveTo(x, y - T * .36); g.quadraticCurveTo(x + T * .34, y + T * .05, x, y + T * .28); g.quadraticCurveTo(x - T * .34, y + T * .05, x, y - T * .36); g.fill();
+      g.fillStyle = '#eafaff'; g.beginPath(); g.ellipse(x - T * .07, y + T * .04, T * .04, T * .09, .3, 0, TAU); g.fill();
+    }
+  }
+  g.save(); g.beginPath(); g.rect(BX, 0, COLS * T, H); g.clip();
+  // A kapun áthaladó figura mindkét oldalon látszik
+  const both = (x, f) => { f(sx(x)); if (x < 0) f(sx(x + COLS)); if (x > COLS - 1) f(sx(x - COLS)); };
+  if (state !== 'clear') for (const e of foes) {
+    if (e.grow >= 1) { const [x, y] = pos(e); both(x, q => drawFoe(e, q, sy(y))); continue; }
+    // Várakozás az odúban, majd kilépés a kapun
+    const k = e.grow, home = 10.9 + e.slot * .73, x = lerp(home, 12, Math.min(1, k * 2)), y = lerp(8 + Math.sin(time * 4 + e.slot) * .08, EXIT[1], Math.max(0, k * 2 - 1));
+    drawFoe(e, sx(x), sy(y));
+  }
+  if (alive) both(bx, q => drawHero(q, sy(by), T * 1.05, hero.ang, hero.roll, state === 'clear' ? 1 + Math.sin(since * 6) * .12 : 1, radiant > 0));
+  else if (state === 'dying') drawHero(sx(bx), sy(by), T * 1.05, hero.ang + since * 9, hero.roll, Math.max(0, 1 - since * .9));
+  g.restore();
+  if (flash > 0) {
+    const r = (1 - flash) * 5.4 * T;
+    g.globalAlpha = flash; g.strokeStyle = '#fff3b0'; g.lineWidth = T * .3 * flash; g.beginPath(); g.arc(sx(bx), sy(by), r, 0, TAU); g.stroke(); g.globalAlpha = 1;
+  }
+  for (const s of sparks) { g.globalAlpha = s.l / s.m; g.fillStyle = s.col; g.beginPath(); g.arc(sx(s.x), sy(s.y), T * .055, 0, TAU); g.fill(); }
+  g.globalAlpha = 1;
+  for (const n of notes) { g.globalAlpha = Math.min(1, n.l * 2); text(n.text, sx(n.x), sy(n.y), T * .42, '#fff', 'center', 900); }
+  g.globalAlpha = 1;
+  if (state === 'menu') return;
+  hud();
+  if (state === 'ready') banner('LEVEL ' + level, 'Collect every dot');
+  if (state === 'clear') banner('MAZE CLEARED!', '');
+}
+
+// ---------- Menü ----------
+const HELP = 'Guide the little robot through the crystal maze and collect every dot while four rogue robots hunt you.';
+function showMenu(kind) {
+  $('t').textContent = kind === 'pause' ? 'Paused' : kind === 'over' ? 'Game over' : 'Boltie';
+  $('d').textContent = kind === 'over' ? `Score: ${score.toLocaleString('en-US')} · Level ${level} · Best: ${hi.toLocaleString('en-US')}` : HELP;
+  $('go').textContent = kind === 'pause' ? 'Continue' : kind === 'over' ? 'New game' : 'Start';
+  $('home').hidden = kind === 'menu';
+  $('ov').hidden = false;
+}
+function hideMenu() { $('ov').hidden = true; document.activeElement?.blur?.(); }
+function mainMenu() { level = 1; theme = THEMES[0]; makeMaze(); place(); notes = []; nectar = null; distHero = null; paintBoard(); setState('menu'); showMenu('menu'); }
+let resumeTo = null;
+function pause() {
+  if (!['play', 'ready', 'dying', 'clear'].includes(state)) return;
+  resumeTo = { state, since: time - stateAt };
+  state = 'pause'; showMenu('pause');
+}
+function resume() { if (state !== 'pause') return; state = resumeTo.state; stateAt = time - resumeTo.since; hideMenu(); }
+$('go').onclick = () => state === 'pause' ? resume() : newGame();
+$('home').onclick = mainMenu;
+
+const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) state === 'pause' ? resume() : pause(); return; }
+  if (e.code === 'KeyM') { if (!e.repeat) { muted = !muted; if (out) out.gain.value = muted ? 0 : .5; } return; }
+  if (!$('ov').hidden) {
+    // Az éppen kijelölt gombot az Enter és a Space magától megnyomja
+    if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); $('go').click(); }
+    return;
+  }
+  if (e.code in KEYS) { e.preventDefault(); if (!e.repeat || hero.want < 0) steer(KEYS[e.code]); }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) useFlash(); }
+});
+// Érintés és egér: húzás irányt ad, koppintás villant
+let touch = null;
+cv.addEventListener('pointerdown', e => { touch = { x: e.clientX, y: e.clientY, used: false }; });
+addEventListener('pointermove', e => {
+  if (!touch) return;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+  if (Math.hypot(dx, dy) < 24) return;
+  steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+  touch = { x: e.clientX, y: e.clientY, used: true };
+});
+addEventListener('pointerup', () => { if (touch && !touch.used) useFlash(); touch = null; });
+addEventListener('pointercancel', () => { touch = null; });
+addEventListener('blur', pause);
+addEventListener('resize', resize);
+
+let last = 0;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0);
+  last = now;
+  if (state !== 'pause') update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+resize();
+mainMenu();
+requestAnimationFrame(loop);
+
+/* ---------- Controller-kiosztás ---------- */
+PadControl.init({
+  menus: '#ov',
+  primary: ['#go'],
+  fourWay: true,
+  keys: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', a: 'Space', b: 'Space', x: 'Space', rt: 'Space', start: 'Escape' },
+  // Folyosón haladva a kar átlós kitérítése is fordulást kér, nem kell teljesen átbillenteni
+  frame: pad => {
+    const { x, y } = pad.l, a = Math.abs(x), b = Math.abs(y);
+    if (state !== 'play' || hero.d < 0 || Math.max(a, b) < .5) return;
+    const side = hero.d % 2 ? (b > a * .7 ? (y > 0 ? 2 : 0) : -1) : (a > b * .7 ? (x > 0 ? 1 : 3) : -1);
+    if (side >= 0) { hero.back = null; hero.want = side; if (side !== hero.padSide) hero.wantAt = time; }
+    hero.padSide = side;
+  },
+  menuKeys: { b: 'Escape' },
+  hint: 'Stick / D-pad: move · A / B / X / RT: flash · Menu (Start): pause'
+});
+</script>
+<script>
+/* Egérkurzor elrejtése controlleres játéknál: a controller bármely gombja vagy karja elrejti,
+   és csak az egér tényleges elmozdítása hozza vissza. */
+(() => {
+  const root = document.documentElement, css = document.createElement('style');
+  css.textContent = 'html[data-pad-cursor],html[data-pad-cursor] *,html[data-pad-cursor] *::before,html[data-pad-cursor] *::after{cursor:none!important}';
+  document.head.append(css);
+  let x = null, y = null, movedAt = -1000;
+  addEventListener('mousemove', e => {
+    // A böngésző álló egérnél is küldhet mousemove-ot, akár 1 képpontos kerekítési eltéréssel
+    if (!e.isTrusted) return;
+    if (x !== null && Math.hypot(e.screenX - x, e.screenY - y) < 2) return;
+    const first = x === null;
+    x = e.screenX; y = e.screenY;
+    if (first) return;
+    movedAt = performance.now();
+    root.removeAttribute('data-pad-cursor');
+  }, { capture: true, passive: true });
+  const used = p => p && p.connected && p.buttons.length > 3 &&
+    (p.buttons.some(b => b.pressed || b.value > 0.35) || p.axes.slice(0, 4).some(a => Math.abs(a) > 0.3));
+  (function poll() {
+    requestAnimationFrame(poll);
+    // Egérmozgás után fél másodpercig nem rejtjük el újra, hogy a kurzor ne villogjon
+    if (root.hasAttribute('data-pad-cursor') || performance.now() - movedAt < 500 || !document.hasFocus()) return;
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])]; } catch (_) {}
+    if (pads.some(used)) root.setAttribute('data-pad-cursor', '');
+  })();
+})();
+</script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  // Teljes képernyőn az Esc a játéké marad (szünet, menü); kilépni az F-fel vagy az Esc nyomva tartásával lehet
+  const lock = () => { if (!on) return navigator.keyboard?.lock?.(['Escape']); navigator.keyboard?.unlock?.(); };
+  Promise.resolve(change?.call(on ? d : root)).then(lock).catch(() => {});
+}, true);
+</script>
+</body></html>
