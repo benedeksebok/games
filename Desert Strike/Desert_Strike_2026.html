@@ -637,7 +637,7 @@ const pal=(h,s,l)=>[`hsl(${h},${s}%,${l+10}%)`,`hsl(${h},${s}%,${l}%)`,`hsl(${h}
 function box(x,y,w,d,h,c,z0=0){poly([P(x-w,y+d,z0),P(x+w,y+d,z0),P(x+w,y+d,z0+h),P(x-w,y+d,z0+h)],c[1]);poly([P(x+w,y-d,z0),P(x+w,y+d,z0),P(x+w,y+d,z0+h),P(x+w,y-d,z0+h)],c[2]);poly([P(x-w,y-d,z0+h),P(x+w,y-d,z0+h),P(x+w,y+d,z0+h),P(x-w,y+d,z0+h)],c[0])}
 function ln(a,b,w,c){X.strokeStyle=c;X.lineWidth=w;X.lineCap='round';X.beginPath();X.moveTo(a[0],a[1]);X.lineTo(b[0],b[1]);X.stroke()}
 function shadow(x,y,r,z=0){const s=P(x,y,z);X.fillStyle='rgba(40,15,0,.28)';X.beginPath();X.ellipse(s[0],s[1],r*1.3,r*.65,0,0,7);X.fill()}
-const cols={radar:pal(25,10,38),aa:pal(80,18,34),sam:pal(60,16,36),tank:pal(70,20,32),dead:pal(20,8,14),fuel:pal(5,70,45),ammo:pal(40,70,48),armor:pal(150,50,38)};
+const cols={radar:pal(25,10,38),aa:pal(80,18,34),sam:pal(60,16,36),tank:pal(70,20,32),dead:pal(20,8,14),fuel:pal(40,70,48),ammo:pal(5,70,45),armor:pal(150,50,38)};
 const dirs=(x,y,a,l,z)=>P(x+Math.cos(a)*l,y+Math.sin(a)*l,z);
 
 // Tetszőleges irányba forgatott hasáb: o a talppontok [előre, oldalra], z0..z1 magasság
@@ -751,7 +751,7 @@ function drawEnt(e){
 }
 function drawPk(k){
  const s=P(k.x,k.y);if(s[0]<-60||s[0]>W+60||s[1]<-160||s[1]>H+60)return;const pu=.5+.5*Math.sin(G.t*4);
- const gr=X.createLinearGradient(0,s[1],0,s[1]-110);const c=k.t=='mia'?'255,255,255':k.t=='fuel'?'255,90,70':k.t=='ammo'?'255,200,80':'90,230,170';
+ const gr=X.createLinearGradient(0,s[1],0,s[1]-110);const c=k.t=='mia'?'255,255,255':k.t=='fuel'?'255,200,80':k.t=='ammo'?'255,90,70':'90,230,170';
  gr.addColorStop(0,`rgba(${c},.45)`);gr.addColorStop(1,`rgba(${c},0)`);X.fillStyle=gr;X.fillRect(s[0]-9,s[1]-110,18,110);
  X.strokeStyle=`rgba(${c},${.4+pu*.4})`;X.lineWidth=2;X.beginPath();X.ellipse(s[0],s[1],26+pu*5,13+pu*2.5,0,0,7);X.stroke();
  // Az óceánon a katona mentőtutajon, a láda bójákon ringatózik
@@ -893,9 +893,9 @@ document.querySelectorAll('#lv .s').forEach(b=>b.onclick=()=>selectLv(+b.dataset
 PadControl.init({
   menus: '#ov',
   primary: ['#go'],
-  keys: { dleft: 'ArrowLeft', dright: 'ArrowRight', dup: 'ArrowUp', ddown: 'ArrowDown', a: 'Space', rt: 'Space', x: 'KeyZ', rb: 'KeyZ', b: 'KeyX', y: 'KeyX', lb: 'KeyX', start: 'Escape' },
+  keys: { dleft: 'ArrowLeft', dright: 'ArrowRight', dup: 'ArrowUp', ddown: 'ArrowDown', a: 'Space', rt: 'Space', x: 'KeyZ', rb: 'KeyZ', y: 'KeyX', lb: 'KeyX', start: 'Escape' },
   menuKeys: { b: 'Escape' },
-  hint: 'Stick / D-pad: move · A / RT: machine gun · X / RB: Hydra rocket · B / Y / LB: Hellfire · Menu (Start): pause'
+  hint: 'Stick / D-pad: move · A / RT: machine gun · X / RB: Hydra rocket · Y / LB: Hellfire · Menu (Start): pause'
 });
 </script>
 <script>
