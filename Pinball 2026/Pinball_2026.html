@@ -1636,5 +1636,35 @@ button.sound-btn:focus-visible {
 })();
 </script>
 
+<script>
+/* Egérkurzor elrejtése controlleres játéknál: a controller bármely gombja vagy karja elrejti,
+   és csak az egér tényleges elmozdítása hozza vissza. */
+(() => {
+  const root = document.documentElement, css = document.createElement('style');
+  css.textContent = 'html[data-pad-cursor],html[data-pad-cursor] *,html[data-pad-cursor] *::before,html[data-pad-cursor] *::after{cursor:none!important}';
+  document.head.append(css);
+  let x = null, y = null, movedAt = -1000;
+  addEventListener('mousemove', e => {
+    // A böngésző álló egérnél is küldhet mousemove-ot, akár 1 képpontos kerekítési eltéréssel
+    if (!e.isTrusted) return;
+    if (x !== null && Math.hypot(e.screenX - x, e.screenY - y) < 2) return;
+    const first = x === null;
+    x = e.screenX; y = e.screenY;
+    if (first) return;
+    movedAt = performance.now();
+    root.removeAttribute('data-pad-cursor');
+  }, { capture: true, passive: true });
+  const used = p => p && p.connected && p.buttons.length > 3 &&
+    (p.buttons.some(b => b.pressed || b.value > 0.35) || p.axes.slice(0, 4).some(a => Math.abs(a) > 0.3));
+  (function poll() {
+    requestAnimationFrame(poll);
+    // Egérmozgás után fél másodpercig nem rejtjük el újra, hogy a kurzor ne villogjon
+    if (root.hasAttribute('data-pad-cursor') || performance.now() - movedAt < 500 || !document.hasFocus()) return;
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])]; } catch (_) {}
+    if (pads.some(used)) root.setAttribute('data-pad-cursor', '');
+  })();
+})();
+</script>
 </body>
 </html>

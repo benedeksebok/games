@@ -76,7 +76,7 @@
       gap: 4px;
     }
     #pad button {
-      border: 2px solid #ffb703;
+      border: 2px solid #c90000;
       background: rgba(255, 183, 3, 0.12);
       color: #ffb703;
       border-radius: 12px;
@@ -113,6 +113,197 @@
     <button id="f">FIRE</button>
   </div>
 
+<script>
+/* ---------- Controller (Gamepad API) ----------
+   A Gamepad API nem küld eseményeket, ezért képkockánként olvassuk ki, és a gombokat a játék
+   meglévő billentyűire fordítjuk. Az egér, az érintés és a billentyűzet változatlanul működik. */
+const PadControl = (() => {
+  const NAMES = ['a','b','x','y','lb','rb','lt','rt','back','start','l3','r3','dup','ddown','dleft','dright'];
+  const DIRS = ['left','right','up','down'];
+  const DEAD = 0.22, GRACE = 400, NONE = Object.freeze({ x: 0, y: 0, m: 0 });
+  const REPEAT = Object.fromEntries(DIRS.flatMap(d => [[d, [300, 100]], ['d' + d, [300, 100]]]));
+  const api = { left: NONE, right: NONE, speed, init };
+  let cfg = null, sources = [], memory = [], prev = new Set(), blocked = new Set();
+  const held = new Map(); // kiosztás (billentyűkód vagy függvény) -> következő ismétlés ideje
+  let mode = [], since = 0, last = 0, sel = null, selIndex = 0, hint = null, seenAt = 0;
+
+  // Sugárirányú holtsáv: a kar enyhe elmozdulása is használható marad
+  function stick(x = 0, y = 0) {
+    const m = Math.hypot(x, y);
+    if (m < DEAD) return NONE;
+    const n = Math.min(1, (m - DEAD) / (0.95 - DEAD));
+    return { x: x / m * n, y: y / m * n, m: n };
+  }
+
+  function connected() {
+    try { return [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.buttons.length > 3); }
+    catch (_) { return []; }
+  }
+
+  // Egy (vagy több, összevont) controller állapota
+  function read(pads, i) {
+    const mem = memory[i] || (memory[i] = { on: {}, dir: null, cand: [] }), on = {};
+    NAMES.forEach((n, k) => {
+      const limit = mem.on[n] ? 0.2 : 0.35; // két küszöb, hogy az analóg trigger ne remegjen
+      on[n] = pads.some(p => p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > limit));
+    });
+    const best = k => pads.map(p => stick(p.axes[k], p.axes[k + 1])).reduce((a, b) => b.m > a.m ? b : a, NONE);
+    const l = best(0), r = best(2);
+    if (cfg.fourWay) {
+      // Rácsos játékok: egyszerre csak egy irány, mindig a legutóbb megnyomott
+      const cand = DIRS.filter(d => on['d' + d]), wasX = mem.stick === 'left' || mem.stick === 'right';
+      const horizontal = Math.abs(l.x) > Math.abs(l.y) * (wasX ? 0.77 : 1.3);
+      mem.stick = l.m < (mem.stick ? 0.3 : 0.45) ? null : horizontal ? (l.x < 0 ? 'left' : 'right') : (l.y < 0 ? 'up' : 'down');
+      if (mem.stick && !cand.includes(mem.stick)) cand.push(mem.stick);
+      const fresh = cand.find(d => !mem.cand.includes(d));
+      if (fresh) mem.dir = fresh; else if (!cand.includes(mem.dir)) mem.dir = cand[0] || null;
+      mem.cand = cand;
+      DIRS.forEach(d => { on[d] = mem.dir === d; });
+    } else {
+      const part = { left: -l.x, right: l.x, up: -l.y, down: l.y };
+      DIRS.forEach(d => { on[d] = on['d' + d] || (part[d] > (mem.on[d] ? 0.08 : 0.14) && part[d] > l.m * 0.38); });
+    }
+    mem.on = on;
+    return { on, l, r };
+  }
+
+  // Analóg kar esetén 0..1, minden más bemenetnél 1: a játék ezzel szorozza a mozgás sebességét
+  function speed(axis, i = 0) {
+    const s = sources[i];
+    if (!s) return 1;
+    const digital = axis === 'x' ? s.on.dleft || s.on.dright : s.on.dup || s.on.ddown;
+    return digital || !s.l[axis] ? 1 : Math.max(0.12, Math.abs(s.l[axis]));
+  }
+
+  function send(type, code, repeat = false) {
+    const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace(/^(Shift|Control)(Left|Right)$/, '$1');
+    document.dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true }));
+  }
+  const fire = (b, repeat) => typeof b === 'function' ? b() : send('keydown', b, repeat);
+  function release(b) { held.delete(b); if (typeof b === 'string') send('keyup', b); }
+
+  const visible = el => !!el && !el.hidden && !el.classList.contains('hidden') && el.getClientRects().length > 0;
+  const items = menu => [...menu.querySelectorAll('button:not([disabled])')].filter(visible);
+
+  function primary(menu) {
+    for (const q of cfg.primary || []) { const el = menu.querySelector(q); if (visible(el)) return el; }
+    return items(menu)[0] || null;
+  }
+  function select(el) {
+    if (sel === el) return;
+    sel?.classList.remove('pad-selected');
+    sel = el;
+    el?.classList.add('pad-selected');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  function navigate(menu, dir) {
+    const from = sel.getBoundingClientRect(), side = dir === 'left' || dir === 'right', sign = dir === 'left' || dir === 'up' ? -1 : 1;
+    let best = null, score = Infinity;
+    for (const el of items(menu)) {
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - from.left - from.width / 2, dy = r.top + r.height / 2 - from.top - from.height / 2;
+      const main = (side ? dx : dy) * sign, cross = Math.abs(side ? dy : dx);
+      if (el === sel || main < 5 || (side && cross > from.height)) continue;
+      if (main + cross * 0.5 < score) { score = main + cross * 0.5; best = el; }
+    }
+    if (best) select(best);
+  }
+
+  function showHint(on) {
+    if (!hint) {
+      const css = document.createElement('style');
+      css.textContent = '.pad-selected{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(0,0,0,.55)!important}' +
+        '#pad-hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;pointer-events:none;box-sizing:border-box;width:max-content;max-width:96vw;' +
+        'padding:6px 14px;border-radius:14px;background:rgba(5,10,22,.88);border:1px solid rgba(255,255,255,.3);color:#eef4ff;font:600 13px/1.4 system-ui,sans-serif;text-align:center}' +
+        '#pad-hint[hidden]{display:none}';
+      hint = document.createElement('div');
+      hint.id = 'pad-hint';
+      hint.textContent = '🎮 ' + cfg.hint;
+      if (cfg.hintTop) { hint.style.bottom = 'auto'; hint.style.top = '8px'; }
+      document.head.append(css);
+      document.body.append(hint);
+    }
+    if (hint.hidden === on) hint.hidden = !on;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const found = connected(), pads = document.hasFocus() ? found : [];
+    if (!found.length) seenAt = 0; else if (!seenAt) seenAt = now;
+    if (!pads.length) {
+      [...held.keys()].forEach(release);
+      sources = []; memory = []; mode = []; prev.clear(); blocked.clear();
+      api.left = api.right = NONE;
+      if (!found.length) { select(null); if (hint) showHint(false); }
+      return;
+    }
+
+    const menu = [...document.querySelectorAll(cfg.menus || '#pad-none')].find(visible) || null;
+    const idle = !!menu || !!cfg.idle?.();
+    const map = menu ? { a: 'Enter', start: 'Enter', ...cfg.menuKeys } : typeof cfg.keys === 'function' ? cfg.keys() : cfg.keys;
+    const perPad = !menu && Array.isArray(map);
+    sources = perPad ? map.map((_, i) => read(pads.slice(i, i + 1), i)) : [read(pads, 0)];
+    api.left = menu ? NONE : sources[0].l;
+    api.right = menu ? NONE : sources[0].r;
+    showHint(idle || (!!cfg.brief && now - seenAt < 12000));
+
+    // Módváltáskor (menü <-> játék) a még nyomva tartott gomb nem számít újnak
+    const id = [menu, menu ? null : map, idle], changed = id.some((v, i) => v !== mode[i]);
+    if (changed) {
+      mode = id; since = now;
+      [...held.keys()].forEach(release);
+      select(null);
+    }
+
+    const active = new Set(), fresh = new Set();
+    sources.forEach((s, i) => {
+      for (const n in s.on) {
+        const k = i + n, dir = DIRS.includes(n) || DIRS.includes(n.slice(1));
+        if (!s.on[n]) { blocked.delete(k); continue; }
+        if (menu ? changed || (!dir && now - since < GRACE) : !dir && (changed || (idle && now - since < GRACE))) blocked.add(k);
+        if (blocked.has(k)) continue;
+        active.add(k);
+        if (!prev.has(k)) fresh.add(k);
+      }
+    });
+    prev = active;
+
+    if (menu) {
+      const list = items(menu);
+      if (!list.includes(sel)) select(sel && !sel.isConnected && list[selIndex] || primary(menu));
+      if (sel) for (const d of DIRS) if (fresh.has('0' + d)) navigate(menu, d);
+      selIndex = list.indexOf(sel);
+      if (fresh.has('0a')) sel?.click();
+      else if (fresh.has('0start')) primary(menu)?.click();
+      else for (const n in cfg.menuKeys) if (fresh.has('0' + n)) {
+        const b = cfg.menuKeys[n];
+        fire(b, false);
+        if (typeof b === 'string') send('keyup', b);
+        break;
+      }
+      return;
+    }
+
+    if (cfg.onUse && sources.some(s => s.l.m || s.r.m || Object.values(s.on).some(Boolean))) cfg.onUse();
+    cfg.frame?.(sources[0], dt);
+
+    const want = new Map();
+    (perPad ? map : [map]).forEach((m, i) => {
+      for (const n in m) if (active.has(i + n)) want.set(m[n], idle ? null : (cfg.repeat || REPEAT)[n]);
+    });
+    for (const b of [...held.keys()]) if (!want.has(b)) release(b);
+    for (const [b, rep] of want) {
+      if (!held.has(b)) { held.set(b, rep ? now + rep[0] : Infinity); fire(b, false); }
+      else if (rep && now >= held.get(b)) { held.set(b, now + rep[1]); fire(b, true); }
+    }
+  }
+
+  function init(options) { cfg = options; requestAnimationFrame(t => { last = t; frame(t); }); }
+  return api;
+})();
+</script>
   <script>
     /**
      * WIZARD OF WOR - 2P MODERN CYBER EDITION
@@ -132,6 +323,11 @@
     const DY = [-1, 0, 1, 0];
 
     // Szörnytípusok definíciója
+    // A főmenü, a szünet és a játék vége képernyő színei: élénk sárga-borostyán alap, a 2. játékos ellenpontként cián
+    const MENU = { gold: '#ffd21f', cyan: '#35dcff', accent: '#ffbe0a', text: '#fff4c8', muted: '#d2bd85', rose: '#ff6f52' };
+
+    const PAUSE_Y = [310, 384];   // A szünet menü gombjainak középvonala
+
     const TYPES = [
       { n: 'Burwor',   col: '#00b4ff', glow: '#0077ff', sp: 1.95, cd: 3.8, pts: 100,  sides: 6, spike: 0 },
       { n: 'Garwor',   col: '#ffe600', glow: '#ffaa00', sp: 2.55, cd: 2.9, pts: 200,  sides: 4, spike: 1 },
@@ -158,7 +354,7 @@
 
     // Játék globális állapota
     const S = {
-      state: 'title',     // 'title', 'play', 'over'
+      state: 'title',     // 'title', 'play', 'pause', 'over'
       mode: 1,            // 1 = 1 Játékos, 2 = 2 Játékos
       ff: true,           // Baráti tűz (Friendly Fire): true = Be, false = Ki
       muted: false,       // Hang némítás
@@ -170,6 +366,8 @@
       msgT: 0,
       hi: 0,
       shake: 0,
+      overAt: 0,          // Mikor ért véget a játék
+      pauseIdx: 0,        // Szünet menü kiválasztott sora (0: Folytatás, 1: Főmenü)
       menuIdx: 0          // Főmenü kiválasztott sor (0: Játékmód, 1: Baráti tűz, 2: Indítás)
     };
 
@@ -299,6 +497,20 @@
       ];
     };
 
+    // Megfordulás két mező között
+    const reverse = e => {
+      [e.fc, e.tc] = [e.tc, e.fc];
+      [e.fr, e.tr] = [e.tr, e.fr];
+      e.t = 1 - e.t;
+      e.dir = (e.dir + 2) % 4;
+    };
+
+    // A megadott irányú lövés kiindulópontja: mindig a mező középvonalára igazítva, hogy ne a fal mentén repüljön
+    const laneStart = (e, d) => {
+      const [c, r] = getCell(e), [x, y] = getPos(e);
+      return d % 2 ? [x, OY + (r + 0.5) * CS] : [OX + (c + 0.5) * CS, y];
+    };
+
     const getCell = e => (e.idle || e.t < 0.5 ? [e.fc, e.fr] : [e.tc, e.tr]);
 
     function moveEntity(e, dt, pickDir, onPortal) {
@@ -369,6 +581,12 @@
      */
     const playerStartColumn = id => S.mode === 1 || id === 1 ? C - 1 : 0;
 
+    // Fegyver- és animációs állapot: lenyomott tűzgombok, lövésköz, testhelyzet (szög, járás, visszarúgás)
+    const weaponAndPose = face => ({
+      triggers: new Set(), queued: false, cool: 0,
+      ang: (face - 1) * Math.PI / 2, walk: 0, kick: 0
+    });
+
     function createPlayers() {
       players = [];
       // P1: Arany / Borostyán Worrior (1P-ben jobb, 2P-ben bal alsó sarokból indul)
@@ -388,7 +606,8 @@
         timer: 0,
         inv: 2.2,
         flash: 0,
-        held: []
+        held: [],
+        ...weaponAndPose(p1StartC === C - 1 ? 3 : 1)
       });
       players.push(p1);
 
@@ -409,7 +628,8 @@
           timer: 0,
           inv: 2.2,
           flash: 0,
-          held: []
+          held: [],
+          ...weaponAndPose(3)
         });
         players.push(p2);
       }
@@ -421,12 +641,18 @@
       pl.fc = pl.tc = startC;
       pl.fr = pl.tr = startR;
       pl.t = 0;
+      pl.turn = 0;
       pl.idle = true;
       pl.dir = startC === C - 1 ? 3 : 1;
       pl.face = pl.dir;
       pl.dead = false;
       pl.inv = 2.4;
       pl.flash = 0;
+      pl.cool = 0;
+      pl.queued = false;
+      pl.kick = 0;
+      pl.walk = 0;
+      pl.ang = (pl.face - 1) * Math.PI / 2;
       const [x, y] = getPos(pl);
       burst(x, y, pl.col, 26, 150);
       addRing(x, y, pl.col, 48);
@@ -479,7 +705,12 @@
       return e;
     }
 
+    // A végeredmény legalább ennyi ideig (ms) látszik, hogy egy utolsó lövés ne indítson azonnal új játékot
+    const RESULT_MS = 1500;
+    const resultShown = () => performance.now() - S.overAt > RESULT_MS;
+
     function startGame() {
+      if (S.state === 'over' && !resultShown()) return;
       S.wave = 1;
       S.state = 'play';
       S.shake = 0;
@@ -490,21 +721,41 @@
       playFanfare('start');
     }
 
+    // A játékos fegyvere: lövésköz (mp), egyszerre repülő lövedékek száma és sebessége (képpont/mp)
+    const FIRE_GAP = 0.32, MAX_SHOTS = 5, SHOT_SPEED = 900;
+
+    // Ha a lövedék szörnyet vagy ellenséges lövést talált el, a fegyver azonnal újra tüzelhet
+    function reload(id) {
+      const pl = players.find(p => p.id === id);
+      if (pl) pl.cool = 0;
+    }
+
     function fire(pl) {
       if (S.state !== 'play' || !pl || pl.dead || pl.out) return;
-      // Egy játékos egyszerre max 1 aktív lövedékkel rendelkezhet (klasszikus Worrior szabály)
-      if (bl.some(b => b.ownerId === pl.id)) return;
+      // A túl korán leütött lövést megjegyezzük, és amint lehet, leadjuk
+      if (pl.cool > 0) { pl.queued = true; return; }
+      pl.queued = false;
+      if (bl.filter(b => b.ownerId === pl.id).length >= MAX_SHOTS) return;
 
-      const [x, y] = getPos(pl);
       const d = pl.face;
+      const [x, y] = laneStart(pl, d);
       bl.push({
         x: x + DX[d] * 14,
         y: y + DY[d] * 14,
         d,
         ownerId: pl.id,
         col: pl.bulletCol,
-        sp: 600,
+        sp: SHOT_SPEED,
         trail: []
+      });
+      pl.cool = FIRE_GAP;
+      pl.kick = 1;
+      // Oldalra kirepülő hüvely
+      pt.push({
+        x: x + DX[d] * 8, y: y + DY[d] * 8,
+        vx: -DY[d] * 95 - DX[d] * 40 + (Math.random() - 0.5) * 40,
+        vy: DX[d] * 95 - DY[d] * 40 + (Math.random() - 0.5) * 40,
+        l: 0.35, m: 0.35, c: pl.visor, sz: 2.4
       });
       pl.flash = 0.65; // Torkolattűz + felfedi a közeli láthatatlan Garwort!
       snd(pl.id === 0 ? 880 : 980, 0.12, 'square', 0.04, -580);
@@ -608,6 +859,7 @@
       // Ellenőrizzük, maradt-e életben / játékban valaki
       if (players.every(p => p.out)) {
         S.state = 'over';
+        S.overAt = performance.now();
       }
     }
 
@@ -667,18 +919,38 @@
 
         // Azonnali irányfordítás folyosó közepén (180°-os fordulás)
         if (!pl.idle && want >= 0 && want === (pl.dir + 2) % 4) {
-          [pl.fc, pl.tc] = [pl.tc, pl.fc];
-          [pl.fr, pl.tr] = [pl.tr, pl.fr];
-          pl.t = 1 - pl.t;
-          pl.dir = want;
+          reverse(pl);
+          pl.undo = pl.turn > 0;
         }
 
-        moveEntity(pl, dt, () => want, (ox, oy, nx, ny) => {
+        if (pl.turn > 0) pl.turn -= dt;
+        moveEntity(pl, dt, () => pl.turn > 0 ? -1 : want, (ox, oy, nx, ny) => {
           burst(ox, oy, pl.col, 16, 120);
           burst(nx, ny, pl.col, 16, 120);
           addRing(nx, ny, pl.col, 35);
           snd(620, 0.16, 'sine', 0.035, 340);
         });
+
+        // Nyomva tartott tűzgombbal folyamatosan lő
+        pl.cool = Math.max(0, pl.cool - dt);
+        if (pl.cool === 0 && (pl.queued || pl.triggers.size)) fire(pl);
+
+        // Testhelyzet: lágy odafordulás, járás be- és kiúszása, a visszarúgás lecsengése
+        const turnBy = Math.atan2(Math.sin((pl.face - 1) * Math.PI / 2 - pl.ang), Math.cos((pl.face - 1) * Math.PI / 2 - pl.ang));
+        pl.ang += turnBy * Math.min(1, dt * 24);
+        pl.walk += ((pl.idle ? 0 : 1) - pl.walk) * Math.min(1, dt * 14);
+        pl.kick = Math.max(0, pl.kick - dt * 7);
+        const foot = Math.floor(pl.stepAnim / Math.PI);
+        if (!pl.idle && foot !== pl.foot) {
+          // Por a léptek nyomán
+          const [fx, fy] = getPos(pl);
+          for (let i = 0; i < 2; i++) pt.push({
+            x: fx - DX[pl.dir] * 12 + (Math.random() - 0.5) * 12, y: fy - DY[pl.dir] * 12 + (Math.random() - 0.5) * 12,
+            vx: -DX[pl.dir] * 35 + (Math.random() - 0.5) * 30, vy: -DY[pl.dir] * 35 + (Math.random() - 0.5) * 30,
+            l: 0.28, m: 0.6, c: pl.armorDark, sz: 3
+          });
+        }
+        pl.foot = foot;
 
         pl.inv = Math.max(0, pl.inv - dt);
         pl.flash = Math.max(0, pl.flash - dt);
@@ -718,8 +990,11 @@
 
           if (e.cd <= 0) {
             const d = alignedToPlayer(e);
-            if (d >= 0) {
-              bl.push({ x: ex, y: ey, d, ownerId: -1, col: '#ff6a00', sp: 300, trail: [] });
+            // Két mező között a szörny kivárja, amíg a folyosó közepére ér, és csak onnan lő
+            const [mx, my] = getPos(e);
+            const [sx, sy] = d >= 0 ? laneStart(e, d) : [mx, my];
+            if (d >= 0 && Math.hypot(sx - mx, sy - my) < 9) {
+              bl.push({ x: sx, y: sy, d, ownerId: -1, col: '#ff6a00', sp: 300, trail: [] });
               e.cd = T.cd * (0.75 + Math.random() * 0.65);
               snd(220, 0.15, 'sawtooth', 0.025, -100);
             }
@@ -801,6 +1076,8 @@
           if (b !== b2 && !b2.dead && b.ownerId !== b2.ownerId && Math.hypot(b.x - b2.x, b.y - b2.y) < 11) {
             b.dead = true;
             b2.dead = true;
+            reload(b.ownerId);
+            reload(b2.ownerId);
             burst((b.x + b2.x) / 2, (b.y + b2.y) / 2, '#ffffff', 14, 130);
             snd(500, 0.08, 'triangle', 0.03);
             break;
@@ -822,6 +1099,7 @@
               S.shake = Math.max(S.shake, e.ty === 3 ? 0.35 : 0.16);
               const shooter = players.find(p => p.id === b.ownerId);
               if (shooter) addScore(shooter, T.pts, ex, ey);
+              reload(b.ownerId);
               snd(e.ty === 3 ? 140 : 210, 0.36, 'sawtooth', 0.065, -160);
               break;
             }
@@ -880,6 +1158,8 @@
             say('THE WIZARD ESCAPED!', '', 1.4);
           }
           en = [];
+          for (const b of bl) burst(b.x, b.y, b.col, 6, 90);
+          bl = [];
           S.phase = 'next';
           S.timer = 1.8;
           S.wave++;
@@ -910,7 +1190,9 @@
     /**
      * Részletes Worrior páncélos űrhajós karakter rajzolása
      */
-    function drawWorrior(x, y, face, mainCol, visorCol, darkCol, r, stepPhase = 0, flash = 0, inv = 0, tm = 0) {
+    function drawWorrior(x, y, face, mainCol, visorCol, darkCol, r, stepPhase = 0, pose = null, inv = 0, tm = 0) {
+      const walk = pose ? pose.walk : stepPhase ? 1 : 0, kick = pose ? pose.kick : 0;
+      const swing = Math.sin(stepPhase) * walk;
       ctx.save();
       ctx.translate(x, y);
 
@@ -928,11 +1210,32 @@
         ctx.restore();
       }
 
-      ctx.rotate((face - 1) * Math.PI / 2);
+      ctx.rotate(pose ? pose.ang : (face - 1) * Math.PI / 2);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      const stride = Math.sin(stepPhase) * r * 0.22;
+      // Lövéskor az egész test hátralökődik, álló helyzetben a harcos lassan lélegzik
+      ctx.translate(-kick * r * 0.26, 0);
+      const breath = pose ? 1 + Math.sin(tm / 380) * 0.025 * (1 - walk) + Math.abs(swing) * 0.05 : 1;
+      ctx.scale(breath, breath);
+
+      const stride = swing * r * 0.5;
+
+      // Járás közben a hátirakéta lángja
+      if (pose && walk > 0.1) {
+        const len = r * (0.45 + Math.random() * 0.45) * walk;
+        glow(visorCol, 12);
+        for (const [col, k] of [[mainCol, 1], ['#ffffff', 0.5]]) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(-r * 1.05, -r * 0.26 * k);
+          ctx.lineTo(-r * 1.05 - len * k, 0);
+          ctx.lineTo(-r * 1.05, r * 0.26 * k);
+          ctx.closePath();
+          ctx.fill();
+        }
+        glow('transparent', 0);
+      }
 
       // Lépegető csizmák / lábak
       ctx.fillStyle = darkCol;
@@ -943,6 +1246,9 @@
       ctx.roundRect(-r * 0.35 - stride,  r * 0.51, r * 0.55, r * 0.34, 4);
       ctx.fill();
       ctx.stroke();
+
+      // A felsőtest a léptekkel ellentétesen billeg
+      ctx.rotate(-swing * 0.13);
 
       // Háti jetpack / energia-reaktor
       ctx.fillStyle = '#2d3540';
@@ -980,21 +1286,23 @@
       ctx.lineWidth = r * 0.36;
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.78);
-      ctx.lineTo(r * 0.64, -r * 0.34);
+      ctx.lineTo(r * (0.64 - kick * 0.2) + swing * r * 0.16, -r * 0.34);
       ctx.moveTo(0,  r * 0.78);
-      ctx.lineTo(r * 0.85,  r * 0.28);
+      ctx.lineTo(r * (0.85 - kick * 0.24),  r * 0.28);
       ctx.stroke();
 
       ctx.strokeStyle = mainCol;
       ctx.lineWidth = r * 0.22;
       ctx.beginPath();
       ctx.moveTo(0, -r * 0.78);
-      ctx.lineTo(r * 0.64, -r * 0.34);
+      ctx.lineTo(r * (0.64 - kick * 0.2) + swing * r * 0.16, -r * 0.34);
       ctx.moveTo(0,  r * 0.78);
-      ctx.lineTo(r * 0.85,  r * 0.28);
+      ctx.lineTo(r * (0.85 - kick * 0.24),  r * 0.28);
       ctx.stroke();
 
-      // Plazmafegyver
+      // Plazmafegyver: lövéskor hátracsúszik
+      ctx.save();
+      ctx.translate(-kick * r * 0.3, 0);
       ctx.fillStyle = '#1e242b';
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 1.2;
@@ -1006,14 +1314,22 @@
       // Fegyvercső energia sáv és torkolattűz
       ctx.fillStyle = visorCol;
       ctx.fillRect(r * 0.82, r * 0.24, r * 0.52, r * 0.08);
-      if (flash > 0) {
-        ctx.fillStyle = '#ffffff';
-        glow(visorCol, 22);
-        ctx.beginPath();
-        ctx.arc(r * 1.65, r * 0.28, r * 0.36 * flash, 0, Math.PI * 2);
-        ctx.fill();
+      if (kick > 0.25) {
+        const k = (kick - 0.25) / 0.75;
+        glow(visorCol, 24);
+        for (const [col, q] of [[visorCol, 1], ['#ffffff', 0.55]]) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5, len = (i % 2 ? 0.24 : i === 0 ? 1.25 : 0.62) * r * k * q;
+            ctx.lineTo(r * 1.62 + Math.cos(a) * len, r * 0.28 + Math.sin(a) * len);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
         glow('transparent', 0);
       }
+      ctx.restore();
 
       // Sisak
       ctx.fillStyle = '#f8fafc';
@@ -1256,9 +1572,27 @@
       }
 
       // Aktív játékelemek (Lövedékek, Szörnyek, Játékosok)
-      if (S.state === 'play' || S.state === 'over') {
+      if (S.state !== 'title') {
         // Plazmalövedékek fénycsóvával
         for (const b of bl) {
+          if (b.ownerId >= 0) {
+            // A játékos lövedéke: gyors, nyújtott plazmasugár
+            const from = b.trail[Math.max(0, b.trail.length - 4)] || b;
+            ctx.lineCap = 'round';
+            glow(b.col, 18);
+            for (const [col, w, a, k] of [[b.col, 7, 0.4, 1], [b.col, 4.5, 0.9, 0.6], ['#ffffff', 2.4, 1, 0.45]]) {
+              ctx.globalAlpha = a;
+              ctx.strokeStyle = col;
+              ctx.lineWidth = w;
+              ctx.beginPath();
+              ctx.moveTo(b.x + (from.x - b.x) * k, b.y + (from.y - b.y) * k);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            glow('transparent', 0);
+            continue;
+          }
           for (let i = 0; i < b.trail.length; i++) {
             const tr = b.trail[i];
             ctx.globalAlpha = ((i + 1) / b.trail.length) * 0.45;
@@ -1271,7 +1605,7 @@
           ctx.fillStyle = '#ffffff';
           glow(b.col, 20);
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.ownerId >= 0 ? 4.5 : 5.2, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, 5.2, 0, Math.PI * 2);
           ctx.fill();
           glow('transparent', 0);
         }
@@ -1287,7 +1621,7 @@
           if (pl.dead || pl.out) continue;
           const [x, y] = getPos(pl);
           ctx.globalAlpha = pl.inv > 0 && Math.floor(tm / 85) % 2 ? 0.38 : 1;
-          drawWorrior(x, y, pl.face, pl.col, pl.visor, pl.armorDark, 17, pl.stepAnim, pl.flash, pl.inv, tm);
+          drawWorrior(x, y, pl.face, pl.col, pl.visor, pl.armorDark, 17, pl.stepAnim, pl, pl.inv, tm);
           ctx.globalAlpha = 1;
         }
       }
@@ -1351,7 +1685,7 @@
         if (p1.out) {
           drawText('OUT', OX, hudBottomY + 46, 15, '#ff2d55', 'left', 10);
         } else {
-          const rem1 = Math.max(0, p1.lives - (S.state === 'play' && p1.dead ? 0 : 1));
+          const rem1 = Math.max(0, p1.lives - (S.state !== 'over' && p1.dead ? 0 : 1));
           for (let i = 0; i < rem1; i++) {
             drawWorrior(OX + 16 + i * 36, hudBottomY + 44, 0, '#ffb703', '#ffe600', '#b45309', 11);
           }
@@ -1365,7 +1699,7 @@
         if (p2.out) {
           drawText('OUT', W - OX, hudBottomY + 46, 15, '#ff2d55', 'right', 10);
         } else {
-          const rem2 = Math.max(0, p2.lives - (S.state === 'play' && p2.dead ? 0 : 1));
+          const rem2 = Math.max(0, p2.lives - (S.state !== 'over' && p2.dead ? 0 : 1));
           for (let i = 0; i < rem2; i++) {
             drawWorrior(W - OX - 16 - i * 36, hudBottomY + 44, 0, '#00f0ff', '#39ff14', '#0369a1', 11);
           }
@@ -1419,7 +1753,7 @@
       }
 
       // Radar pöttyök (Szörnyek és Játékosok)
-      if (S.state === 'play') {
+      if (S.state === 'play' || S.state === 'pause') {
         for (const e of en) {
           const [ex, ey] = getPos(e);
           const T = TYPES[e.ty];
@@ -1460,78 +1794,81 @@
       if (S.state !== 'play') {
         ctx.fillStyle = 'rgba(4, 1, 14, 0.86)';
         ctx.fillRect(0, 0, W, H_CANVAS);
+        // A háttér labirintus színeit egységes, meleg sötét árnyalatba vonja
+        ctx.fillStyle = 'rgba(34, 20, 6, 0.74)';
+        ctx.fillRect(0, 0, W, H_CANVAS);
         const blink = Math.floor(tm / 520) % 2;
 
         if (S.state === 'title') {
-          drawText('WIZARD OF WOR', W / 2, 118, 66, '#00f0ff', 'center', 26);
-          drawText('2P CYBER ARENA EDITION', W / 2, 160, 20, '#ff2bd6', 'center', 14);
+          drawText('WIZARD OF WOR', W / 2, 118, 66, '#ff0a00', 'center', 26);
+          drawText('2P CYBER ARENA EDITION', W / 2, 160, 20, MENU.text, 'center', 8);
 
           // Kétjátékos irányítási kártyák
           // P1 Kártya (Bal)
-          ctx.fillStyle = 'rgba(255, 183, 3, 0.08)';
-          ctx.strokeStyle = '#ffb703';
+          ctx.fillStyle = 'rgba(255, 210, 31, 0.12)';
+          ctx.strokeStyle = MENU.gold;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.roundRect(110, 195, 405, 155, 14);
           ctx.fill();
           ctx.stroke();
-          drawWorrior(165, 248, 1, '#ffb703', '#ffe600', '#b45309', 20, tm / 180, 0, 0, tm);
-          drawText('PLAYER 1 (GOLD)', 215, 236, 17, '#ffb703', 'left', 10);
-          drawText('MOVE:  W  A  S  D', 215, 268, 14, '#e8f6ff', 'left', 4);
-          drawText('FIRE:   F  /  TAB  /  LEFT SHIFT', 215, 296, 13, '#ffe600', 'left', 6);
-          drawText('START: BOTTOM LEFT BASE', 215, 326, 12, '#94a3b8', 'left', 0);
+          drawWorrior(165, 248, 1, MENU.gold, '#fff6b0', '#b06a00', 20, tm / 180, null, 0, tm);
+          drawText('PLAYER 1 (GOLD)', 215, 236, 17, MENU.gold, 'left', 10);
+          drawText('MOVE:  W  A  S  D  (TAP: TURN)', 215, 268, 14, MENU.text, 'left', 4);
+          drawText('FIRE:   Q  /  TAB  (HOLD: RAPID)', 215, 296, 13, MENU.gold, 'left', 4);
+          drawText(S.mode === 1 ? 'START: BOTTOM RIGHT BASE' : 'START: BOTTOM LEFT BASE', 215, 326, 12, MENU.muted, 'left', 0);
 
           // P2 Kártya (Jobb)
-          ctx.fillStyle = 'rgba(0, 240, 255, 0.08)';
-          ctx.strokeStyle = '#00f0ff';
+          ctx.fillStyle = 'rgba(53, 220, 255, 0.1)';
+          ctx.strokeStyle = MENU.cyan;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.roundRect(565, 195, 405, 155, 14);
           ctx.fill();
           ctx.stroke();
-          drawText('PLAYER 2 (CYAN)', 600, 236, 17, '#00f0ff', 'left', 10);
-          drawText('MOVE:  ARROW KEYS', 600, 268, 14, '#e8f6ff', 'left', 4);
-          drawText('FIRE:   ENTER  /  SPACE  /  RIGHT CTRL', 600, 296, 11, '#39ff14', 'left', 6);
-          drawText('START: BOTTOM RIGHT BASE', 600, 326, 12, '#94a3b8', 'left', 0);
-          drawWorrior(915, 248, 3, '#00f0ff', '#39ff14', '#0369a1', 20, tm / 180, 0, 0, tm);
+          drawText('PLAYER 2 (CYAN)', 600, 236, 17, MENU.cyan, 'left', 10);
+          drawText('MOVE:  ARROW KEYS  (TAP: TURN)', 600, 268, 14, MENU.text, 'left', 4);
+          drawText('FIRE:   ENTER  /  SPACE  /  NUM 0  (HOLD: RAPID)', 600, 296, 11, MENU.cyan, 'left', 4);
+          drawText('START: BOTTOM RIGHT BASE', 600, 326, 12, MENU.muted, 'left', 0);
+          drawWorrior(915, 248, 3, MENU.cyan, '#d8fbff', '#0f7fa8', 20, tm / 180, null, 0, tm);
 
           // Interaktív Beállítások a főmenüben (1-es, 2-es gomb vagy kattintás)
           const optY = 398;
           // Mód választó gomb
-          ctx.fillStyle = S.menuIdx === 0 ? 'rgba(0, 240, 255, 0.2)' : 'rgba(255,255,255,0.05)';
-          ctx.strokeStyle = S.menuIdx === 0 ? '#00f0ff' : '#475569';
+          ctx.fillStyle = S.menuIdx === 0 ? 'rgba(255, 196, 16, 0.28)' : 'rgba(255,255,255,0.05)';
+          ctx.strokeStyle = S.menuIdx === 0 ? MENU.accent : '#80652e';
           ctx.beginPath();
           ctx.roundRect(210, optY - 26, 310, 42, 10);
           ctx.fill();
           ctx.stroke();
           drawText(
             `[1] MODE: ${S.mode === 2 ? '2 PLAYERS (2P)' : '1 PLAYER (1P)'}`,
-            365, optY, 15, S.mode === 2 ? '#00f0ff' : '#ffb703', 'center', 8
+            365, optY, 15, MENU.text, 'center', 4
           );
 
           // Baráti tűz kapcsoló gomb
-          ctx.fillStyle = S.menuIdx === 1 ? 'rgba(255, 43, 214, 0.2)' : 'rgba(255,255,255,0.05)';
-          ctx.strokeStyle = S.menuIdx === 1 ? '#ff2bd6' : '#475569';
+          ctx.fillStyle = S.menuIdx === 1 ? 'rgba(255, 196, 16, 0.28)' : 'rgba(255,255,255,0.05)';
+          ctx.strokeStyle = S.menuIdx === 1 ? MENU.accent : '#80652e';
           ctx.beginPath();
           ctx.roundRect(560, optY - 26, 310, 42, 10);
           ctx.fill();
           ctx.stroke();
           drawText(
             `[2] FRIENDLY FIRE: ${S.ff ? 'ON (PvP)' : 'OFF (CO-OP)'}`,
-            715, optY, 15, S.ff ? '#ff2d55' : '#39ff14', 'center', 8
+            715, optY, 15, MENU.text, 'center', 4
           );
 
           // Szörny pontértékek
           drawText(
             'BURWOR 100   ·   GARWOR 200 (INVISIBLE)   ·   THORWOR 1000   ·   WIZARD 2500',
-            W / 2, 466, 13, '#ffe600', 'center', 8
+            W / 2, 466, 13, MENU.text, 'center', 4
           );
 
           // Indítás gomb / felhívás
-          ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
-          ctx.strokeStyle = '#39ff14';
+          ctx.fillStyle = 'rgba(255, 196, 16, 0.34)';
+          ctx.strokeStyle = MENU.accent;
           ctx.lineWidth = 2.5;
-          glow('#39ff14', 16);
+          glow(MENU.accent, 14);
           ctx.beginPath();
           ctx.roundRect(W / 2 - 220, 505, 440, 56, 14);
           ctx.fill();
@@ -1539,34 +1876,49 @@
           glow('transparent', 0);
 
           if (blink) {
-            drawText('ENTER / SPACE — START GAME', W / 2, 540, 19, '#39ff14', 'center', 14);
+            drawText('ENTER / SPACE — START GAME', W / 2, 540, 19, '#ffffff', 'center', 10);
           }
 
-          drawText('TIP: PRESS 1 OR 2, OR CLICK, TO CHANGE MODES  ·  [M] MUTE', W / 2, 610, 12, '#94a3b8', 'center', 0);
+          drawText('TIP: PRESS 1 OR 2, OR CLICK, TO CHANGE MODES  ·  [M] MUTE  ·  [ESC] PAUSE IN GAME', W / 2, 610, 12, MENU.muted, 'center', 0);
+
+        } else if (S.state === 'pause') {
+          drawText('PAUSED', W / 2, 215, 60, MENU.accent, 'center', 22);
+          ['RESUME', 'MAIN MENU'].forEach((label, i) => {
+            const on = S.pauseIdx === i;
+            ctx.fillStyle = on ? 'rgba(255, 196, 16, 0.28)' : 'rgba(255, 255, 255, 0.05)';
+            ctx.strokeStyle = on ? MENU.accent : '#80652e';
+            ctx.lineWidth = on ? 2.5 : 1.5;
+            ctx.beginPath();
+            ctx.roundRect(W / 2 - 190, PAUSE_Y[i] - 28, 380, 56, 14);
+            ctx.fill();
+            ctx.stroke();
+            drawText(label, W / 2, PAUSE_Y[i] + 7, 19, on ? '#ffffff' : MENU.text, 'center', on ? 10 : 0);
+          });
+          drawText('ARROWS: SELECT  ·  ENTER: OK  ·  ESC: RESUME  ·  [M] MUTE', W / 2, 480, 12, MENU.muted, 'center', 0);
 
         } else if (S.state === 'over') {
-          drawText('GAME OVER', W / 2, 175, 64, '#ff2d55', 'center', 24);
-          drawText(`ROUND REACHED: ${S.wave}`, W / 2, 230, 22, '#ffe600', 'center', 12);
+          drawText('GAME OVER', W / 2, 175, 64, MENU.rose, 'center', 22);
+          drawText(`ROUND REACHED: ${S.wave}`, W / 2, 230, 22, MENU.text, 'center', 6);
 
           // Végeredmény kártyák
           if (p1) {
-            drawText(`PLAYER 1 SCORE:  ${p1.score}`, W / 2, 300, 26, '#ffb703', 'center', 14);
+            drawText(`PLAYER 1 SCORE:  ${p1.score}`, W / 2, 300, 26, MENU.gold, 'center', 14);
           }
           if (S.mode === 2 && p2) {
-            drawText(`PLAYER 2 SCORE:  ${p2.score}`, W / 2, 350, 26, '#00f0ff', 'center', 14);
+            drawText(`PLAYER 2 SCORE:  ${p2.score}`, W / 2, 350, 26, MENU.cyan, 'center', 14);
 
             // Győztes kiemelése
             let resTxt = 'THE WARRIORS ARE TIED!';
-            let resCol = '#e8f6ff';
-            if (p1.score > p2.score) { resTxt = 'PLAYER 1 (GOLD) WINS!'; resCol = '#ffb703'; }
-            else if (p2.score > p1.score) { resTxt = 'PLAYER 2 (CYAN) WINS!'; resCol = '#00f0ff'; }
+            let resCol = MENU.text;
+            if (p1.score > p2.score) { resTxt = 'PLAYER 1 (GOLD) WINS!'; resCol = MENU.gold; }
+            else if (p2.score > p1.score) { resTxt = 'PLAYER 2 (CYAN) WINS!'; resCol = MENU.cyan; }
             drawText(resTxt, W / 2, 412, 24, resCol, 'center', 16);
           }
 
-          drawText(`HIGH SCORE: ${S.hi}`, W / 2, 468, 18, '#c77dff', 'center', 10);
+          drawText(`HIGH SCORE: ${S.hi}`, W / 2, 468, 18, MENU.accent, 'center', 10);
 
-          if (blink) {
-            drawText('PRESS ENTER FOR A NEW GAME  ·  [ESC] MAIN MENU', W / 2, 545, 19, '#39ff14', 'center', 14);
+          if (blink && resultShown()) {
+            drawText('PRESS ENTER FOR A NEW GAME  ·  [ESC] MAIN MENU', W / 2, 545, 19, '#ffffff', 'center', 10);
           }
         }
       }
@@ -1577,7 +1929,9 @@
     function loop(t) {
       const dt = Math.min(0.05, (t - t0) / 1000 || 0);
       t0 = t;
-      update(dt);
+      // Akadozó gépen több kisebb lépésben számolunk, hogy a gyors lövedékek ne ugorják át egymást
+      const n = Math.max(1, Math.ceil(dt * 60 - 0.2));
+      for (let i = 0; i < n; i++) update(dt / n);
       draw(t);
       requestAnimationFrame(loop);
     }
@@ -1588,9 +1942,19 @@
     const P1_DIRS = { KeyW: 0, KeyD: 1, KeyS: 2, KeyA: 3 };
     const P2_DIRS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
 
+    // Fordulás egy helyben: ha az irány eddig nem volt lenyomva, a rövid koppintás csak elfordítja a harcost,
+    // a TURN_TIME-nál (másodperc) tovább nyomva tartott gomb indítja el. Folyamatos mozgás közben nincs késleltetés.
+    const TURN_TIME = 0.12;
+
     const pressDir = (pl, d) => {
       if (!pl) return;
       const idx = pl.held.indexOf(d);
+      if (idx < 0) {
+        const turning = d !== pl.face && (!pl.held.length || pl.turn > 0);
+        pl.turn = turning ? TURN_TIME : 0;
+        pl.undo = false;
+        if (!pl.dead) pl.face = d;
+      }
       if (idx >= 0) pl.held.splice(idx, 1);
       pl.held.push(d);
     };
@@ -1598,19 +1962,75 @@
     const releaseDir = (pl, d) => {
       if (!pl) return;
       pl.held = pl.held.filter(x => x !== d);
+      if (pl.held.length) return;
+      // Menet közbeni rövid ellenirányú koppintás: a harcos visszafordul, de az eredeti mezőn áll meg
+      if (pl.undo && pl.turn > 0 && !pl.idle) reverse(pl);
+      pl.turn = 0;
+      pl.undo = false;
     };
+
+    const pullTrigger = (pl, code) => {
+      if (!pl) return;
+      pl.triggers.add(code);
+      fire(pl);
+    };
+
+    // Minden lenyomott irány és tűzgomb elengedése (szünetkor és ablakváltáskor, hogy a harcos ne induljon el magától)
+    const letGo = () => {
+      for (const pl of players) {
+        pl.triggers.clear();
+        pl.queued = false;
+        pl.held = [];
+        pl.turn = 0;
+        pl.undo = false;
+      }
+    };
+    addEventListener('blur', letGo);
+
+    function pauseGame() {
+      letGo();
+      S.pauseIdx = 0;
+      S.state = 'pause';
+      snd(330, 0.12, 'sine', 0.04, -120);
+    }
+
+    // Szünet menü: 0 = folytatás, 1 = kilépés a főmenübe
+    function closePause(idx) {
+      S.state = idx === 1 ? 'title' : 'play';
+      snd(idx === 1 ? 260 : 520, 0.1, 'sine', 0.04);
+    }
 
     addEventListener('keydown', e => {
       const code = e.code;
 
       // Hang némítás (M)
       if (code === 'KeyM') {
-        S.muted = !S.muted;
+        if (!e.repeat) S.muted = !S.muted;
+        return;
+      }
+
+      // Szünet: Esc nyitja és zárja
+      if (code === 'Escape' && (S.state === 'play' || S.state === 'pause')) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (S.state === 'play') pauseGame();
+        else closePause(0);
+        return;
+      }
+      if (S.state === 'pause') {
+        if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(code)) {
+          e.preventDefault();
+          if (!e.repeat) S.pauseIdx = 1 - S.pauseIdx;
+        } else if (code === 'Enter' || code === 'Space') {
+          e.preventDefault();
+          if (!e.repeat) closePause(S.pauseIdx);
+        }
         return;
       }
 
       // Főmenü navigáció és gyorsgombok
       if (S.state === 'title') {
+        if (e.repeat && !code.startsWith('Arrow')) return;
         if (code === 'Digit1' || code === 'Numpad1') {
           S.mode = S.mode === 2 ? 1 : 2;
           snd(520, 0.08, 'sine', 0.04);
@@ -1637,7 +2057,7 @@
           e.preventDefault();
           if (!e.repeat) startGame();
         } else if (code === 'Escape') {
-          S.state = 'title';
+          if (resultShown()) S.state = 'title';
         }
         return;
       }
@@ -1649,10 +2069,10 @@
           e.preventDefault();
           pressDir(players[0], P1_DIRS[code]);
         }
-        // 1. Játékos lövés (F, Tab, Bal Shift, Q)
-        else if (code === 'KeyF' || code === 'Tab' || code === 'ShiftLeft' || code === 'KeyQ') {
+        // 1. Játékos lövés (Q, Tab)
+        else if (code === 'KeyQ' || code === 'Tab') {
           e.preventDefault();
-          if (!e.repeat) fire(players[0]);
+          if (!e.repeat) pullTrigger(players[0], code);
         }
 
         // 2. Játékos mozgás (Nyilak) - 1P módban a nyilak is irányítják az 1. játékost a kényelemért!
@@ -1661,18 +2081,17 @@
           const targetPl = S.mode === 2 ? players[1] : players[0];
           pressDir(targetPl, P2_DIRS[code]);
         }
-        // 2. Játékos lövés (Enter, Space, Jobb Ctrl, Num0, Slash)
+        // 2. Játékos lövés (Enter, Space, Num0, Slash) - Ctrl nem lehet, mert a Ctrl+W bezárná a lapot
         else if (
           code === 'Enter' ||
           code === 'Space' ||
-          code === 'ControlRight' ||
           code === 'Numpad0' ||
           code === 'Slash'
         ) {
           e.preventDefault();
           if (!e.repeat) {
             const targetPl = S.mode === 2 ? players[1] : players[0];
-            fire(targetPl);
+            pullTrigger(targetPl, code);
           }
         }
       }
@@ -1680,6 +2099,7 @@
 
     addEventListener('keyup', e => {
       const code = e.code;
+      for (const pl of players) pl.triggers.delete(code);
       if (code in P1_DIRS) releaseDir(players[0], P1_DIRS[code]);
       if (code in P2_DIRS) {
         const targetPl = S.mode === 2 ? players[1] : players[0];
@@ -1712,6 +2132,8 @@
         startGame();
       } else if (S.state === 'over') {
         startGame();
+      } else if (S.state === 'pause' && Math.abs(x - W / 2) <= 190) {
+        for (const i of [0, 1]) if (Math.abs(y - PAUSE_Y[i]) <= 28) closePause(i);
       }
     });
 
@@ -1729,13 +2151,140 @@
 
     document.getElementById('f').addEventListener('pointerdown', e => {
       e.preventDefault();
-      if (S.state !== 'play') startGame();
-      else fire(players[0]);
+      if (S.state === 'pause') closePause(0);
+      else if (S.state !== 'play') startGame();
+      else pullTrigger(players[0], 'touch');
     });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+      document.getElementById('f').addEventListener(ev, () => players[0]?.triggers.delete('touch'))
+    );
 
     // Kezdeti háttér-labirintus generálása és indítás
     genMaze();
     requestAnimationFrame(loop);
+
+/* ---------- Controller-kiosztás ---------- */
+// 1. controller = 1. játékos, 2. controller = 2. játékos (1P módban mindkettő az 1. játékost irányítja)
+const PAD_TITLE = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', a: 'Enter', start: 'Enter', x: 'Digit1', y: 'Digit2', back: 'KeyM' };
+const PAD_OVER = { a: 'Enter', start: 'Enter', b: 'Escape', back: 'KeyM' };
+const PAD_PAUSE = { up: 'ArrowUp', down: 'ArrowDown', a: 'Enter', b: 'Escape', start: 'Escape', back: 'KeyM' };
+const PAD_PLAY = [
+  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', a: 'KeyQ', b: 'KeyQ', x: 'KeyQ', rt: 'KeyQ', rb: 'KeyQ', back: 'KeyM', start: 'Escape' },
+  { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', a: 'Enter', b: 'Enter', x: 'Enter', rt: 'Enter', rb: 'Enter', back: 'KeyM', start: 'Escape' }
+];
+PadControl.init({
+  fourWay: true,
+  keys: () => S.state === 'title' ? PAD_TITLE : S.state === 'over' ? PAD_OVER : S.state === 'pause' ? PAD_PAUSE : PAD_PLAY,
+  idle: () => S.state !== 'play',
+  hint: 'Stick / D-pad: move, tap: turn · A / B / X / RT: fire · Start: start / pause · Menu: X players, Y friendly fire · Game over: B main menu · 2nd controller: player 2'
+});
   </script>
+<script>
+/* Egérkurzor elrejtése controlleres játéknál: a controller bármely gombja vagy karja elrejti,
+   és csak az egér tényleges elmozdítása hozza vissza. */
+(() => {
+  const root = document.documentElement, css = document.createElement('style');
+  css.textContent = 'html[data-pad-cursor],html[data-pad-cursor] *,html[data-pad-cursor] *::before,html[data-pad-cursor] *::after{cursor:none!important}';
+  document.head.append(css);
+  let x = null, y = null, movedAt = -1000;
+  addEventListener('mousemove', e => {
+    // A böngésző álló egérnél is küldhet mousemove-ot, akár 1 képpontos kerekítési eltéréssel
+    if (!e.isTrusted) return;
+    if (x !== null && Math.hypot(e.screenX - x, e.screenY - y) < 2) return;
+    const first = x === null;
+    x = e.screenX; y = e.screenY;
+    if (first) return;
+    movedAt = performance.now();
+    root.removeAttribute('data-pad-cursor');
+  }, { capture: true, passive: true });
+  const used = p => p && p.connected && p.buttons.length > 3 &&
+    (p.buttons.some(b => b.pressed || b.value > 0.35) || p.axes.slice(0, 4).some(a => Math.abs(a) > 0.3));
+  (function poll() {
+    requestAnimationFrame(poll);
+    // Egérmozgás után fél másodpercig nem rejtjük el újra, hogy a kurzor ne villogjon
+    if (root.hasAttribute('data-pad-cursor') || performance.now() - movedAt < 500 || !document.hasFocus()) return;
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])]; } catch (_) {}
+    if (pads.some(used)) root.setAttribute('data-pad-cursor', '');
+  })();
+})();
+</script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  // Teljes képernyőn az Esc a játéké marad (szünet, menü); kilépni az F-fel vagy az Esc nyomva tartásával lehet
+  const lock = () => { if (!on) return navigator.keyboard?.lock?.(['Escape']); navigator.keyboard?.unlock?.(); };
+  Promise.resolve(change?.call(on ? d : root)).then(lock).catch(() => {});
+}, true);
+</script>
+<style>
+/* Teljes képernyőn (html.full) a játék kitölti a rendelkezésre álló helyet */
+@media not all and (pointer: coarse) {
+  html.full #wrap { width: min(100vw, calc(100vh * 1080 / 700)); border: 0; border-radius: 0; }
+}
+</style>
+<script>
+/* Teljes képernyős méretezés: a játéktér a lehető legnagyobb lesz, a vászon felbontása pedig együtt nő vele,
+   hogy a kép éles maradjon. Ablakos nézetben minden az eredeti méretére áll vissza. */
+(() => {
+  const cfg = { sharp: ['#c'] };
+  const d = document, root = d.documentElement, $ = s => d.querySelector(s);
+
+  // A vászon felbontásának növelése; a rajzoló kód továbbra is az eredeti koordinátákkal dolgozik
+  const sharpen = (cfg.sharp || []).map(sel => {
+    const cv = $(sel), c = cv.getContext('2d'), W = cv.width, H = cv.height, base = c.getTransform();
+    let q = 1;
+    // Az árnyékot a canvas nem méretezi a transzformációval, ezért külön szorozzuk
+    for (const k of ['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']) {
+      const p = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
+      Object.defineProperty(c, k, { get: () => p.get.call(c) / q, set: v => p.set.call(c, v * q) });
+    }
+    const KEEP = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline', 'globalAlpha', 'imageSmoothingEnabled'];
+    return on => {
+      const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      const next = on ? Math.max(1, Math.min(2, Math.min(r.width / W, r.height / H) * dpr)) : 1;
+      if (Math.abs(next - q) < .01) return;
+      const state = KEEP.map(k => c[k]), old = d.createElement('canvas');
+      old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
+      q = next;
+      cv.width = Math.round(W * q); cv.height = Math.round(H * q);
+      c.drawImage(old, 0, 0, cv.width, cv.height);
+      c.setTransform(new DOMMatrix([q, 0, 0, q, 0, 0]).multiply(base));
+      KEEP.forEach((k, i) => { c[k] = state[i]; });
+    };
+  });
+
+  const fit = () => {
+    const on = !!(d.fullscreenElement || d.webkitFullscreenElement);
+    root.classList.toggle('full', on);
+    root.style.removeProperty('--fw');
+    if (cfg.zoom) {
+      const box = $(cfg.zoom);
+      box.style.zoom = '';
+      if (on) box.style.zoom = Math.max(1, Math.min((innerWidth - cfg.padX) / box.offsetWidth, (innerHeight - cfg.padY) / box.offsetHeight));
+    }
+    // A vászon szélessége: a felette és alatta lévő elemek után maradó magasságból (a sortörések miatt többször számolva)
+    if (cfg.canvas && on) for (let i = 0; i < 3; i++) {
+      const cv = $(cfg.canvas), r = cv.getBoundingClientRect();
+      const kids = [...$(cfg.box).children].filter(e => e.offsetHeight && !/fixed|absolute/.test(getComputedStyle(e).position)).map(e => e.getBoundingClientRect());
+      const rest = Math.max(...kids.map(k => k.bottom)) - Math.min(...kids.map(k => k.top)) - r.height + cfg.padY;
+      root.style.setProperty('--fw', Math.floor(Math.min(innerWidth - cfg.padX, (innerHeight - rest) * r.width / r.height)) + 'px');
+    }
+    sharpen.forEach(f => f(on));
+  };
+  // A második jelzés a játék saját méretfigyelőjének szól, amikor az új elrendezés már érvényes
+  const change = () => { fit(); dispatchEvent(new Event('resize')); };
+  addEventListener('resize', fit);
+  d.addEventListener('fullscreenchange', change);
+  d.addEventListener('webkitfullscreenchange', change);
+})();
+</script>
 </body>
 </html>

@@ -9,20 +9,211 @@
 html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;font-family:Oswald,system-ui,sans-serif;color:var(--ink)}
 canvas{display:block;width:100%;height:100%}
 #ov{position:fixed;inset:0;display:flex;align-items:flex-end;padding:6vmin;background:linear-gradient(100deg,rgba(20,10,6,.88),rgba(20,10,6,.2) 70%)}
-.card{max-width:460px}
+.card{max-width:600px}
 h1{font-size:clamp(40px,8vw,84px);line-height:.95;margin:0 0 14px;font-weight:700;letter-spacing:.01em}
 p{margin:0 0 12px;font-size:18px;line-height:1.4;font-family:system-ui,sans-serif;font-weight:400}
 .k{font-family:system-ui,sans-serif;font-size:14px;line-height:1.7;opacity:.85;margin-bottom:20px}
 kbd{background:rgba(255,255,255,.12);border-radius:4px;padding:1px 6px}
 button{font:700 20px Oswald,sans-serif;background:var(--amb);color:#2a1408;border:0;padding:12px 34px;border-radius:6px;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#lv{display:flex;gap:8px;margin-bottom:14px}.s{font-size:16px;padding:8px 18px;background:rgba(255,255,255,.12);color:var(--ink)}.s.on{background:var(--amb);color:#2a1408}
+#lv{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.s{font-size:16px;padding:8px 15px;background:rgba(255,255,255,.12);color:var(--ink)}#again{font-size:20px;padding:12px 24px;margin-left:8px}[hidden]{display:none!important}.s.on{background:var(--amb);color:#2a1408}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="ov"><div class="card"><h1 id="t">Desert Strike</h1>
 <p id="d">Destroy all four radar stations and pick up the three missing soldiers before you run out of fuel.</p>
-<div class="k"><kbd>WASD</kbd>/<kbd>arrows</kbd> move · <kbd>Space</kbd> machine gun · <kbd>Z</kbd> Hydra rocket · <kbd>X</kbd> Hellfire (homing)<br>Mouse: hold the <kbd>right button</kbd> and drag to steer the helicopter (the farther you drag, the faster it flies), <kbd>left button</kbd> fire · <kbd>Enter</kbd> start · <kbd>1</kbd>–<kbd>3</kbd> choose level<br>Fly over crates and soldiers to pick them up.</div>
-<div id="lv"><button class="s" data-l="0">Desert</button><button class="s" data-l="1">Jungle</button><button class="s" data-l="2">Snowfield</button></div><button id="go">Start</button></div></div>
+<div class="k"><kbd>WASD</kbd>/<kbd>arrows</kbd> move · <kbd>Space</kbd> machine gun · <kbd>Z</kbd> Hydra rocket · <kbd>X</kbd> Hellfire (homing)<br>Mouse: hold the <kbd>right button</kbd> and drag to steer the helicopter (the farther you drag, the faster it flies), <kbd>left button</kbd> fire · <kbd>Enter</kbd> start · <kbd>Esc</kbd> pause · <kbd>F</kbd> full screen · <kbd>1</kbd>–<kbd>7</kbd> choose level<br>Fly over crates and soldiers to pick them up. Cliffs and buildings block your way, but also enemy fire. Buildings can be destroyed, and some hide supplies.</div>
+<div id="lv"><button class="s" data-l="0">Desert</button><button class="s" data-l="1">Jungle</button><button class="s" data-l="2">Snowfield</button><button class="s" data-l="3">Canyon</button><button class="s" data-l="4">City</button><button class="s" data-l="5">Islands</button><button class="s" data-l="6">River</button></div><button id="go">Start</button> <button id="again" class="s" hidden>Restart level</button></div></div>
+<script>
+/* ---------- Controller (Gamepad API) ----------
+   A Gamepad API nem küld eseményeket, ezért képkockánként olvassuk ki, és a gombokat a játék
+   meglévő billentyűire fordítjuk. Az egér, az érintés és a billentyűzet változatlanul működik. */
+const PadControl = (() => {
+  const NAMES = ['a','b','x','y','lb','rb','lt','rt','back','start','l3','r3','dup','ddown','dleft','dright'];
+  const DIRS = ['left','right','up','down'];
+  const DEAD = 0.22, GRACE = 400, NONE = Object.freeze({ x: 0, y: 0, m: 0 });
+  const REPEAT = Object.fromEntries(DIRS.flatMap(d => [[d, [300, 100]], ['d' + d, [300, 100]]]));
+  const api = { left: NONE, right: NONE, speed, init };
+  let cfg = null, sources = [], memory = [], prev = new Set(), blocked = new Set();
+  const held = new Map(); // kiosztás (billentyűkód vagy függvény) -> következő ismétlés ideje
+  let mode = [], since = 0, last = 0, sel = null, selIndex = 0, hint = null, seenAt = 0;
+
+  // Sugárirányú holtsáv: a kar enyhe elmozdulása is használható marad
+  function stick(x = 0, y = 0) {
+    const m = Math.hypot(x, y);
+    if (m < DEAD) return NONE;
+    const n = Math.min(1, (m - DEAD) / (0.95 - DEAD));
+    return { x: x / m * n, y: y / m * n, m: n };
+  }
+
+  function connected() {
+    try { return [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.buttons.length > 3); }
+    catch (_) { return []; }
+  }
+
+  // Egy (vagy több, összevont) controller állapota
+  function read(pads, i) {
+    const mem = memory[i] || (memory[i] = { on: {}, dir: null, cand: [] }), on = {};
+    NAMES.forEach((n, k) => {
+      const limit = mem.on[n] ? 0.2 : 0.35; // két küszöb, hogy az analóg trigger ne remegjen
+      on[n] = pads.some(p => p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > limit));
+    });
+    const best = k => pads.map(p => stick(p.axes[k], p.axes[k + 1])).reduce((a, b) => b.m > a.m ? b : a, NONE);
+    const l = best(0), r = best(2);
+    if (cfg.fourWay) {
+      // Rácsos játékok: egyszerre csak egy irány, mindig a legutóbb megnyomott
+      const cand = DIRS.filter(d => on['d' + d]), wasX = mem.stick === 'left' || mem.stick === 'right';
+      const horizontal = Math.abs(l.x) > Math.abs(l.y) * (wasX ? 0.77 : 1.3);
+      mem.stick = l.m < (mem.stick ? 0.3 : 0.45) ? null : horizontal ? (l.x < 0 ? 'left' : 'right') : (l.y < 0 ? 'up' : 'down');
+      if (mem.stick && !cand.includes(mem.stick)) cand.push(mem.stick);
+      const fresh = cand.find(d => !mem.cand.includes(d));
+      if (fresh) mem.dir = fresh; else if (!cand.includes(mem.dir)) mem.dir = cand[0] || null;
+      mem.cand = cand;
+      DIRS.forEach(d => { on[d] = mem.dir === d; });
+    } else {
+      const part = { left: -l.x, right: l.x, up: -l.y, down: l.y };
+      DIRS.forEach(d => { on[d] = on['d' + d] || (part[d] > (mem.on[d] ? 0.08 : 0.14) && part[d] > l.m * 0.38); });
+    }
+    mem.on = on;
+    return { on, l, r };
+  }
+
+  // Analóg kar esetén 0..1, minden más bemenetnél 1: a játék ezzel szorozza a mozgás sebességét
+  function speed(axis, i = 0) {
+    const s = sources[i];
+    if (!s) return 1;
+    const digital = axis === 'x' ? s.on.dleft || s.on.dright : s.on.dup || s.on.ddown;
+    return digital || !s.l[axis] ? 1 : Math.max(0.12, Math.abs(s.l[axis]));
+  }
+
+  function send(type, code, repeat = false) {
+    const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace(/^(Shift|Control)(Left|Right)$/, '$1');
+    document.dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true }));
+  }
+  const fire = (b, repeat) => typeof b === 'function' ? b() : send('keydown', b, repeat);
+  function release(b) { held.delete(b); if (typeof b === 'string') send('keyup', b); }
+
+  const visible = el => !!el && !el.hidden && !el.classList.contains('hidden') && el.getClientRects().length > 0;
+  const items = menu => [...menu.querySelectorAll('button:not([disabled])')].filter(visible);
+
+  function primary(menu) {
+    for (const q of cfg.primary || []) { const el = menu.querySelector(q); if (visible(el)) return el; }
+    return items(menu)[0] || null;
+  }
+  function select(el) {
+    if (sel === el) return;
+    sel?.classList.remove('pad-selected');
+    sel = el;
+    el?.classList.add('pad-selected');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  function navigate(menu, dir) {
+    const from = sel.getBoundingClientRect(), side = dir === 'left' || dir === 'right', sign = dir === 'left' || dir === 'up' ? -1 : 1;
+    let best = null, score = Infinity;
+    for (const el of items(menu)) {
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - from.left - from.width / 2, dy = r.top + r.height / 2 - from.top - from.height / 2;
+      const main = (side ? dx : dy) * sign, cross = Math.abs(side ? dy : dx);
+      if (el === sel || main < 5 || (side && cross > from.height)) continue;
+      if (main + cross * 0.5 < score) { score = main + cross * 0.5; best = el; }
+    }
+    if (best) select(best);
+  }
+
+  function showHint(on) {
+    if (!hint) {
+      const css = document.createElement('style');
+      css.textContent = '.pad-selected{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(0,0,0,.55)!important}' +
+        '#pad-hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;pointer-events:none;box-sizing:border-box;width:max-content;max-width:96vw;' +
+        'padding:6px 14px;border-radius:14px;background:rgba(5,10,22,.88);border:1px solid rgba(255,255,255,.3);color:#eef4ff;font:600 13px/1.4 system-ui,sans-serif;text-align:center}' +
+        '#pad-hint[hidden]{display:none}';
+      hint = document.createElement('div');
+      hint.id = 'pad-hint';
+      hint.textContent = '🎮 ' + cfg.hint;
+      if (cfg.hintTop) { hint.style.bottom = 'auto'; hint.style.top = '8px'; }
+      document.head.append(css);
+      document.body.append(hint);
+    }
+    if (hint.hidden === on) hint.hidden = !on;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const found = connected(), pads = document.hasFocus() ? found : [];
+    if (!found.length) seenAt = 0; else if (!seenAt) seenAt = now;
+    if (!pads.length) {
+      [...held.keys()].forEach(release);
+      sources = []; memory = []; mode = []; prev.clear(); blocked.clear();
+      api.left = api.right = NONE;
+      if (!found.length) { select(null); if (hint) showHint(false); }
+      return;
+    }
+
+    const menu = [...document.querySelectorAll(cfg.menus || '#pad-none')].find(visible) || null;
+    const idle = !!menu || !!cfg.idle?.();
+    const map = menu ? { a: 'Enter', start: 'Enter', ...cfg.menuKeys } : typeof cfg.keys === 'function' ? cfg.keys() : cfg.keys;
+    const perPad = !menu && Array.isArray(map);
+    sources = perPad ? map.map((_, i) => read(pads.slice(i, i + 1), i)) : [read(pads, 0)];
+    api.left = menu ? NONE : sources[0].l;
+    api.right = menu ? NONE : sources[0].r;
+    showHint(idle || (!!cfg.brief && now - seenAt < 12000));
+
+    // Módváltáskor (menü <-> játék) a még nyomva tartott gomb nem számít újnak
+    const id = [menu, menu ? null : map, idle], changed = id.some((v, i) => v !== mode[i]);
+    if (changed) {
+      mode = id; since = now;
+      [...held.keys()].forEach(release);
+      select(null);
+    }
+
+    const active = new Set(), fresh = new Set();
+    sources.forEach((s, i) => {
+      for (const n in s.on) {
+        const k = i + n, dir = DIRS.includes(n) || DIRS.includes(n.slice(1));
+        if (!s.on[n]) { blocked.delete(k); continue; }
+        if (menu ? changed || (!dir && now - since < GRACE) : !dir && (changed || (idle && now - since < GRACE))) blocked.add(k);
+        if (blocked.has(k)) continue;
+        active.add(k);
+        if (!prev.has(k)) fresh.add(k);
+      }
+    });
+    prev = active;
+
+    if (menu) {
+      const list = items(menu);
+      if (!list.includes(sel)) select(sel && !sel.isConnected && list[selIndex] || primary(menu));
+      if (sel) for (const d of DIRS) if (fresh.has('0' + d)) navigate(menu, d);
+      selIndex = list.indexOf(sel);
+      if (fresh.has('0a')) sel?.click();
+      else if (fresh.has('0start')) primary(menu)?.click();
+      else for (const n in cfg.menuKeys) if (fresh.has('0' + n)) {
+        const b = cfg.menuKeys[n];
+        fire(b, false);
+        if (typeof b === 'string') send('keyup', b);
+        break;
+      }
+      return;
+    }
+
+    if (cfg.onUse && sources.some(s => s.l.m || s.r.m || Object.values(s.on).some(Boolean))) cfg.onUse();
+    cfg.frame?.(sources[0], dt);
+
+    const want = new Map();
+    (perPad ? map : [map]).forEach((m, i) => {
+      for (const n in m) if (active.has(i + n)) want.set(m[n], idle ? null : (cfg.repeat || REPEAT)[n]);
+    });
+    for (const b of [...held.keys()]) if (!want.has(b)) release(b);
+    for (const [b, rep] of want) {
+      if (!held.has(b)) { held.set(b, rep ? now + rep[0] : Infinity); fire(b, false); }
+      else if (rep && now >= held.get(b)) { held.set(b, now + rep[1]); fire(b, true); }
+    }
+  }
+
+  function init(options) { cfg = options; requestAnimationFrame(t => { last = t; frame(t); }); }
+  return api;
+})();
+</script>
 <script>
 const C=document.getElementById('c'),X=C.getContext('2d'),S=3000,T=60,K={};
 let W,H,ox=0,oy=0,shake=0,state='menu',G,cam={x:0,y:0},seed=11,vg;
@@ -32,11 +223,49 @@ const M={};let LV=0;const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const TH=[
  {g:(n,l)=>`hsl(${32+n*10},${52+n*12}%,${40+n*28+l}%)`,r:(n,l)=>`hsl(26,18%,${32+n*28+l}%)`,o:'#2b1b12',tint:'rgba(255,140,50,.06)',dust:'210,170,110',rc:['#6d5a48','#8a7560']},
  {g:(n,l)=>`hsl(${95+n*35},${42+n*18}%,${cl(18+n*22+l*.6,10,46)}%)`,r:(n,l)=>`hsl(28,28%,${cl(22+n*20+l*.5,12,40)}%)`,o:'#0d1c10',tint:'rgba(30,110,60,.12)',dust:'120,105,70',rc:['#4c5a44','#6a7d5a']},
- {g:(n,l)=>`hsl(${205+n*8},${22+n*22}%,${cl(82+n*12+l*.25,70,97)}%)`,r:(n,l)=>`hsl(215,22%,${cl(56+n*22+l*.4,45,80)}%)`,o:'#586d80',tint:'rgba(120,170,255,.08)',dust:'245,248,255',rc:['#6f8396','#9db3c6']}
+ {g:(n,l)=>`hsl(${205+n*8},${22+n*22}%,${cl(82+n*12+l*.25,70,97)}%)`,r:(n,l)=>`hsl(215,22%,${cl(56+n*22+l*.4,45,80)}%)`,o:'#586d80',tint:'rgba(120,170,255,.08)',dust:'245,248,255',rc:['#6f8396','#9db3c6']},
+ {g:(n,l)=>`hsl(${14+n*12},${48+n*14}%,${cl(30+n*24+l,16,62)}%)`,r:(n,l)=>`hsl(10,30%,${cl(26+n*22+l,14,54)}%)`,o:'#24100b',tint:'rgba(255,90,40,.06)',dust:'205,130,90',rc:['#6b3626','#94523a']},
+ {g:(n,l)=>`hsl(222,10%,${15+n*7}%)`,r:(n,l)=>`hsl(222,9%,${27+n*6}%)`,o:'#07090f',tint:'rgba(30,50,130,.10)',dust:'130,135,150',rc:['#7a2f2f','#2f4f7a']},
+ {g:(n,l)=>`hsl(${84+n*22},${34+n*14}%,${cl(28+n*20+l*.6,16,50)}%)`,r:(n,l)=>`hsl(40,34%,${cl(44+n*18+l*.4,34,64)}%)`,o:'#0b3346',tint:'rgba(90,200,255,.05)',dust:'215,195,150',rc:['#6f6a5c','#938d7b'],w:[196,60,29],sh:[43,52,64]},
+ {g:(n,l)=>`hsl(${66+n*26},${34+n*12}%,${cl(24+n*22+l*.6,14,48)}%)`,r:(n,l)=>`hsl(32,26%,${cl(28+n*20+l*.5,16,46)}%)`,o:'#151a10',tint:'rgba(255,190,90,.05)',dust:'165,145,100',rc:['#5d594c','#7d7866'],w:[203,40,27],sh:[36,28,42]}
 ];
-function selectLv(n){LV=n;document.querySelectorAll('#lv .s').forEach(b=>b.classList.toggle('on',+b.dataset.l==n));init()}
+// Küldetések: a fő célpont típusa, darabszáma és szövegei. A három katonát minden pályán ki kell menteni.
+const MS={
+ radar:{t:'radar',n:4,hud:'Radar stations',msg:'Radar station destroyed',txt:'Destroy all four radar stations and pick up the three missing soldiers before you run out of fuel.'},
+ truck:{t:'truck',n:5,hud:'Trucks stopped',msg:'Truck destroyed',txt:'A convoy is on its way out of the canyon. Destroy all five trucks before they escape, and pick up the three missing soldiers.'},
+ ship:{t:'ship',n:4,hud:'Warships sunk',msg:'Warship sunk',txt:'Sink all four warships guarding the islands and pick up the three missing soldiers. Watch out for the fast patrol boats.'},
+ bridge:{t:'bridge',n:3,hud:'Bridges down',msg:'Bridge destroyed',txt:'Cut off the enemy supply line: destroy all three bridges over the river and pick up the three missing soldiers.'}
+};
+const LM=['radar','radar','radar','truck','radar','ship','bridge'];
+// Terepakadályok színei pályánként: szikla [árnyalat, telítettség, világosság], épületek [falak], tető
+const OBC=[
+ {c:[28,34,42],h:[[34,38,58],[28,32,50],[40,30,62]],roof:[36,30,68]},
+ {c:[80,14,30],h:[[30,34,36],[26,28,42]],roof:[45,38,34]},
+ {c:[212,16,56],h:[[14,38,36],[205,18,42]],roof:[205,30,94]},
+ {c:[14,46,38],h:[[24,36,48],[18,32,42]],roof:[22,30,56]},
+ {c:[222,8,30],h:[[222,14,30],[28,14,32],[250,12,30],[200,16,28]],roof:[222,10,24]},
+ {c:[36,14,46],h:[[36,30,74],[14,36,58],[196,24,66]],roof:[14,48,44]},
+ {c:[44,12,34],h:[[28,34,40],[34,22,56]],roof:[12,36,34]}
+];
+// A helikopter [árnyalat, telítettség, világosság] és saját lövéseinek színe (RGB, kontúr) pályánként, a talajtól jól elütve.
+// Narancs szándékosan nincs köztük: az az ellenséges lövések színe.
+const HC=[
+ {h:[214,85,46],s:'70,235,255',o:'#06305e'},
+ {h:[50,96,52],s:'255,240,70',o:'#4a3300'},
+ {h:[354,82,44],s:'92,0,214',o:'#ffffff'},
+ {h:[174,85,44],s:'110,255,225',o:'#04403a'},
+ {h:[322,92,60],s:'255,105,215',o:'#3d0030'},
+ {h:[210,20,92],s:'255,255,255',o:'#7a0038'},
+ {h:[215,6,56],s:'218,165,255',o:'#2b0a52'}
+];
+function selectLv(n){
+ // Szünetben az éppen játszott pálya gombja nem dobja el a játékot; másik pálya új küldetést készít elő
+ if(state=='pause'&&n==LV)return;
+ if(state!='menu'){state='menu';screen('Desert Strike','Start')}
+ LV=n;document.querySelectorAll('#lv .s').forEach(b=>b.classList.toggle('on',+b.dataset.l==n));document.getElementById('d').textContent=MS[LM[n]].txt;init()}
 function flakes(){X.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<150;i++){const x=((i*97.3+G.t*(12+i%5*5)+Math.sin(G.t*.8+i)*25)%W+W)%W,y=(i*53.7+G.t*(45+i%7*9))%H,r=1+i%3*.7;X.beginPath();X.arc(x,y,r,0,7);X.fill()}}
-addEventListener('keydown',e=>{if((e.code=='Enter'||e.code=='NumpadEnter')&&state!='play'){e.preventDefault();start();return}if(state!='play'&&/^(Digit|Numpad)[1-3]$/.test(e.code)){selectLv(+e.code.slice(-1)-1);return}K[e.code]=1;if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
+addEventListener('keydown',e=>{if(e.code=='Escape'){if(!e.repeat){if(state=='pause')resume();else pause()}return}
+ if((e.code=='Enter'||e.code=='NumpadEnter')&&state!='play'){e.preventDefault();if(e.repeat)return;const b=document.activeElement;(b&&b.closest('#ov')&&b.tagName=='BUTTON'&&!b.dataset.l?b:document.getElementById('go')).click();return}if(state!='play'&&/^(Digit|Numpad)[1-7]$/.test(e.code)){selectLv(+e.code.slice(-1)-1);return}K[e.code]=1;if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('mousedown',e=>{if(state!='play')return;if(e.button==0)M.l=1;if(e.button==2){M.r=1;M.ax=M.x=e.clientX;M.ay=M.y=e.clientY}});
 addEventListener('mousemove',e=>{M.x=e.clientX;M.y=e.clientY});
@@ -78,17 +307,147 @@ const ang=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 
 function init(){
  seed=11+LV*17;
- G={t:0,score:0,p:{x:300,y:300,vx:0,vy:0,a:.8,armor:100,fuel:100,gun:400,rk:40,hl:10,cd:[0,0,0]},en:[],pk:[],pr:[],pt:[],dc:[],mia:0,rad:0,over:0,msg:'',mt:0,flash:0};
- const rp=d=>{let x,y;do{x=150+rnd()*(S-300);y=150+rnd()*(S-300)}while(Math.hypot(x-300,y-300)<d);return[x,y]};
+ G={t:0,score:0,p:{x:300,y:300,vx:0,vy:0,a:.8,armor:100,fuel:100,gun:400,rk:40,hl:10,cd:[0,0,0]},en:[],pk:[],pr:[],pt:[],dc:[],mia:0,rad:0,ms:MS[LM[LV]],wet:null,over:0,msg:'',mt:0,flash:0};
+ if(TH[LV].w)water();
+ const rp=d=>{let x,y;do{x=150+rnd()*(S-300);y=150+rnd()*(S-300)}while(Math.hypot(x-300,y-300)<d||!dry(x,y,55));return[x,y]};
  const add=(t,x,y,hp,r)=>G.en.push({t,x,y,hp,mx:hp,r,cd:1+rnd()*2,a:rnd()*6.28,wx:x,wy:y,wt:0});
- for(let i=0;i<4;i++){const[x,y]=rp(900);add('radar',x,y,6,34);add('aa',x+90,y-60,4,26);add('sam',x-80,y+70,5,28)}
+ if(LV<5)for(let i=0;i<4;i++){const[x,y]=rp(900);add('radar',x,y,6,34);add('aa',x+90,y-60,4,26);add('sam',x-80,y+70,5,28)}
  for(let i=0;i<5;i++){let[x,y]=rp(700);add('aa',x,y,4,26)}
- for(let i=0;i<6;i++){let[x,y]=rp(700);add('tank',x,y,4,26)}
+ for(let i=0;i<(LV==5?3:6);i++){let[x,y]=rp(700);add('tank',x,y,4,26)}
  for(let i=0;i<3;i++){const[x,y]=rp(900);G.pk.push({t:'mia',x,y})}
  [['fuel',4],['ammo',4],['armor',3]].forEach(([t,n])=>{for(let i=0;i<n;i++){const[x,y]=rp(350);G.pk.push({t,x,y})}});
  for(let i=0;i<(LV==1?460:260);i++)G.dc.push({t:rnd()<(LV==1?.85:.6)?'palm':'rock',x:rnd()*S,y:rnd()*S,s:.7+rnd()*.7});
+ // Az eddigi elemek helye változatlan, minden új ezután jön
+ const more=(t,n)=>{for(let i=0;i<n;i++){const[x,y]=rp(350);G.pk.push({t,x,y})}};
+ more('armor',LV>2?3:2);
+ if(LV==3)more('fuel',1);
+ if(LV==4){for(let i=0;i<3;i++){const[x,y]=rp(800);add('sam',x,y,5,28)}for(let i=0;i<4;i++){const[x,y]=rp(800);add('aa',x,y,4,26)}}
+ if(LV==3)G.en=G.en.filter(e=>e.t!='radar');
+ if(LV==5)fleet(add,rp);
+ if(LV==6)bridges(add);
+ terrain();
+ if(LV==3)convoy(add);
  cam.x=300-300;cam.y=300;
 }
+// ---------- Víz: 50x50-es csempe (0 föld, 1 mély, 2 sekély víz, 3 part) ----------
+const V=S/T;
+const wetAt=(x,y)=>{if(!G.wet)return false;const i=Math.floor(x/T),j=Math.floor(y/T);if(i<0||j<0||i>=V||j>=V)return false;const w=G.wet[i*V+j];return w==1||w==2};
+const ring=(x,y,m,f)=>{for(let a=0;a<8;a++)if(!f(x+Math.cos(a*.785)*m,y+Math.sin(a*.785)*m))return false;return f(x,y)};
+const dry=(x,y,m)=>!G.wet||ring(x,y,m,(a,b)=>!wetAt(a,b));
+const sea=(x,y,m)=>x>m&&y>m&&x<S-m&&y<S-m&&ring(x,y,m,wetAt);
+// A folyó közepe (csempében) az adott sorban
+const river=j=>25+Math.sin(j*.13+.6)*6+Math.sin(j*.31)*1.6;
+const ISL=[[4,4,6],[16,12,4.5],[28,6,5],[41,9,6],[7,20,4.5],[22,23,6],[38,24,5.5],[9,36,6],[25,39,5.5],[41,41,6]];
+function water(){
+ const w=Array(V*V).fill(0),on=(i,j)=>i>=0&&j>=0&&i<V&&j<V&&w[i*V+j];
+ for(let i=0;i<V;i++)for(let j=0;j<V;j++)if(LV==6?Math.abs(i+.5-river(j))<2.7:!ISL.some(([a,b,q])=>Math.hypot(i-a,j-b)<q-1.6+vn(i*.35+9,j*.35+5)*3.2))w[i*V+j]=1;
+ G.wet=w.map((q,k)=>{const i=Math.floor(k/V),j=k%V,nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>i+a>=0&&j+b>=0&&i+a<V&&j+b<V).map(([a,b])=>!!on(i+a,j+b));return q?(nb.includes(false)?2:1):nb.includes(true)?3:0});
+ // Kis kép a minitérképhez
+ const c=G.map=document.createElement('canvas');c.width=c.height=V;const m=c.getContext('2d');G.wet.forEach((q,k)=>{if(q==1||q==2){m.fillStyle=`hsl(${TH[LV].w[0]},55%,42%)`;m.fillRect(Math.floor(k/V),k%V,1,1)}});
+}
+// Ellenséges flotta: négy hadihajó és hat gyors őrhajó
+function fleet(add,rp){
+ const home=(m,far)=>{let x,y,n=0;do{x=100+rnd()*(S-200);y=100+rnd()*(S-200)}while(n++<4000&&(!sea(x,y,m)||Math.hypot(x-300,y-300)<700||G.en.some(e=>e.len&&Math.hypot(e.x-x,e.y-y)<far*(n>2000?.5:1))));return[x,y]};
+ for(let i=0;i<10;i++){const big=i<4,[x,y]=home(big?100:60,big?800:260);add(big?'ship':'boat',x,y,big?16:5,big?30:20);const e=G.en[G.en.length-1];Object.assign(e,{len:big?48:20,fa:e.a,hx:x,hy:y,cd2:3+rnd()*3})}
+ for(let i=0;i<2;i++){const[x,y]=rp(800);add('sam',x,y,5,28)}
+}
+// Három híd a folyón, mindkét parton védelemmel; a tankok a hidakon járnak át
+function bridges(add){
+ for(const j of[11,25,39]){
+  const x=river(j)*T,y=(j+.5)*T,at=()=>G.en[G.en.length-1];
+  add('bridge',x,y,14,34);Object.assign(at(),{len:235,fa:0});
+  add('aa',x-330,y-95,4,26);add('sam',x+340,y+100,5,28);add('aa',x+340,y-100,4,26);
+  add('tank',x-340,y,4,26);Object.assign(at(),{path:[[x-340,y],[x+340,y]],pi:1,pd:1,pong:1,sp:42,go:0,fa:0});
+ }
+ for(let i=0;i<3;i++){let x,y,n=0;do{y=300+rnd()*(S-600);x=river(y/T)*T}while(n++<500&&(!sea(x,y,55)||G.en.some(e=>Math.hypot(e.x-x,e.y-y)<230)));add('boat',x,y,5,20);const e=G.en[G.en.length-1];Object.assign(e,{len:20,fa:1.57,hx:x,hy:y,cd2:9})}
+}
+// Konvoj: a kanyon leghosszabb útvonalán halad a kijárat felé
+function convoy(add){
+ const busy=new Set(G.en.filter(e=>e.t!='tank').map(e=>cell(e.x,e.y)));
+ const walk=s=>{const from=new Map([[s,-1]]),q=[s];for(let h=0;h<q.length;h++){const k=q[h],i=Math.floor(k/N),j=k%N;for(const[a,b]of[[i+1,j],[i,j+1],[i-1,j],[i,j-1]]){const n=a*N+b;if(a>=0&&b>=0&&a<N&&b<N&&!G.gr[n]&&!busy.has(n)&&!from.has(n)){from.set(n,k);q.push(n)}}}return{end:q[q.length-1],from}};
+ // Az utak két végpontja közül a kiindulópontodtól távolabbi a kijárat
+ const a=walk(cell(300,300)).end,w=walk(a);let k=w.end;const cells=[];while(k!=-1){cells.push(k);k=w.from.get(k)}
+ let path=cells.map(q=>[(Math.floor(q/N)+.5)*Q,(q%N+.5)*Q]);const far=q=>Math.hypot(q[0]-300,q[1]-300);
+ if(far(path[0])>far(path[path.length-1]))path.reverse();
+ const total=(path.length-1)*Q,sp=total/165;G.exit=path[path.length-1];
+ for(let i=0;i<7;i++){
+  const d=(6-i)*92,n=Math.floor(d/Q),f=d/Q-n,p=path[n],q=path[n+1],truck=i>0&&i<6;
+  add(truck?'truck':'tank',p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,truck?4:5,26);
+  Object.assign(G.en[G.en.length-1],{path,pi:n+1,pd:1,sp,go:8,left:total-d,fa:Math.atan2(q[1]-p[1],q[0]-p[0])});
+ }
+}
+const bridgeAt=(x,y)=>G.en.some(e=>e.t=='bridge'&&!e.dead&&Math.abs(x-e.x)<=e.len&&Math.abs(y-e.y)<=e.r);
+// Útvonalkövetés (konvoj és hídon járó tankok)
+function follow(e,dt){
+ if(G.t<e.go||e.out)return;
+ const q=e.path[e.pi],dx=q[0]-e.x,dy=q[1]-e.y,d=Math.hypot(dx,dy),s=e.sp*dt;
+ if(d<=s+1){e.x=q[0];e.y=q[1];e.pi+=e.pd;if(e.pi<0||e.pi>=e.path.length){if(e.pong){e.pd*=-1;e.pi+=2*e.pd}else{e.out=1;if(e.t=='truck')end('The convoy escaped',0,1)}}}
+ else{const nx=e.x+dx/d*s,ny=e.y+dy/d*s;
+  if(wetAt(nx+dx/d*28,ny)&&!bridgeAt(nx+dx/d*28,ny)){e.pd*=-1;e.pi=cl(e.pi+e.pd,0,e.path.length-1);return}
+  e.x=nx;e.y=ny;e.fa+=ang(Math.atan2(dy,dx),e.fa)*Math.min(1,dt*7)}
+ e.left-=s;
+}
+// Hajó: lassan fordul, és csak elég széles vízen halad
+function sail(e,dt){
+ const big=e.t=='ship';e.wt-=dt;
+ if(e.wt<=0||Math.hypot(e.wx-e.x,e.wy-e.y)<30){const a=rnd()*6.28,d=big?120+rnd()*260:100+rnd()*330;e.wx=e.hx+Math.cos(a)*d;e.wy=e.hy+Math.sin(a)*d;e.wt=big?14:6}
+ const turn=ang(Math.atan2(e.wy-e.y,e.wx-e.x),e.fa),tr=(big?.45:1.5)*dt;e.fa+=cl(turn,-tr,tr);
+ if(Math.abs(turn)>1.2)return;
+ const s=(big?26:85)*dt,c=Math.cos(e.fa),n=Math.sin(e.fa),x=e.x+c*s,y=e.y+n*s,l=e.len+e.r;
+ const meet=G.en.some(o=>o!=e&&o.len&&!o.dead&&o.t!='bridge'&&Math.hypot(o.x-x,o.y-y)<l+o.len+20&&Math.hypot(o.x-x,o.y-y)<Math.hypot(o.x-e.x,o.y-e.y));
+ if(meet||!sea(x,y,e.r+6)||!sea(x+c*l*.8,y+n*l*.8,8)){e.wt=Math.min(e.wt,.4);return}
+ e.x=x;e.y=y;if(rnd()<dt*(big?9:16))pt(e.x-c*l*.95+(rnd()-.5)*12,e.y-n*l*.95+(rnd()-.5)*12,1,0,0,1,1.5,big?9:6,'225,240,245',0,1.8);
+}
+// Pont távolsága az ellenségtől; a hosszú célpontoknál (hajó, híd) a hossztengelytől mérve
+function distTo(e,x,y){const dx=x-e.x,dy=y-e.y;if(!e.len)return Math.hypot(dx,dy);const c=Math.cos(e.fa),s=Math.sin(e.fa);return Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-e.len),dy*c-dx*s)}
+
+// ---------- Terepakadályok: 25x25-ös rács, cellánként legfeljebb egy négyzet alapú szikla vagy épület ----------
+const Q=120,N=S/Q;
+const cell=(x,y)=>x<0||y<0||x>=S||y>=S?-1:Math.floor(x/Q)*N+Math.floor(y/Q);
+function hitAt(x,y){const o=G.gr[cell(x,y)];return o&&!o.dead&&Math.abs(x-o.x)<=o.w&&Math.abs(y-o.y)<=o.w?o:null}
+function sees(x0,y0,x1,y1){const n=Math.ceil(Math.hypot(x1-x0,y1-y0)/25);for(let i=1;i<n;i++)if(hitAt(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n))return false;return true}
+function near(x,y,f){const a=Math.floor(x/Q),b=Math.floor(y/Q);for(let i=Math.max(0,a-1);i<=Math.min(N-1,a+1);i++)for(let j=Math.max(0,b-1);j<=Math.min(N-1,b+1);j++){const o=G.gr[i*N+j];if(o&&!o.dead)f(o)}}
+function clear(x,y,r){let ok=true;near(x,y,o=>{if(Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w),Math.max(0,Math.abs(y-o.y)-o.w))<r)ok=false});return ok}
+function terrain(){
+ const gr=G.gr=Array(N*N).fill(null),keep=new Set();
+ // Az ellenségek, ládák és a kiindulópont körül szabad marad a hely
+ const reserve=(x,y,m)=>{for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(Math.hypot(Math.max(0,Math.abs(x-(i+.5)*Q)-Q/2),Math.max(0,Math.abs(y-(j+.5)*Q)-Q/2))<m)keep.add(i*N+j)};
+ reserve(300,300,170);for(const e of G.en){reserve(e.x,e.y,45);if(e.path||e.t=='bridge')for(let d=-380;d<=380;d+=60)reserve(e.t=='bridge'?e.x+d:e.x,e.y,40)}
+ // Vízre nem kerül akadály
+ if(G.wet)for(let k=0;k<V*V;k++)if(G.wet[k]==1||G.wet[k]==2)keep.add(cell((Math.floor(k/V)+.5)*T,(k%V+.5)*T));for(const k of G.pk)reserve(k.x,k.y,45);
+ const put=(k,t)=>{const c=t=='cliff',tall=LV==4;gr[k]={t,x:(Math.floor(k/N)+.5)*Q,y:(k%N+.5)*Q,w:c?Q/2:tall?46+rnd()*6:38+rnd()*8,h:c?(LV==3?105:82)+rnd()*40:tall?70+rnd()*90:64+rnd()*16,hp:tall?7:5,mx:tall?7:5,c:Math.floor(rnd()*99),dead:0,loot:!c&&rnd()<(tall?.2:.45)?['fuel','ammo','armor'][Math.floor(rnd()*3)]:null}};
+ // Igaz, ha minden szabad cella elérhető a kiindulópontból
+ const open=()=>{const st=[cell(300,300)],seen=new Set(st);while(st.length){const k=st.pop(),i=Math.floor(k/N),j=k%N;for(const[a,b]of[[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){const q=a*N+b;if(a>=0&&b>=0&&a<N&&b<N&&!gr[q]&&!seen.has(q)){seen.add(q);st.push(q)}}}return seen.size==gr.filter(o=>!o).length};
+ const group=(cells,t)=>{const add=[...new Set(cells)].filter(k=>k>=0&&!gr[k]&&!keep.has(k));add.forEach(k=>put(k,t));if(!open())add.forEach(k=>gr[k]=null)};
+ if(LV==3){
+  // Kanyon: tömör sziklába vájt, két cella széles, összefüggő járatok
+  const free=new Set(keep),carve=(i,j)=>{for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])free.add(Math.min(N-1,i+a)*N+Math.min(N-1,j+b))};
+  const done=[[2,2]],left=[...G.en,...G.pk].map(o=>[Math.floor(o.x/Q),Math.floor(o.y/Q)]);
+  while(left.length){let best=1e9,bi=0,to;left.forEach((a,i)=>done.forEach(b=>{const d=Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);if(d<best){best=d;bi=i;to=b}}));
+   const a=left.splice(bi,1)[0];let[i,j]=a;while(i!=to[0]||j!=to[1]){carve(i,j);if(j==to[1]||(i!=to[0]&&rnd()<.5))i+=Math.sign(to[0]-i);else j+=Math.sign(to[1]-j)}carve(i,j);done.push(a)}
+  for(let k=0;k<N*N;k++)if(!free.has(k))put(k,'cliff');
+  if(!open()){const st=[cell(300,300)],seen=new Set(st);while(st.length){const k=st.pop(),i=Math.floor(k/N),j=k%N;for(const[a,b]of[[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){const q=a*N+b;if(a>=0&&b>=0&&a<N&&b<N&&!gr[q]&&!seen.has(q)){seen.add(q);st.push(q)}}}gr.forEach((o,k)=>{if(!o&&!seen.has(k)&&!keep.has(k))put(k,'cliff')})}
+ }else if(LV==4){
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(i%4>1&&j%4>1&&rnd()<.88)group([i*N+j],'house');
+ }else{
+  const at=(i,j)=>i<0||j<0||i>=N||j>=N?-1:i*N+j,pick=()=>Math.floor(rnd()*N);
+  for(let n=0;n<16;n++){let i=pick(),j=pick();const c=[];for(let k=2+Math.floor(rnd()*5);k--;){c.push(at(i,j));if(rnd()<.5)i+=rnd()<.5?1:-1;else j+=rnd()<.5?1:-1}group(c,'cliff')}
+  for(let n=0;n<6;n++){const i=pick(),j=pick();for(const[a,b]of[[0,0],[2,0],[0,2],[2,2],[1,1]])if(rnd()<.75)group([at(i+a,j+b)],'house')}
+ }
+ G.ob=gr.filter(Boolean);
+ G.dc=G.dc.filter(d=>clear(d.x,d.y,14)&&dry(d.x,d.y,16)&&!G.en.some(e=>e.t=='bridge'&&Math.abs(d.x-e.x)<390&&Math.abs(d.y-e.y)<55)&&(LV!=4||rnd()<.6));
+}
+function hurtOb(o,d){if(o.t=='cliff'||o.dead)return;o.hp-=d;if(o.hp>0)return;o.dead=1;G.score+=50;boom(o.x,o.y,75,0,1);if(o.loot){G.pk.push({t:o.loot,x:o.x,y:o.y});toast('Supplies found')}}
+// A helikoptert kitolja az akadályból; gyors ütközéskor sérül a páncél
+function collide(p){near(p.x,p.y,o=>{
+ const dx=p.x-o.x,dy=p.y-o.y,cx=cl(dx,-o.w,o.w),cy=cl(dy,-o.w,o.w);let nx=dx-cx,ny=dy-cy,d=Math.hypot(nx,ny);const R=27;
+ if(d>=R)return;
+ if(d<.001){if(Math.abs(dx)>Math.abs(dy)){nx=Math.sign(dx)||1;ny=0;p.x=o.x+nx*(o.w+R)}else{nx=0;ny=Math.sign(dy)||1;p.y=o.y+ny*(o.w+R)}}
+ else{nx/=d;ny/=d;p.x+=nx*(R-d);p.y+=ny*(R-d)}
+ const v=-(p.vx*nx+p.vy*ny);if(v<=0)return;
+ p.vx+=nx*v*1.35;p.vy+=ny*v*1.35;
+ if(v>90&&G.t>(p.bump||0)){p.bump=G.t+.6;snd('shell');hurtP(Math.min(10,v*.036));for(let i=0;i<8;i++)pt(p.x-nx*24,p.y-ny*24,45,(rnd()-.5)*120,(rnd()-.5)*120,40,.35,4,'255,210,120',1)}
+})}
 function toast(s){G.msg=s;G.mt=2.5}
 function pt(x,y,z,vx,vy,vz,l,r,c,a,g=1){if(G.pt.length<800)G.pt.push({x,y,z,vx,vy,vz,l,m:l,r,c,a,g})}
 function boom(x,y,r,dmg,own){snd('boom',sv(x,y)*Math.min(1,.5+r/100));
@@ -97,13 +456,15 @@ function boom(x,y,r,dmg,own){snd('boom',sv(x,y)*Math.min(1,.5+r/100));
  pt(x,y,10,0,0,0,.25,r*1.1,'255,200,120',1,.6);
  const p=G.p,dp=Math.hypot(p.x-x,p.y-y);shake=Math.max(shake,Math.min(12,r/6*(1-dp/900>0?1-dp/900:0)+1));
  if(!dmg)return;
- if(own)for(const e of G.en)if(!e.dead&&Math.hypot(e.x-x,e.y-y)<r+e.r)hurt(e,dmg);
+ if(own){for(const e of G.en)if(!e.dead&&distTo(e,x,y)<r+e.r)hurt(e,dmg);for(const o of G.ob)if(!o.dead&&Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w),Math.max(0,Math.abs(y-o.y)-o.w))<r*.6)hurtOb(o,dmg)}
  else if(dp<r+20)hurtP(dmg);
 }
-function hurt(e,d){e.hp-=d;if(e.hp<=0&&!e.dead){e.dead=1;boom(e.x,e.y,e.t=='radar'?95:60,0,1);const v={radar:500,aa:150,sam:200,tank:150}[e.t];G.score+=v;if(e.t=='radar'){G.rad++;toast('Radar station destroyed '+G.rad+'/4')}}}
+function hurt(e,d){e.hp-=d;if(e.hp<=0&&!e.dead){e.dead=1;boom(e.x,e.y,e.t=='tank'||e.t=='aa'||e.t=='sam'?60:95,0,1);const v={radar:500,aa:150,sam:200,tank:150,truck:300,ship:600,boat:200,bridge:600}[e.t];G.score+=v;
+ if(e.t=='bridge'){for(const u of[-150,150])boom(e.x+u,e.y,80,0,1);for(const o of G.en)if(!o.dead&&o.t=='tank'&&Math.abs(o.x-e.x)<e.len&&Math.abs(o.y-e.y)<e.r+10)hurt(o,99)}
+ if(e.t==G.ms.t){G.rad++;toast(G.ms.msg+' '+G.rad+'/'+G.ms.n)}}}
 function hurtP(d){if(G.over)return;G.p.armor-=d;G.flash=.25;shake=Math.max(shake,d*.5);if(G.p.armor<=0)end('You were shot down')}
-function end(m,win){if(G.over)return;G.over=1;const p=G.p;if(!win)boom(p.x,p.y,90,0,0);setTimeout(()=>{state='end';document.getElementById('t').textContent=win?'Mission accomplished':m;document.getElementById('d').textContent='Score: '+G.score;document.getElementById('go').textContent='New game';document.querySelector('.k').style.display='none';document.getElementById('ov').style.display='flex'},win?500:1400)}
-function aimT(){const p=G.p;let b=null,bd=1e9;for(const e of G.en){if(e.dead)continue;const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);if(d>850)continue;if(Math.abs(ang(Math.atan2(dy,dx),p.a))<.4&&d<bd){bd=d;b=e}}return b}
+function end(m,win,quiet){if(G.over)return;G.over=1;const p=G.p;if(!win&&!quiet)boom(p.x,p.y,90,0,0);setTimeout(()=>{state='end';document.getElementById('t').textContent=win?'Mission accomplished':m;document.getElementById('d').textContent='Score: '+G.score;document.getElementById('go').textContent='New game';document.getElementById('again').hidden=true;document.querySelector('.k').style.display='none';document.getElementById('ov').style.display='flex'},win?500:1400)}
+function aimT(){const p=G.p;let b=null,bd=1e9;for(const e of G.en){if(e.dead)continue;const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy);if(d>850)continue;if(Math.abs(ang(Math.atan2(dy,dx),p.a))<.4&&d<bd&&sees(p.x,p.y,e.x,e.y)){bd=d;b=e}}return b}
 function shoot(k){snd(['gun','rocket','hell'][k]);const p=G.p,t=aimT();let a=t?Math.atan2(t.y-p.y,t.x-p.x):p.a;if(k==0)a+=(rnd()-.5)*.05;const s=[820,620,520][k];G.pr.push({x:p.x+Math.cos(a)*20,y:p.y+Math.sin(a)*20,z:40,vx:Math.cos(a)*s+p.vx*.3,vy:Math.sin(a)*s+p.vy*.3,own:1,k,l:[.85,1.3,2.2][k],tg:k==2?t:null,tr:2.6,dmg:[.45,2,5][k]})}
 function eshoot(e,k,a){if(k||rnd()<.4)snd(['egun','shell','sam'][k],sv(e.x,e.y)*(k?1:.6));const s=[330,260,230][k];G.pr.push({x:e.x+Math.cos(a)*28,y:e.y+Math.sin(a)*28,z:16,vx:Math.cos(a)*s,vy:Math.sin(a)*s,own:0,k:k+3,l:[1.8,2.5,5][k],tg:k==2?G.p:null,tr:1.5,dmg:[2,8,16][k]})}
 
@@ -112,41 +473,48 @@ function upd(dt){
  if(!g.over){
   let ix=(K.ArrowRight||K.KeyD?1:0)-(K.ArrowLeft||K.KeyA?1:0),iy=(K.ArrowDown||K.KeyS?1:0)-(K.ArrowUp||K.KeyW?1:0),mg=1;
   if(M.r){const dx=M.x-M.ax,dy=M.y-M.ay,l=Math.hypot(dx,dy);if(l>26){ix=dx/l;iy=dy/l;mg=Math.min(1,.12+(l-26)/220)}}
+  if(PadControl.left.m){const s=PadControl.left;ix=s.x;iy=s.y;mg=s.m}
   if(ix||iy){const wx=ix+iy,wy=iy-ix,l=Math.hypot(wx,wy)||1;p.vx+=wx/l*900*mg*dt;p.vy+=wy/l*900*mg*dt;p.a+=ang(Math.atan2(wy,wx),p.a)*Math.min(1,dt*6)}
   const sp=Math.hypot(p.vx,p.vy);if(sp>280){p.vx*=280/sp;p.vy*=280/sp}
-  const dr=Math.exp(-2.2*dt);p.vx*=dr;p.vy*=dr;p.x=Math.max(60,Math.min(S-60,p.x+p.vx*dt));p.y=Math.max(60,Math.min(S-60,p.y+p.vy*dt));
+  const dr=Math.exp(-2.2*dt);p.vx*=dr;p.vy*=dr;p.x=Math.max(60,Math.min(S-60,p.x+p.vx*dt));p.y=Math.max(60,Math.min(S-60,p.y+p.vy*dt));collide(p);p.x=cl(p.x,60,S-60);p.y=cl(p.y,60,S-60);
   p.fuel-=dt*.55;if(p.fuel<=0)end('You ran out of fuel');
   for(let i=0;i<3;i++)p.cd[i]-=dt;
   if((K.Space||K.KeyJ||M.l)&&p.cd[0]<=0&&p.gun>0){shoot(0);p.gun--;p.cd[0]=.07}
   if((K.KeyZ||K.KeyK)&&p.cd[1]<=0&&p.rk>0){shoot(1);p.rk--;p.cd[1]=.35}
   if((K.KeyX||K.KeyL)&&p.cd[2]<=0&&p.hl>0){shoot(2);p.hl--;p.cd[2]=.8}
-  if(sp>40&&rnd()<.6)pt(p.x+(rnd()-.5)*40,p.y+(rnd()-.5)*40,2,(rnd()-.5)*90,(rnd()-.5)*90,5,.7,10,TH[LV].dust,0,2.5);
+  if(sp>40&&rnd()<.6)pt(p.x+(rnd()-.5)*40,p.y+(rnd()-.5)*40,2,(rnd()-.5)*90,(rnd()-.5)*90,5,.7,10,wetAt(p.x,p.y)?'205,232,240':TH[LV].dust,0,2.5);
   for(let i=g.pk.length-1;i>=0;i--){const k=g.pk[i];if(Math.hypot(k.x-p.x,k.y-p.y)<42){g.pk.splice(i,1);snd('pick');
    if(k.t=='fuel'){p.fuel=Math.min(100,p.fuel+45);toast('Fuel +45')}
    else if(k.t=='ammo'){p.gun=Math.min(600,p.gun+150);p.rk=Math.min(60,p.rk+14);p.hl=Math.min(16,p.hl+4);toast('Ammo refilled')}
    else if(k.t=='armor'){p.armor=Math.min(100,p.armor+40);toast('Armor +40')}
    else{g.mia++;g.score+=300;toast('Soldier rescued '+g.mia+'/3')}}}
-  if(g.rad>=4&&g.mia>=3){g.score+=Math.round(p.fuel*10+p.armor*10);end('',1)}
+  if(g.rad>=g.ms.n&&g.mia>=3){g.score+=Math.round(p.fuel*10+p.armor*10);end('',1)}
  }
  const p0=g.p;
  for(const e of g.en){
-  if(e.dead){if(rnd()<dt*3)pt(e.x+(rnd()-.5)*20,e.y+(rnd()-.5)*20,8,0,0,35,1.6,10,'40,34,30',0,2.5);continue}
+  if(e.dead){if(e.len)e.sk=Math.min(1,(e.sk||0)+dt/4);if(rnd()<dt*3&&!(e.sk>=1)&&e.t!='bridge')pt(e.x+(rnd()-.5)*20,e.y+(rnd()-.5)*20,8,0,0,35,1.6,10,'40,34,30',0,2.5);continue}
   const dx=p0.x-e.x,dy=p0.y-e.y,d=Math.hypot(dx,dy);e.cd-=dt;
   if(e.t=='radar'){e.a+=dt*1.6;continue}
-  if(g.over)continue;
+  if(e.t=='bridge')continue;
+  if(e.path)follow(e,dt);
+  if(e.t=='ship'||e.t=='boat')sail(e,dt);
+  if(e.t=='truck'||g.over)continue;
   const ta=Math.atan2(dy,dx);
-  if(e.t=='aa'){e.a=ta;if(d<650&&e.cd<=0){const l=d/330,a=Math.atan2(dy+p0.vy*l,dx+p0.vx*l)+(rnd()-.5)*.14;eshoot(e,0,a);e.cd=rnd()<.1?1.2:.13}}
-  else if(e.t=='sam'){e.a=ta;if(d<950&&d>180&&e.cd<=0){eshoot(e,2,ta);e.cd=4.5}}
-  else{e.wt-=dt;if(e.wt<=0){e.wx=e.x+(rnd()-.5)*400;e.wy=e.y+(rnd()-.5)*400;e.wt=3+rnd()*3}
-   const wx=e.wx-e.x,wy=e.wy-e.y,wl=Math.hypot(wx,wy);if(wl>10){e.x+=wx/wl*35*dt;e.y+=wy/wl*35*dt;e.fa=Math.atan2(wy,wx)}e.a=ta;
-   if(d<650&&e.cd<=0){eshoot(e,1,ta+(rnd()-.5)*.1);e.cd=2.2}}
+  if(e.t=='aa'){e.a=ta;if(d<650&&e.cd<=0&&sees(e.x,e.y,p0.x,p0.y)){const l=d/330,a=Math.atan2(dy+p0.vy*l,dx+p0.vx*l)+(rnd()-.5)*.14;eshoot(e,0,a);e.cd=rnd()<.1?1.2:.13}}
+  else if(e.t=='sam'){e.a=ta;if(d<950&&d>180&&e.cd<=0&&sees(e.x,e.y,p0.x,p0.y)){eshoot(e,2,ta);e.cd=4.5}}
+  else if(e.t=='ship'){e.a=ta;e.cd2-=dt;if(d<720&&sees(e.x,e.y,p0.x,p0.y)){if(e.cd<=0){eshoot(e,1,ta+(rnd()-.5)*.12);e.cd=2.1}if(e.cd2<=0&&d>180){eshoot(e,2,ta);e.cd2=6}}}
+  else if(e.t=='boat'){e.a=ta;if(d<520&&e.cd<=0&&sees(e.x,e.y,p0.x,p0.y)){const l=d/330;eshoot(e,0,Math.atan2(dy+p0.vy*l,dx+p0.vx*l)+(rnd()-.5)*.2);e.cd=rnd()<.15?1.6:.18}}
+  else{if(!e.path){e.wt-=dt;if(e.wt<=0){e.wx=e.x+(rnd()-.5)*400;e.wy=e.y+(rnd()-.5)*400;e.wt=3+rnd()*3}
+   const wx=e.wx-e.x,wy=e.wy-e.y,wl=Math.hypot(wx,wy);if(wl>10){const nx=e.x+wx/wl*35*dt,ny=e.y+wy/wl*35*dt;if(clear(nx,ny,24)&&dry(nx,ny,24)){e.x=nx;e.y=ny;e.fa=Math.atan2(wy,wx)}else e.wt=0}}e.a=ta;
+   if(d<650&&e.cd<=0&&sees(e.x,e.y,p0.x,p0.y)){eshoot(e,1,ta+(rnd()-.5)*.1);e.cd=2.2}}
  }
  for(let i=g.pr.length-1;i>=0;i--){const b=g.pr[i];
   if(b.tg&&!b.tg.dead){const c=Math.atan2(b.vy,b.vx),d=ang(Math.atan2(b.tg.y-b.y,b.tg.x-b.x),c),s=Math.hypot(b.vx,b.vy),n=c+Math.max(-b.tr*dt,Math.min(b.tr*dt,d));b.vx=Math.cos(n)*s;b.vy=Math.sin(n)*s}
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.l-=dt;let hit=b.l<=0;
-  if(b.k==1||b.k==2||b.k==5){pt(b.x,b.y,b.z,0,0,10,b.k==1?.7:1.6,b.k==1?6:8,'235,235,235',0,2.6);if(b.k!=1){b.h=b.h||[];b.h.push([b.x,b.y,b.z]);if(b.h.length>30)b.h.shift()}}
-  if(b.own){for(const e of g.en)if(!e.dead&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+8){hit=1;if(b.k==0){hurt(e,b.dmg);pt(b.x,b.y,20,0,0,30,.2,6,'255,220,120',1)}break}}
+  if(b.k==1||b.k==2||b.k==5){pt(b.x,b.y,b.z,0,0,10,b.k==1?.7:1.6,b.k==1?6:8,b.own?HC[LV].s:'235,235,235',0,2.6);if(b.k!=1){b.h=b.h||[];b.h.push([b.x,b.y,b.z]);if(b.h.length>30)b.h.shift()}}
+  if(b.own){for(const e of g.en)if(!e.dead&&distTo(e,b.x,b.y)<e.r+8){hit=1;if(b.k==0){hurt(e,b.dmg);pt(b.x,b.y,20,0,0,30,.2,6,HC[LV].s,1)}break}}
   else if(!g.over&&Math.hypot(g.p.x-b.x,g.p.y-b.y)<24){hit=1;if(b.k==3){hurtP(b.dmg);pt(b.x,b.y,30,0,0,0,.15,8,'255,120,60',1)}}
+  if(!hit){const o=hitAt(b.x,b.y);if(o){hit=1;if(b.k==0)hurtOb(o,b.dmg);if(b.k==0||b.k==3)pt(b.x,b.y,b.z,0,0,30,.25,6,TH[LV].dust,0,2)}}
   if(hit){g.pr.splice(i,1);if(b.k==1)boom(b.x,b.y,50,b.dmg,1);else if(b.k==2)boom(b.x,b.y,90,b.dmg,1);else if(b.k==4)boom(b.x,b.y,40,b.dmg,0);else if(b.k==5)boom(b.x,b.y,45,b.dmg,0)}}
  for(let i=g.pt.length-1;i>=0;i--){const q=g.pt[i];q.l-=dt;if(q.l<=0){g.pt.splice(i,1);continue}q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vx*=.97;q.vy*=.97;if(q.a)q.vz-=60*dt}
  const tx=p0.x-p0.y+(p0.vx-p0.vy)*.25,ty=(p0.x+p0.y)/2+(p0.vx+p0.vy)*.1;cam.x+=(tx-cam.x)*Math.min(1,dt*4);cam.y+=(ty-cam.y)*Math.min(1,dt*4);
@@ -160,7 +528,50 @@ function shadow(x,y,r){const s=P(x,y);X.fillStyle='rgba(40,15,0,.28)';X.beginPat
 const cols={radar:pal(25,10,38),aa:pal(80,18,34),sam:pal(60,16,36),tank:pal(70,20,32),dead:pal(20,8,14),fuel:pal(5,70,45),ammo:pal(40,70,48),armor:pal(150,50,38)};
 const dirs=(x,y,a,l,z)=>P(x+Math.cos(a)*l,y+Math.sin(a)*l,z);
 
+// Tetszőleges irányba forgatott hasáb: o a talppontok [előre, oldalra], z0..z1 magasság
+function prism(x,y,a,o,z0,z1,c){
+ const s=Math.cos(a),n=Math.sin(a),q=o.map(([u,v])=>[x+u*s-v*n,y+u*n+v*s]);
+ q.forEach((p,i)=>{const b=q[(i+1)%q.length],nx=b[1]-p[1],ny=p[0]-b[0],l=Math.hypot(nx,ny)||1;if(nx+ny<=0)return;poly([P(p[0],p[1],z0),P(b[0],b[1],z0),P(b[0],b[1],z1),P(p[0],p[1],z1)],`hsl(${c[0]},${c[1]}%,${c[2]-9+ny/l*8}%)`)});
+ poly(q.map(p=>P(p[0],p[1],z1)),`hsl(${c[0]},${c[1]}%,${c[2]+7}%)`);
+}
+const rect=(u0,u1,v)=>[[u0,-v],[u1,-v],[u1,v],[u0,v]];
+function hpBar(e,z){if(e.hp>=e.mx||e.dead)return;const b=P(e.x,e.y,z);X.fillStyle='rgba(0,0,0,.5)';X.fillRect(b[0]-20,b[1],40,5);X.fillStyle='#ff6a3a';X.fillRect(b[0]-20,b[1],40*e.hp/e.mx,5)}
+function drawShip(e){
+ const k=1-(e.sk||0);if(k<=0)return;
+ const big=e.t=='ship',L=big?78:38,B=big?19:11,z=(big?15:9)*k,a=e.fa,c=Math.cos(a),s=Math.sin(a),m=e.dead?-12:0,at=(u,h)=>P(e.x+c*u,e.y+s*u,h);
+ X.globalAlpha=Math.min(1,k*2);
+ const w=P(e.x,e.y);X.fillStyle='rgba(0,20,35,.3)';X.beginPath();X.ellipse(w[0],w[1]+4,L*1.15,L*.55,0,0,7);X.fill();
+ prism(e.x,e.y,a,[[L,0],[L*.5,B],[-L,B*.85],[-L,-B*.85],[L*.5,-B]],0,z,[208,10,(big?46:40)+m]);
+ if(big){
+  // A hátrébb lévő részeket rajzoljuk előbb
+  const parts=[[c*46+s*46,()=>{prism(e.x+c*40,e.y+s*40,a,rect(-9,9,8),z,z+8*k,[208,8,40+m]);const g=P(e.x+c*40+Math.cos(e.a)*30,e.y+s*40+Math.sin(e.a)*30,z+9*k);ln(at(40,z+6*k),g,4,'#23292e')}],
+   [0,()=>{prism(e.x,e.y,a,rect(-22,18,12),z,z+18*k,[205,9,56+m]);prism(e.x+c*4,e.y+s*4,a,rect(-9,9,9),z+18*k,z+31*k,[205,9,62+m]);ln(at(-6,z+31*k),at(-6,z+58*k),2.5,'#3a4248');if(Math.sin(G.t*5)>0&&!e.dead){const q=at(-6,z+60*k);X.fillStyle='#ff3b2e';X.beginPath();X.arc(q[0],q[1],3,0,7);X.fill()}}],
+   [-c*46-s*46,()=>{prism(e.x-c*46,e.y-s*46,a,rect(-12,10,10),z,z+9*k,[70,12,38+m]);for(const v of[-5,5])ln(P(e.x-c*52-s*v,e.y-s*52+c*v,z+9*k),P(e.x-c*36-s*v,e.y-s*36+c*v,z+20*k),4,'#d9d9d2')}]];
+  parts.sort((p,q)=>p[0]-q[0]).forEach(p=>p[1]());
+ }else{
+  prism(e.x-c*6,e.y-s*6,a,rect(-9,9,7),z,z+10*k,[205,9,58+m]);ln(at(14,z+5*k),P(e.x+c*14+Math.cos(e.a)*20,e.y+s*14+Math.sin(e.a)*20,z+8*k),3,'#1d2326');
+ }
+ X.globalAlpha=1;hpBar(e,big?88:46);
+}
+function drawBridge(e){
+ const s=P(e.x,e.y);if(s[0]<-600||s[0]>W+600||s[1]<-400||s[1]>H+400)return;
+ const part=(u0,u1)=>{for(let u=Math.ceil(u0/90)*90;u<u1;u+=90)box(e.x+u,e.y,9,26,16,pal(30,8,34));
+  prism(e.x,e.y,0,rect(u0,u1,34),14,24,[32,10,42]);poly([[u0,-26],[u1,-26],[u1,26],[u0,26]].map(([a,b])=>P(e.x+a,e.y+b,24)),'hsl(220,6%,30%)');
+  for(let u=u0+14;u<u1-18;u+=44)ln(P(e.x+u,e.y,24),P(e.x+u+18,e.y,24),2,'rgba(235,225,180,.6)');
+  for(const v of[-32,32]){ln(P(e.x+u0,e.y+v,34),P(e.x+u1,e.y+v,34),2.5,'#a59a86');for(let u=u0;u<=u1;u+=30)ln(P(e.x+u,e.y+v,24),P(e.x+u,e.y+v,34),2,'#8d8371')}};
+ if(e.dead){part(-e.len,-125);part(130,e.len);box(e.x-60,e.y+6,20,16,5,cols.dead);box(e.x+55,e.y-8,16,20,6,cols.dead);return}
+ part(-e.len,e.len);hpBar(e,66);
+}
+function drawTruck(e){
+ const s=P(e.x,e.y);if(s[0]<-80||s[0]>W+80||s[1]<-80||s[1]>H+80)return;shadow(e.x,e.y,24);const m=e.dead?-24:0,a=e.fa,c=Math.cos(a),n=Math.sin(a);
+ const cab=()=>prism(e.x+c*21,e.y+n*21,a,rect(-8,8,11),4,e.dead?12:20,[60,18,34+m]),bed=()=>prism(e.x-c*8,e.y-n*8,a,rect(-19,19,13),4,e.dead?10:28,[48,24,44+m]);
+ if(c+n>0){bed();cab()}else{cab();bed()}
+ hpBar(e,58);
+}
 function drawEnt(e){
+ if(e.t=='bridge')return;
+ if(e.t=='truck')return drawTruck(e);
+ if(e.t=='ship'||e.t=='boat'){const q=P(e.x,e.y);if(q[0]>-160&&q[0]<W+160&&q[1]>-120&&q[1]<H+160)drawShip(e);return}
  const s=P(e.x,e.y);if(s[0]<-150||s[0]>W+150||s[1]<-200||s[1]>H+200)return;shadow(e.x,e.y,e.r*.9);
  if(e.dead){box(e.x,e.y,e.r*.7,e.r*.6,6,cols.dead);return}
  const base=P(e.x,e.y,0);
@@ -179,24 +590,67 @@ function drawPk(k){
  else box(k.x,k.y,11,11,16+Math.sin(G.t*3)*2,cols[k.t],4)
 }
 function drawDc(d){const s=P(d.x,d.y);if(s[0]<-80||s[0]>W+80||s[1]<-120||s[1]>H+80)return;
+ if(LV==4){
+  if(d.t=='rock'){const v=Math.floor(d.x)%2,c=pal(d.y%360,35,30);shadow(d.x,d.y,16);box(d.x,d.y,v?17:9,v?9:17,7,c,2);box(d.x,d.y,v?9:7,v?7:9,6,pal(210,20,22),9);return}
+  const l=[s[0],s[1]-58];ln(s,l,3,'#3a3f4c');X.globalCompositeOperation='lighter';X.fillStyle='rgba(255,205,120,.13)';X.beginPath();X.ellipse(s[0],s[1],46,23,0,0,7);X.fill();X.beginPath();X.arc(l[0],l[1],13,0,7);X.fill();X.globalCompositeOperation='source-over';X.fillStyle='#ffe2a6';X.beginPath();X.arc(l[0],l[1],4,0,7);X.fill();return}
+ if(LV==3&&d.t!='rock'){const z=d.s*.8;shadow(d.x,d.y,10*z);ln(s,[s[0],s[1]-48*z],9*z,'#47602f');for(const v of[-1,1]){const y=s[1]-(v>0?20:26)*z;ln([s[0],y],[s[0]+v*15*z,y],6*z,'#3d5429');ln([s[0]+v*15*z,y],[s[0]+v*15*z,y-15*z],6*z,'#47602f')}return}
  if(d.t=='rock'){X.fillStyle='rgba(40,15,0,.25)';X.beginPath();X.ellipse(s[0]+3,s[1]+3,22*d.s,10*d.s,0,0,7);X.fill();X.fillStyle=TH[LV].rc[0];X.beginPath();X.ellipse(s[0],s[1]-5*d.s,16*d.s,10*d.s,0,0,7);X.fill();X.fillStyle=TH[LV].rc[1];X.beginPath();X.ellipse(s[0]-3,s[1]-9*d.s,10*d.s,5*d.s,0,0,7);X.fill();return}
  shadow(d.x,d.y,16*d.s);
- if(LV==1){const hh=70*d.s;ln(s,[s[0],s[1]-hh],6*d.s,'#4a3624');for(let i=0;i<6;i++){const a=i*1.05+d.x,cx=s[0]+Math.cos(a)*24*d.s,cy=s[1]-hh+Math.sin(a)*10*d.s;X.fillStyle=i%2?'#1f5a2a':'#2d7a36';X.beginPath();X.ellipse(cx,cy,26*d.s,17*d.s,0,0,7);X.fill()}X.fillStyle='#3f9a46';X.beginPath();X.ellipse(s[0],s[1]-hh-6*d.s,22*d.s,13*d.s,0,0,7);X.fill();return}
+ if(LV==1||LV==6){const hh=70*d.s;ln(s,[s[0],s[1]-hh],6*d.s,'#4a3624');for(let i=0;i<6;i++){const a=i*1.05+d.x,cx=s[0]+Math.cos(a)*24*d.s,cy=s[1]-hh+Math.sin(a)*10*d.s;X.fillStyle=i%2?'#1f5a2a':'#2d7a36';X.beginPath();X.ellipse(cx,cy,26*d.s,17*d.s,0,0,7);X.fill()}X.fillStyle='#3f9a46';X.beginPath();X.ellipse(s[0],s[1]-hh-6*d.s,22*d.s,13*d.s,0,0,7);X.fill();return}
  if(LV==2){ln(s,[s[0],s[1]-14*d.s],6*d.s,'#4a3a2c');for(let i=0;i<3;i++){const y=s[1]-14*d.s-i*20*d.s,w=(34-i*9)*d.s;poly([[s[0]-w,y],[s[0]+w,y],[s[0],y-34*d.s]],'#1f4a3a');poly([[s[0]-w*.6,y-8*d.s],[s[0]+w*.6,y-8*d.s],[s[0],y-34*d.s]],'#e8f2f8')}return}
  const h=62*d.s,t=[s[0]+8*d.s,s[1]-h];X.strokeStyle='#5d4430';X.lineWidth=5*d.s;X.lineCap='round';X.beginPath();X.moveTo(s[0],s[1]);X.quadraticCurveTo(s[0]+2,s[1]-h*.6,t[0],t[1]);X.stroke();
  X.strokeStyle='#3d7a3a';X.lineWidth=4*d.s;for(let i=0;i<7;i++){const a=i/7*6.28+d.x,e=[t[0]+Math.cos(a)*30*d.s,t[1]+Math.sin(a)*12*d.s+10*d.s];X.beginPath();X.moveTo(t[0],t[1]);X.quadraticCurveTo(t[0]+Math.cos(a)*18*d.s,t[1]-10*d.s,e[0],e[1]);X.stroke()}}
+const hsl=(c,l)=>`hsl(${c[0]},${c[1]}%,${c[2]+l}%)`;
+// Takarja-e az akadály a mögötte lévő pontot? Ilyenkor áttetszően rajzoljuk.
+const covers=(o,x,y,z)=>x+y<o.x+o.y&&Math.abs((x-y)-(o.x-o.y))<o.w*2+12&&(x+y)/2-z+14>(o.x+o.y)/2-o.w-o.h;
+// A két látható oldalfal egy sávja: u 0..1 a fal mentén, z a magasság
+const wallS=(o,u0,u1,z0,z1,c)=>{const a=o.x-o.w+u0*2*o.w,b=o.x-o.w+u1*2*o.w,y=o.y+o.w;poly([P(a,y,z0),P(b,y,z0),P(b,y,z1),P(a,y,z1)],c)};
+const wallE=(o,u0,u1,z0,z1,c)=>{const a=o.y-o.w+u0*2*o.w,b=o.y-o.w+u1*2*o.w,x=o.x+o.w;poly([P(x,a,z0),P(x,b,z0),P(x,b,z1),P(x,a,z1)],c)};
+const roof=(o,w,z,c)=>poly([P(o.x-w,o.y-w,z),P(o.x+w,o.y-w,z),P(o.x+w,o.y+w,z),P(o.x-w,o.y+w,z)],c);
+function drawOb(o){
+ const s=P(o.x,o.y);if(s[0]<-o.w*2||s[0]>W+o.w*2||s[1]<-o.w||s[1]-o.w-o.h>H)return;
+ const col=OBC[LV];
+ if(o.dead){box(o.x,o.y,o.w*.9,o.w*.9,5,cols.dead);box(o.x-14,o.y+8,14,12,13,cols.dead);box(o.x+18,o.y-12,11,14,10,cols.dead);if(rnd()<.03)pt(o.x+(rnd()-.5)*50,o.y+(rnd()-.5)*50,10,0,0,30,1.6,9,'60,56,54',0,2.4);return}
+ const hid=covers(o,G.p.x,G.p.y,48)||G.en.some(e=>!e.dead&&covers(o,e.x,e.y,20))||G.pk.some(k=>covers(o,k.x,k.y,10));
+ X.globalAlpha=hid?.42:1;
+ if(o.t=='cliff'){
+  const k=cell(o.x,o.y),j=k%N,nb=q=>q&&!q.dead&&q.t=='cliff'?q.h:0,sh=j<N-1?nb(G.gr[k+1]):0,eh=k+N<N*N?nb(G.gr[k+N]):0,c=col.c;
+  // Rétegzett sziklafal; a szomszéd szikla által takart részt nem rajzoljuk
+  for(let i=0;i<4;i++){const z0=o.h*i/4,z1=o.h*(i+1)/4,d=i%2?3:-2;if(z1>sh)wallS(o,0,1,Math.max(z0,sh),z1+.5,hsl(c,d-5+i));if(z1>eh)wallE(o,0,1,Math.max(z0,eh),z1+.5,hsl(c,d-15+i))}
+  roof(o,o.w+.5,o.h,hsl(c,8+o.c%5));
+  const u=o.c%7*6-18;X.fillStyle=hsl(c,LV==2?30:14);X.beginPath();const q=P(o.x+u,o.y-u*.6,o.h);X.ellipse(q[0],q[1],30,12,0,0,7);X.fill();
+ }else{
+  const c=col.h[o.c%col.h.length],city=LV==4,rows=city?Math.floor((o.h-14)/20):2,n=city?4:3;
+  shadow(o.x+8,o.y+8,o.w*1.1);
+  wallS(o,0,1,0,o.h,hsl(c,0));wallE(o,0,1,0,o.h,hsl(c,-10));
+  for(let i=0;i<rows;i++)for(let u=0;u<n;u++)for(const f of[0,1]){
+   const lit=city&&hash(o.c+i*7+f*31,u*3+o.x)>.5,z=12+i*(city?20:26),a=(u+.28)/n,b=(u+.72)/n;
+   if(!city&&!i&&u==1){(f?wallE:wallS)(o,a,b,0,24,hsl(c,-24));continue}
+   (f?wallE:wallS)(o,a,b,z,z+(city?11:12),lit?(f?'#d9a94e':'#ffd27a'):hsl(c,f?-22:-17));
+  }
+  roof(o,o.w,o.h,hsl(col.roof,-4));roof(o,o.w-6,o.h,hsl(col.roof,3));
+  if(city){box(o.x-12,o.y-10,12,10,10,pal(222,8,26),o.h);if(o.h>125&&Math.sin(G.t*3+o.c)>0){const q=P(o.x+20,o.y+20,o.h+14);X.fillStyle='#ff4b3a';X.beginPath();X.arc(q[0],q[1],3,0,7);X.fill()}}
+  else box(o.x+10,o.y-12,6,6,12,pal(c[0],c[1],c[2]-6),o.h);
+  if(o.hp<o.mx){const q=P(o.x,o.y,o.h+30);X.fillStyle='rgba(0,0,0,.5)';X.fillRect(q[0]-20,q[1],40,5);X.fillStyle='#ffd27a';X.fillRect(q[0]-20,q[1],40*o.hp/o.mx,5)}
+ }
+ X.globalAlpha=1;
+}
 function drawHeli(){
  const p=G.p,z=48+Math.sin(G.t*3)*2;if(G.over&&G.p.armor<=0)return;shadow(p.x,p.y,30);
  const fx=Math.cos(p.a),fy=Math.sin(p.a),rx=-fy,ry=fx,q=(u,v,h=0)=>P(p.x+fx*u+rx*v,p.y+fy*u+ry*v,z+h);
- ln(q(-6,0),q(-44,0,4),5,'#2e3426');ln(q(-44,0,4),q(-47,0,16),4,'#2e3426');
- ln(q(-4,-24),q(-4,24),5,'#262b20');for(const v of[-24,24])ln(q(2,v),q(10,v),6,'#d9d4c4');
- ln(q(-12,0),q(18,0),18,'#4d5838');ln(q(-12,0,6),q(18,0,6),10,'#6a7850');ln(q(12,0,5),q(24,0,3),9,'#8fd0ea');
+ const [ch,cs,cl0]=HC[LV].h,c=d=>`hsl(${ch},${cs}%,${cl0+d}%)`,edge='rgba(8,10,16,.8)';
+ // Sötét kontúr a test alatt, hogy a gép minden talajon elváljon
+ ln(q(-6,0),q(-44,0,4),8,edge);ln(q(-4,-24),q(-4,24),8,edge);ln(q(-12,0),q(18,0),21,edge);
+ ln(q(-6,0),q(-44,0,4),5,c(-8));ln(q(-44,0,4),q(-47,0,16),4,c(-14));
+ ln(q(-4,-24),q(-4,24),5,c(-16));for(const v of[-24,24])ln(q(2,v),q(10,v),6,'#d9d4c4');
+ ln(q(-12,0),q(18,0),18,c(-4));ln(q(-12,0,6),q(18,0,6),10,c(10));ln(q(12,0,5),q(24,0,3),9,LV==5?'#2c6f96':'#bfeaff');
  const h=q(0,0,20),r=42,t=G.t*38;X.fillStyle='rgba(225,235,240,.11)';X.beginPath();X.ellipse(h[0],h[1],r*1.41,r*.71,0,0,7);X.fill();
  for(let k=0;k<4;k++){const a=t+k*Math.PI/2;ln(h,P(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,z+20),3,'rgba(15,15,15,.5)')}
  X.fillStyle='#222';X.beginPath();X.arc(h[0],h[1],4,0,7);X.fill();
 }
-function drawPr(b){const s=P(b.x,b.y,b.z),m=.035;if(b.h&&b.h.length>1){const h=b.h;for(let i=1;i<h.length;i++){const f=i/h.length;ln(P(h[i-1][0],h[i-1][1],h[i-1][2]),P(h[i][0],h[i][1],h[i][2]),1+f*4,`rgba(255,255,255,${f*.55})`)}}
- if(b.k==0)ln(s,P(b.x-b.vx*m,b.y-b.vy*m,b.z),2.5,'rgba(255,225,130,.95)');
+function drawPr(b){const s=P(b.x,b.y,b.z),m=.035,sc=HC[LV].s,oc=HC[LV].o;if(b.h&&b.h.length>1){const h=b.h;for(let i=1;i<h.length;i++){const f=i/h.length;ln(P(h[i-1][0],h[i-1][1],h[i-1][2]),P(h[i][0],h[i][1],h[i][2]),1+f*4,`rgba(${b.own?sc:'255,255,255'},${f*.6})`)}}
+ if(b.k==0){const e=P(b.x-b.vx*m,b.y-b.vy*m,b.z);ln(s,e,5.5,oc);ln(s,e,3,`rgb(${sc})`)}
+ else if(b.own){const e=P(b.x-b.vx*.05,b.y-b.vy*.05,b.z);X.fillStyle=`rgba(${sc},.4)`;X.beginPath();X.arc(s[0],s[1],11,0,7);X.fill();ln(s,e,8,oc);ln(s,e,5,`rgb(${sc})`)}
  else if(b.k==3||b.k==4){ln(s,P(b.x-b.vx*.04,b.y-b.vy*.04,b.z),3,'rgba(255,120,60,.95)')}
  else{X.globalCompositeOperation='lighter';X.fillStyle='rgba(255,170,60,.5)';X.beginPath();X.arc(s[0],s[1],9,0,7);X.fill();X.globalCompositeOperation='source-over';ln(s,P(b.x-b.vx*.05,b.y-b.vy*.05,b.z),4,'#fff')}}
 function drawPt(q){const s=P(q.x,q.y,q.z),f=q.l/q.m;if(q.a)X.globalCompositeOperation='lighter';X.fillStyle=`rgba(${q.c},${f*(q.a?.8:.5)})`;X.beginPath();X.arc(s[0],s[1],q.r*(1+(1-f)*q.g),0,7);X.fill();if(q.a)X.globalCompositeOperation='source-over'}
@@ -207,20 +661,27 @@ function ground(){
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
   const c=P((i+.5)*T,(j+.5)*T);if(c[0]<-T*1.5||c[0]>W+T*1.5||c[1]<-T||c[1]>H+T)continue;
   if(i<0||j<0||i>=S/T||j>=S/T)X.fillStyle=TH[LV].o;
-  else{const n=vn(i*.09,j*.09)*.65+vn(i*.35,j*.35)*.25+hash(i,j)*.04,lt=(vn(i*.09+.06,j*.09-.06)-vn(i*.09,j*.09))*70,rk=vn(i*.05+40,j*.05+40)>.66;
-   X.fillStyle=rk?TH[LV].r(n,lt):TH[LV].g(n,lt)}
+  else{const n=vn(i*.09,j*.09)*.65+vn(i*.35,j*.35)*.25+hash(i,j)*.04,lt=(vn(i*.09+.06,j*.09-.06)-vn(i*.09,j*.09))*70,rk=LV==4?i%8>3&&j%8>3:vn(i*.05+40,j*.05+40)>.66;
+   const wt=G.wet?G.wet[i*V+j]:0,wc=TH[LV].w,sc=TH[LV].sh;
+   if(wt==1||wt==2)X.fillStyle=`hsl(${wc[0]-(wt==2?8:0)},${wc[1]}%,${wc[2]+(wt==2?11:0)+n*7+Math.sin(G.t*1.6+i*.9+j*.6)*1.5}%)`;
+   else if(wt==3)X.fillStyle=`hsl(${sc[0]},${sc[1]}%,${sc[2]+n*8+lt*.4}%)`;
+   else X.fillStyle=rk?TH[LV].r(n,lt):TH[LV].g(n,lt)}
   X.beginPath();X.moveTo(c[0],c[1]-T/2-1);X.lineTo(c[0]+T+1,c[1]);X.lineTo(c[0],c[1]+T/2+1);X.lineTo(c[0]-T-1,c[1]);X.fill()}
+ // Város: szaggatott felezővonal az utcák közepén
+ if(LV==4)for(let k=2;k<S/T;k+=8)for(let m=Math.max(0,Math.min(i0,j0));m<Math.min(S/T,Math.max(i1,j1));m++)if(m%8>3){ln(P(k*T,m*T+15),P(k*T,m*T+42),2,'rgba(230,220,170,.35)');ln(P(m*T+15,k*T),P(m*T+42,k*T),2,'rgba(230,220,170,.35)')}
 }
 function panel(x,y,w,h){X.fillStyle='rgba(24,14,10,.6)';X.beginPath();X.roundRect(x,y,w,h,8);X.fill();X.strokeStyle='rgba(255,220,170,.15)';X.lineWidth=1;X.stroke()}
 function bar(x,y,w,v,c,l){X.fillStyle='rgba(255,255,255,.1)';X.fillRect(x,y,w,8);X.fillStyle=c;X.fillRect(x,y,w*Math.max(0,v),8);X.fillStyle='#f6e7cf';X.font='500 12px Oswald,sans-serif';X.textAlign='left';X.fillText(l,x,y-5)}
 function hud(){
  const g=G,p=g.p;X.textBaseline='alphabetic';
  panel(16,16,200,78);bar(30,42,170,p.armor/100,p.armor<30?'#ff4b3a':'#7bd88f','ARMOR');bar(30,74,170,p.fuel/100,p.fuel<25?'#ff4b3a':'#ffb347','FUEL');
- panel(W-216,16,200,78);X.fillStyle='#f6e7cf';X.textAlign='left';X.font='500 14px Oswald,sans-serif';X.fillText('Radar stations  '+g.rad+'/4',W-202,40);X.fillText('Soldiers rescued  '+g.mia+'/3',W-202,62);X.fillText('Score  '+g.score,W-202,84);
+ const run=g.exit?Math.min(...g.en.filter(e=>e.t=='truck'&&!e.dead).map(e=>e.left/e.sp)):Infinity;panel(W-216,16,200,run<Infinity?100:78);X.fillStyle='#f6e7cf';X.textAlign='left';X.font='500 14px Oswald,sans-serif';X.fillText(g.ms.hud+'  '+g.rad+'/'+g.ms.n,W-202,40);if(run<Infinity){const s=Math.max(0,Math.ceil(run+Math.max(0,8-g.t)));X.fillStyle=s<40?'#ff6a5a':'#ffb347';X.fillText('Convoy escapes in  '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),W-202,106);X.fillStyle='#f6e7cf'}X.fillText('Soldiers rescued  '+g.mia+'/3',W-202,62);X.fillText('Score  '+g.score,W-202,84);
  const w=[['Machine gun',p.gun],['Hydra',p.rk],['Hellfire',p.hl]],bw=330,bx=W/2-bw/2,by=H-62;panel(bx,by,bw,46);X.textAlign='center';
  w.forEach((a,i)=>{const cx=bx+bw/6+i*bw/3;X.fillStyle=a[1]>0?'#f6e7cf':'#ff6a5a';X.font='700 20px Oswald,sans-serif';X.fillText(a[1],cx,by+22);X.fillStyle='rgba(246,231,207,.6)';X.font='500 11px Oswald,sans-serif';X.fillText(a[0],cx,by+38)});
- const m=130,mx=16,my=H-m-16,sc=m/S;panel(mx,my,m,m);
- for(const e of g.en){if(e.dead)continue;X.fillStyle=e.t=='radar'?'#ff4b3a':'rgba(255,150,100,.55)';const r=e.t=='radar'?4:2;X.fillRect(mx+e.x*sc-r/2,my+e.y*sc-r/2,r,r)}
+ const m=130,mx=16,my=H-m-16,sc=m/S;panel(mx,my,m,m);if(g.map){X.globalAlpha=.55;X.drawImage(g.map,mx,my,m,m);X.globalAlpha=1}
+ if(g.exit&&g.rad<g.ms.n){X.strokeStyle='#ff4b3a';X.lineWidth=2;X.beginPath();X.arc(mx+g.exit[0]*sc,my+g.exit[1]*sc,6,0,7);X.stroke()}
+ for(const o of g.ob)if(!o.dead){X.fillStyle=o.t=='cliff'?'rgba(190,165,140,.38)':'rgba(150,180,215,.5)';const w=o.w*sc;X.fillRect(mx+o.x*sc-w,my+o.y*sc-w,w*2,w*2)}
+ for(const e of g.en){if(e.dead)continue;const goal=e.t==g.ms.t;X.fillStyle=goal?'#ff4b3a':'rgba(255,150,100,.55)';const r=goal?4:2;X.fillRect(mx+e.x*sc-r/2,my+e.y*sc-r/2,r,r)}
  for(const k of g.pk)if(k.t=='mia'){X.fillStyle='#fff';X.beginPath();X.arc(mx+k.x*sc,my+k.y*sc,3,0,7);X.fill()}
  X.fillStyle='#ffb347';X.beginPath();X.arc(mx+p.x*sc,my+p.y*sc,4,0,7);X.fill();
  if(g.mt>0){X.globalAlpha=Math.min(1,g.mt);X.font='700 24px Oswald,sans-serif';X.textAlign='center';X.fillStyle='#fff';X.fillText(g.msg,W/2,H*.2);X.globalAlpha=1}
@@ -228,17 +689,81 @@ function hud(){
 function draw(){
  ox=(Math.random()-.5)*shake*2;oy=(Math.random()-.5)*shake*2;
  ground();
- const L=[];for(const d of G.dc)L.push([d.x+d.y,()=>drawDc(d)]);for(const e of G.en)L.push([e.x+e.y,()=>drawEnt(e)]);for(const k of G.pk)L.push([k.x+k.y,()=>drawPk(k)]);L.push([G.p.x+G.p.y,drawHeli]);
+ for(const e of G.en)if(e.t=='bridge')drawBridge(e);
+ // A konvoj kijárata
+ if(G.exit&&G.rad<G.ms.n){const s=P(G.exit[0],G.exit[1]),u=.5+.5*Math.sin(G.t*4);X.strokeStyle=`rgba(255,75,58,${.45+u*.45})`;X.lineWidth=4;X.beginPath();X.ellipse(s[0],s[1],62+u*8,31+u*4,0,0,7);X.stroke();X.fillStyle='rgba(255,75,58,.16)';X.fill()}
+ const L=[];for(const d of G.dc)L.push([d.x+d.y,()=>drawDc(d)]);for(const e of G.en)L.push([e.x+e.y,()=>drawEnt(e)]);for(const k of G.pk)L.push([k.x+k.y,()=>drawPk(k)]);for(const o of G.ob)L.push([o.dead?o.x+o.y-o.w*2:o.x+o.y,()=>drawOb(o)]);L.push([G.p.x+G.p.y,drawHeli]);
  L.sort((a,b)=>a[0]-b[0]);for(const l of L)l[1]();
  G.pr.forEach(drawPr);G.pt.forEach(drawPt);if(LV==2)flakes();
  if(M.r&&state=='play'){X.strokeStyle='rgba(255,230,180,.6)';X.fillStyle='rgba(255,230,180,.8)';X.lineWidth=2;X.beginPath();X.arc(M.ax,M.ay,14,0,7);X.stroke();X.beginPath();X.moveTo(M.ax,M.ay);X.lineTo(M.x,M.y);X.stroke();X.beginPath();X.arc(M.x,M.y,5,0,7);X.fill()}
+ if(LV==4){const s=P(G.p.x,G.p.y,48),n=X.createRadialGradient(s[0],s[1],190,s[0],s[1],640);n.addColorStop(0,'rgba(4,6,18,0)');n.addColorStop(1,'rgba(4,6,18,.74)');X.fillStyle=n;X.fillRect(0,0,W,H)}
  X.fillStyle=TH[LV].tint;X.fillRect(0,0,W,H);X.fillStyle=vg;X.fillRect(0,0,W,H);
  if(G.flash>0){X.fillStyle=`rgba(255,40,20,${G.flash*1.2})`;X.fillRect(0,0,W,H)}
  hud();
 }
 let last=0;
-function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(state=='menu'){G.t+=dt;for(const q of G.pt)q.l=q.m}else upd(dt);rotor();draw();requestAnimationFrame(frame)}
-function start(){audio();init();M.l=M.r=0;state='play';document.getElementById('ov').style.display='none';document.querySelector('.k').style.display='block'}
-document.getElementById('go').onclick=start;
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(state=='menu'){G.t+=dt;for(const q of G.pt)q.l=q.m}else if(state!='pause')upd(dt);rotor();draw();requestAnimationFrame(frame)}
+// A főképernyő megjelenítése adott címmel és fő gombbal
+function screen(title,go){const q=i=>document.getElementById(i);q('t').textContent=title;q('go').textContent=go;q('again').hidden=state!='pause';document.querySelector('.k').style.display='block';q('ov').style.display='flex'}
+function letGo(){M.l=M.r=0;for(const k in K)K[k]=0}
+function pause(){if(state!='play'||G.over)return;state='pause';letGo();document.getElementById('d').textContent=G.ms.txt;screen('Paused','Continue')}
+function resume(){if(state!='pause')return;letGo();state='play';document.getElementById('ov').style.display='none'}
+function start(){audio();init();toast({radar:'Destroy the radar stations',truck:'Stop the convoy',ship:'Sink the warships',bridge:'Destroy the bridges'}[G.ms.t]);M.l=M.r=0;state='play';document.getElementById('ov').style.display='none';document.querySelector('.k').style.display='block'}
+document.getElementById('go').onclick=()=>state=='pause'?resume():start();document.getElementById('again').onclick=start;
 document.querySelectorAll('#lv .s').forEach(b=>b.onclick=()=>selectLv(+b.dataset.l));selectLv(0);requestAnimationFrame(frame);
-</script></body></html>
+
+/* ---------- Controller-kiosztás ---------- */
+PadControl.init({
+  menus: '#ov',
+  primary: ['#go'],
+  keys: { dleft: 'ArrowLeft', dright: 'ArrowRight', dup: 'ArrowUp', ddown: 'ArrowDown', a: 'Space', rt: 'Space', x: 'KeyZ', rb: 'KeyZ', b: 'KeyX', y: 'KeyX', lb: 'KeyX', start: 'Escape' },
+  menuKeys: { b: 'Escape' },
+  hint: 'Stick / D-pad: move · A / RT: machine gun · X / RB: Hydra rocket · B / Y / LB: Hellfire · Menu (Start): pause'
+});
+</script>
+<script>
+/* Egérkurzor elrejtése controlleres játéknál: a controller bármely gombja vagy karja elrejti,
+   és csak az egér tényleges elmozdítása hozza vissza. */
+(() => {
+  const root = document.documentElement, css = document.createElement('style');
+  css.textContent = 'html[data-pad-cursor],html[data-pad-cursor] *,html[data-pad-cursor] *::before,html[data-pad-cursor] *::after{cursor:none!important}';
+  document.head.append(css);
+  let x = null, y = null, movedAt = -1000;
+  addEventListener('mousemove', e => {
+    // A böngésző álló egérnél is küldhet mousemove-ot, akár 1 képpontos kerekítési eltéréssel
+    if (!e.isTrusted) return;
+    if (x !== null && Math.hypot(e.screenX - x, e.screenY - y) < 2) return;
+    const first = x === null;
+    x = e.screenX; y = e.screenY;
+    if (first) return;
+    movedAt = performance.now();
+    root.removeAttribute('data-pad-cursor');
+  }, { capture: true, passive: true });
+  const used = p => p && p.connected && p.buttons.length > 3 &&
+    (p.buttons.some(b => b.pressed || b.value > 0.35) || p.axes.slice(0, 4).some(a => Math.abs(a) > 0.3));
+  (function poll() {
+    requestAnimationFrame(poll);
+    // Egérmozgás után fél másodpercig nem rejtjük el újra, hogy a kurzor ne villogjon
+    if (root.hasAttribute('data-pad-cursor') || performance.now() - movedAt < 500 || !document.hasFocus()) return;
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])]; } catch (_) {}
+    if (pads.some(used)) root.setAttribute('data-pad-cursor', '');
+  })();
+})();
+</script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  // Teljes képernyőn az Esc a játéké marad (szünet, menü); kilépni az F-fel vagy az Esc nyomva tartásával lehet
+  const lock = () => { if (!on) return navigator.keyboard?.lock?.(['Escape']); navigator.keyboard?.unlock?.(); };
+  Promise.resolve(change?.call(on ? d : root)).then(lock).catch(() => {});
+}, true);
+</script>
+</body></html>

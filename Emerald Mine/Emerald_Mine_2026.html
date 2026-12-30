@@ -50,6 +50,7 @@ body{min-height:100vh;height:100vh;display:flex;align-items:center;justify-conte
 .stat-box{min-width:82px;padding:7px 11px;border:1px solid rgba(126,255,205,.13);border-radius:12px;background:rgba(255,255,255,.035);box-shadow:inset 0 1px rgba(255,255,255,.03)}
 .stat-label{display:block;font-size:.58rem;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:800}
 .stat-val{display:block;margin-top:2px;font-size:.98rem;font-weight:850;font-variant-numeric:tabular-nums}
+.key-red{color:#ff7a6b}.key-blue{color:#6bb4ff}
 .stat-val.emerald{color:var(--mint)} .stat-val.warning{color:var(--danger);animation:pulse .8s infinite}
 
 .controls-bar{display:flex;align-items:center;gap:7px}
@@ -161,25 +162,14 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         min-height: 0;
     }
 
-    @media (max-height: 700px) {
-        .canvas-wrapper canvas {
-            width: min(100%, calc(100dvh - 125px));
-        }
+    /* A teljes pálya mindig látszik: kisebb ablakban arányosan kicsinyül, 960x640-nél nem nő nagyobbra */
+    .canvas-wrapper canvas {
+        width: 100%;
+        height: 100%;
+        max-width: 960px;
+        max-height: 640px;
+        object-fit: contain;
     }
-
-    @media (max-height: 560px) {
-        .canvas-wrapper canvas {
-            width: min(100%, calc(100dvh - 92px));
-        }
-    }
-
-    @media (max-width: 560px) {
-        .canvas-wrapper canvas {
-            width: min(100%, calc(100dvw - 24px));
-            max-height: 100%;
-        }
-    }
-
 </style>
 </head>
 <body>
@@ -212,6 +202,10 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         <span class="stat-label">Lives</span>
         <span class="stat-val" id="ui-lives">3</span>
       </div>
+      <div class="stat-box" hidden>
+        <span class="stat-label">Keys</span>
+        <span class="stat-val" id="ui-keys">–</span>
+      </div>
     </div>
 
     <div class="controls-bar">
@@ -242,6 +236,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       <span><kbd>Space</kbd> + Direction: Dig in place</span>
       <span><kbd>B</kbd> Dynamite</span>
       <span><kbd>R</kbd> Restart</span>
+      <span><kbd>F</kbd> Full screen</span>
     </div>
 
     <div class="touch-pad">
@@ -254,6 +249,197 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
   </div>
 </div>
 
+<script>
+/* ---------- Controller (Gamepad API) ----------
+   A Gamepad API nem küld eseményeket, ezért képkockánként olvassuk ki, és a gombokat a játék
+   meglévő billentyűire fordítjuk. Az egér, az érintés és a billentyűzet változatlanul működik. */
+const PadControl = (() => {
+  const NAMES = ['a','b','x','y','lb','rb','lt','rt','back','start','l3','r3','dup','ddown','dleft','dright'];
+  const DIRS = ['left','right','up','down'];
+  const DEAD = 0.22, GRACE = 400, NONE = Object.freeze({ x: 0, y: 0, m: 0 });
+  const REPEAT = Object.fromEntries(DIRS.flatMap(d => [[d, [300, 100]], ['d' + d, [300, 100]]]));
+  const api = { left: NONE, right: NONE, speed, init };
+  let cfg = null, sources = [], memory = [], prev = new Set(), blocked = new Set();
+  const held = new Map(); // kiosztás (billentyűkód vagy függvény) -> következő ismétlés ideje
+  let mode = [], since = 0, last = 0, sel = null, selIndex = 0, hint = null, seenAt = 0;
+
+  // Sugárirányú holtsáv: a kar enyhe elmozdulása is használható marad
+  function stick(x = 0, y = 0) {
+    const m = Math.hypot(x, y);
+    if (m < DEAD) return NONE;
+    const n = Math.min(1, (m - DEAD) / (0.95 - DEAD));
+    return { x: x / m * n, y: y / m * n, m: n };
+  }
+
+  function connected() {
+    try { return [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.buttons.length > 3); }
+    catch (_) { return []; }
+  }
+
+  // Egy (vagy több, összevont) controller állapota
+  function read(pads, i) {
+    const mem = memory[i] || (memory[i] = { on: {}, dir: null, cand: [] }), on = {};
+    NAMES.forEach((n, k) => {
+      const limit = mem.on[n] ? 0.2 : 0.35; // két küszöb, hogy az analóg trigger ne remegjen
+      on[n] = pads.some(p => p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > limit));
+    });
+    const best = k => pads.map(p => stick(p.axes[k], p.axes[k + 1])).reduce((a, b) => b.m > a.m ? b : a, NONE);
+    const l = best(0), r = best(2);
+    if (cfg.fourWay) {
+      // Rácsos játékok: egyszerre csak egy irány, mindig a legutóbb megnyomott
+      const cand = DIRS.filter(d => on['d' + d]), wasX = mem.stick === 'left' || mem.stick === 'right';
+      const horizontal = Math.abs(l.x) > Math.abs(l.y) * (wasX ? 0.77 : 1.3);
+      mem.stick = l.m < (mem.stick ? 0.3 : 0.45) ? null : horizontal ? (l.x < 0 ? 'left' : 'right') : (l.y < 0 ? 'up' : 'down');
+      if (mem.stick && !cand.includes(mem.stick)) cand.push(mem.stick);
+      const fresh = cand.find(d => !mem.cand.includes(d));
+      if (fresh) mem.dir = fresh; else if (!cand.includes(mem.dir)) mem.dir = cand[0] || null;
+      mem.cand = cand;
+      DIRS.forEach(d => { on[d] = mem.dir === d; });
+    } else {
+      const part = { left: -l.x, right: l.x, up: -l.y, down: l.y };
+      DIRS.forEach(d => { on[d] = on['d' + d] || (part[d] > (mem.on[d] ? 0.08 : 0.14) && part[d] > l.m * 0.38); });
+    }
+    mem.on = on;
+    return { on, l, r };
+  }
+
+  // Analóg kar esetén 0..1, minden más bemenetnél 1: a játék ezzel szorozza a mozgás sebességét
+  function speed(axis, i = 0) {
+    const s = sources[i];
+    if (!s) return 1;
+    const digital = axis === 'x' ? s.on.dleft || s.on.dright : s.on.dup || s.on.ddown;
+    return digital || !s.l[axis] ? 1 : Math.max(0.12, Math.abs(s.l[axis]));
+  }
+
+  function send(type, code, repeat = false) {
+    const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace(/^(Shift|Control)(Left|Right)$/, '$1');
+    document.dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true }));
+  }
+  const fire = (b, repeat) => typeof b === 'function' ? b() : send('keydown', b, repeat);
+  function release(b) { held.delete(b); if (typeof b === 'string') send('keyup', b); }
+
+  const visible = el => !!el && !el.hidden && !el.classList.contains('hidden') && el.getClientRects().length > 0;
+  const items = menu => [...menu.querySelectorAll('button:not([disabled])')].filter(visible);
+
+  function primary(menu) {
+    for (const q of cfg.primary || []) { const el = menu.querySelector(q); if (visible(el)) return el; }
+    return items(menu)[0] || null;
+  }
+  function select(el) {
+    if (sel === el) return;
+    sel?.classList.remove('pad-selected');
+    sel = el;
+    el?.classList.add('pad-selected');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  function navigate(menu, dir) {
+    const from = sel.getBoundingClientRect(), side = dir === 'left' || dir === 'right', sign = dir === 'left' || dir === 'up' ? -1 : 1;
+    let best = null, score = Infinity;
+    for (const el of items(menu)) {
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - from.left - from.width / 2, dy = r.top + r.height / 2 - from.top - from.height / 2;
+      const main = (side ? dx : dy) * sign, cross = Math.abs(side ? dy : dx);
+      if (el === sel || main < 5 || (side && cross > from.height)) continue;
+      if (main + cross * 0.5 < score) { score = main + cross * 0.5; best = el; }
+    }
+    if (best) select(best);
+  }
+
+  function showHint(on) {
+    if (!hint) {
+      const css = document.createElement('style');
+      css.textContent = '.pad-selected{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(0,0,0,.55)!important}' +
+        '#pad-hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;pointer-events:none;box-sizing:border-box;width:max-content;max-width:96vw;' +
+        'padding:6px 14px;border-radius:14px;background:rgba(5,10,22,.88);border:1px solid rgba(255,255,255,.3);color:#eef4ff;font:600 13px/1.4 system-ui,sans-serif;text-align:center}' +
+        '#pad-hint[hidden]{display:none}';
+      hint = document.createElement('div');
+      hint.id = 'pad-hint';
+      hint.textContent = '🎮 ' + cfg.hint;
+      if (cfg.hintTop) { hint.style.bottom = 'auto'; hint.style.top = '8px'; }
+      document.head.append(css);
+      document.body.append(hint);
+    }
+    if (hint.hidden === on) hint.hidden = !on;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const found = connected(), pads = document.hasFocus() ? found : [];
+    if (!found.length) seenAt = 0; else if (!seenAt) seenAt = now;
+    if (!pads.length) {
+      [...held.keys()].forEach(release);
+      sources = []; memory = []; mode = []; prev.clear(); blocked.clear();
+      api.left = api.right = NONE;
+      if (!found.length) { select(null); if (hint) showHint(false); }
+      return;
+    }
+
+    const menu = [...document.querySelectorAll(cfg.menus || '#pad-none')].find(visible) || null;
+    const idle = !!menu || !!cfg.idle?.();
+    const map = menu ? { a: 'Enter', start: 'Enter', ...cfg.menuKeys } : typeof cfg.keys === 'function' ? cfg.keys() : cfg.keys;
+    const perPad = !menu && Array.isArray(map);
+    sources = perPad ? map.map((_, i) => read(pads.slice(i, i + 1), i)) : [read(pads, 0)];
+    api.left = menu ? NONE : sources[0].l;
+    api.right = menu ? NONE : sources[0].r;
+    showHint(idle || (!!cfg.brief && now - seenAt < 12000));
+
+    // Módváltáskor (menü <-> játék) a még nyomva tartott gomb nem számít újnak
+    const id = [menu, menu ? null : map, idle], changed = id.some((v, i) => v !== mode[i]);
+    if (changed) {
+      mode = id; since = now;
+      [...held.keys()].forEach(release);
+      select(null);
+    }
+
+    const active = new Set(), fresh = new Set();
+    sources.forEach((s, i) => {
+      for (const n in s.on) {
+        const k = i + n, dir = DIRS.includes(n) || DIRS.includes(n.slice(1));
+        if (!s.on[n]) { blocked.delete(k); continue; }
+        if (menu ? changed || (!dir && now - since < GRACE) : !dir && (changed || (idle && now - since < GRACE))) blocked.add(k);
+        if (blocked.has(k)) continue;
+        active.add(k);
+        if (!prev.has(k)) fresh.add(k);
+      }
+    });
+    prev = active;
+
+    if (menu) {
+      const list = items(menu);
+      if (!list.includes(sel)) select(sel && !sel.isConnected && list[selIndex] || primary(menu));
+      if (sel) for (const d of DIRS) if (fresh.has('0' + d)) navigate(menu, d);
+      selIndex = list.indexOf(sel);
+      if (fresh.has('0a')) sel?.click();
+      else if (fresh.has('0start')) primary(menu)?.click();
+      else for (const n in cfg.menuKeys) if (fresh.has('0' + n)) {
+        const b = cfg.menuKeys[n];
+        fire(b, false);
+        if (typeof b === 'string') send('keyup', b);
+        break;
+      }
+      return;
+    }
+
+    if (cfg.onUse && sources.some(s => s.l.m || s.r.m || Object.values(s.on).some(Boolean))) cfg.onUse();
+    cfg.frame?.(sources[0], dt);
+
+    const want = new Map();
+    (perPad ? map : [map]).forEach((m, i) => {
+      for (const n in m) if (active.has(i + n)) want.set(m[n], idle ? null : (cfg.repeat || REPEAT)[n]);
+    });
+    for (const b of [...held.keys()]) if (!want.has(b)) release(b);
+    for (const [b, rep] of want) {
+      if (!held.has(b)) { held.set(b, rep ? now + rep[0] : Infinity); fire(b, false); }
+      else if (rep && now >= held.get(b)) { held.set(b, now + rep[1]); fire(b, true); }
+    }
+  }
+
+  function init(options) { cfg = options; requestAnimationFrame(t => { last = t; frame(t); }); }
+  return api;
+})();
+</script>
 <script>
 (() => {
   const COLS = 24;
@@ -277,198 +463,323 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     DYNAMITE_ACTIVE: 11,
     BUG: 12,
     EXPLOSION: 13,
-    PLAYER: 14
+    PLAYER: 14,
+    SLIME: 15,      // Terjedő nyálka
+    KEY_RED: 16,
+    KEY_BLUE: 17,
+    DOOR_RED: 18,
+    DOOR_BLUE: 19
   };
 
   // Pályák definíciója (24x16)
   // Jelmagyarázat:
-  // # = Acélfal, + = Törhető fal, . = Föld, ' ' = Üres, O = Szikla, * = Smaragd, D = Gyémánt,
-  // P = Játékos, E = Kijárat, B = Bogár, A = Sav, T = Dinamit
+  // # = Acélfal, + = Törhető fal, . = Föld, , = Föld, ahová nem kerül szórt elem, ' ' = Üres,
+  // O = Szikla, * = Smaragd, D = Gyémánt, P = Játékos, E = Kijárat, B = Bogár, A = Sav, T = Dinamit,
+  // S = Nyálka, k/K = piros kulcs/ajtó, l/L = kék kulcs/ajtó
+  // A falak és a különleges elemek helye kötött; a "scatter" sziklái és smaragdjai minden betöltéskor
+  // véletlenszerűen kerülnek a föld mezőkre, így a pálya jellege megmarad, de nem lesz két egyforma játék.
   const LEVELS = [
     {
-      name: "1. Starter Shaft",
-      required: 12,
-      time: 120,
-      dynamite: 1,
+      name: "1. Starter Shaft", theme: "earth", tip: "Dig, collect emeralds and watch out for falling boulders",
+      required: 18, time: 130, dynamite: 1, scatter: { O: 16, '*': 8 },
       map: [
         "########################",
-        "#P..*....O...*....+...*#",
-        "#...O....O........+....#",
-        "#..***..*O*..O....+.D..#",
-        "######...O...O....+....#",
-        "#....*.......O....+++++#",
-        "#.O..O..######.........#",
-        "#.O..*.......#..O...*..#",
-        "#.O..O..*....#..O..*.*.#",
-        "#.......O....#..O...*..#",
-        "#..+++++O....#.........#",
-        "#..+T..+.....#####..O..#",
-        "#..+...+.*..........O..#",
-        "#..+++++...O...*....*..#",
-        "#..........O..........E#",
-        "########################"
-      ]
-    },
-    {
-      name: "2. Bug Nest",
-      required: 18,
-      time: 150,
-      dynamite: 2,
-      map: [
-        "########################",
-        "#P....O......*....O...*#",
-        "#..*..O..*...O.*..O....#",
-        "#..*..O...*..O....O..D.#",
-        "#..O..*...O...*.....*..#",
-        "#..O..#########..####..#",
-        "#.....#       #..#  #..#",
-        "#..*..#   B   #..#B #..#",
-        "#.....#       #..#  #..#",
-        "#..O..####.####..##.##.#",
-        "#..O...*....*..........#",
-        "#..*...O....O....O.....#",
-        "#......O....*....O..*..#",
-        "#..T...O..*......O.....#",
-        "#................*....E#",
-        "########################"
-      ]
-    },
-    {
-      name: "3. Acid Pool",
-      required: 20,
-      time: 160,
-      dynamite: 3,
-      map: [
-        "########################",
-        "#P..*...O...*...O...*..#",
-        "#...O...O...O...O...O..#",
-        "###+#####+#####+#####+##",
-        "#...*.......D.......*..#",
-        "#.O...O...O...O...O...O#",
-        "#.O...O...O...O...O...O#",
-        "#...T.......*.......T..#",
-        "#..+++++.........+++++.#",
-        "#..+***+...O.O...+***+.#",
-        "#..+***+...*.*...+***+.#",
-        "#..+++++.........+++++.#",
+        "#P.....................#",
         "#......................#",
-        "#...###############...E#",
-        "#...#AAAAAAAAAAAAA#....#",
-        "########################"
-      ]
-    },
-    {
-      name: "4. Deep Mine Labyrinth",
-      required: 26,
-      time: 180,
-      dynamite: 3,
-      map: [
-        "########################",
-        "#P.*.#...*...O...*..# D#",
-        "#..O.#.O...O...O....#..#",
-        "#..*...O.*.O.*.O..B....#",
-        "####+#####+#####+#####.#",
-        "#..T.**..#...D...#..*..#",
-        "#.O..O...#..OOO..#..O..#",
-        "#.O..*...#..*.*..#..*..#",
-        "#.O..O...###+#####..O..#",
-        "#..*....*..*...........#",
-        "#.......***............#",
-        "#....B.#.*O.O....B.#...#",
-        "#......#..*.*......#...#",
-        "#...#.##..............E#",
-        "#..*.*.....T..*..*.....#",
-        "########################"
-      ]
-    },
-    {
-      name: "5. Crystal Cave",
-      required: 19,
-      time: 190,
-      dynamite: 4,
-      map: [
-        "########################",
-        "#P..*..O...*....O...*..#",
-        "#...O......#......O....#",
-        "#..*...O...#...O...*...#",
-        "#..+....+....+....+....#",
-        "#..O.*..#..B...#..*..O.#",
-        "#..O....#......#....O..#",
-        "#..*....+....*....+....#",
-        "#.....O......O......*..#",
-        "#..T....*....D....*....#",
+        "#..***....++++....***..#",
+        "#..***....+DD+....***..#",
+        "#.........++++.........#",
         "#......................#",
-        "#...B.....O.*.....B....#",
-        "#.........*.*..........#",
-        "#....B....*...*...B....#",
-        "#..*......T......*....E#",
+        "#####.....####.....#####",
+        "#......................#",
+        "#...........*..........#",
+        "#..**....  T   ....**..#",
+        "#..**....      ....**..#",
+        "#........++++++........#",
+        "#......................#",
+        "#.....................E#",
         "########################"
       ]
     },
     {
-      name: "6. Acid Rift",
-      required: 17,
-      time: 210,
-      dynamite: 5,
+      name: "2. Bug Nest", theme: "moss", tip: "Drop a boulder on a bug: it turns into emeralds",
+      required: 16, time: 150, dynamite: 2, scatter: { O: 8, '*': 10 },
       map: [
         "########################",
-        "#P..*...O...*....O..*..#",
-        "#...O...#....D....#...O#",
-        "#..*...#..B...#..*...O.#",
-        "#..+....+....+....+....#",
-        "#..O.*..#..A...#..*..O.#",
-        "#..*...#..A..A..#......#",
-        "#..*....+....*....+....#",
-        "#..O...#..T...#..O...*.#",
-        "#..*......O......*.....#",
-        "#..#####........#####..#",
-        "#..#...#..B..A..#...#..#",
-        "#..#...#........#...#..#",
-        "#..*...#..A..A..#..*...#",
-        "#..*....A....T....*...E#",
+        "#P.......#####.........#",
+        "#........#   #.........#",
+        "#.OOO....# B #....OOO..#",
+        "#........#   #.........#",
+        "#.......###.###........#",
+        "#.####...........####..#",
+        "#.#  #....***....#  #..#",
+        "#.# B#...*****...#B #..#",
+        "#.#  #....***....#  #..#",
+        "#.##.#...........#.##..#",
+        "#......................#",
+        "#...OO.....TT.....OO...#",
+        "#......................#",
+        "#**...................E#",
+        "########################"
+      ]
+    },
+    {
+      name: "3. Acid Pool", theme: "toxic", tip: "Acid dissolves everything that falls into it - you too",
+      required: 20, time: 160, dynamite: 2, scatter: { O: 12, '*': 14 },
+      map: [
+        "########################",
+        "#P.....................#",
+        "#...*....*....*....*...#",
+        "#..OO...OO...OO...OO...#",
+        "#......................#",
+        "#++++++..++++++..++++++#",
+        "#......................#",
+        "#.*.*.............*.*..#",
+        "#......++++++++++......#",
+        "#......+  D  D  +......#",
+        "#..T...+  *  *  +...T..#",
+        "#......++++++++++......#",
+        "#..                 ...#",
+        "#..                 ...#",
+        "#..AAAAAAAAAAAAAAAAA..E#",
+        "########################"
+      ]
+    },
+    {
+      name: "4. Key Vaults", theme: "cobalt", tip: "Pick up a key to open the doors of the same color",
+      required: 24, time: 190, dynamite: 1, scatter: { O: 10, '*': 8 },
+      map: [
+        "########################",
+        "#P......#......#......*#",
+        "#.......#......#..DD...#",
+        "#..*.*..K..**..#..DD...#",
+        "#.......#..**..#.......#",
+        "#.......#......#..**...#",
+        "#..,,...#..,,..#..*,,..#",
+        "###,,######,,######,,###",
+        "#..,,...#..,,..#...,,..#",
+        "#..**...#.    .#..**...#",
+        "#..**...#. B  .L..**...#",
+        "#.......#.    .#.......#",
+        "#.....T.#......#.......#",
+        "#.k.....#.l....#.......#",
+        "#.......#......#......E#",
+        "########################"
+      ]
+    },
+    {
+      name: "5. Crystal Cave", theme: "crystal", tip: "Diamonds are worth three emeralds",
+      required: 22, time: 180, dynamite: 2, scatter: { O: 10, '*': 12 },
+      map: [
+        "########################",
+        "#P.....       .........#",
+        "#....    D      ....D..#",
+        "#...    +++    ....+++.#",
+        "#..*.  .....  .........#",
+        "#+++...........   ..*..#",
+        "#.......OO...   D   ...#",
+        "#...*.......   +++   ..#",
+        "#..+++.....  .......  .#",
+        "#...........O......+++.#",
+        "#. D ....*.....OO......#",
+        "#.+++...+++........D...#",
+        "#..............   +++..#",
+        "#..T..B   .....       .#",
+        "#.....     .....   ...E#",
+        "########################"
+      ]
+    },
+    {
+      name: "6. Honeycomb", theme: "amber", tip: "Every cell opens from the top - mind what rolls in after you",
+      required: 20, time: 170, dynamite: 3, scatter: { O: 6, '*': 8 },
+      map: [
+        "########################",
+        "#P.....................#",
+        "#.++.++.++.++.++.++..T.#",
+        "#.+*.*+.+O.O+.+*.*+....#",
+        "#.+.D.+.+.*.+.+.D.+....#",
+        "#.+++++.+++++.+++++....#",
+        "#......................#",
+        "#....++.++.++.++.++.++.#",
+        "#....+O.O+.+*.*+.+O.O+.#",
+        "#....+.*.+.+.D.+.+.*.+.#",
+        "#....+++++.+++++.+++++.#",
+        "#......................#",
+        "#.++.++.++.++.++.++....#",
+        "#.+*.*+.+*.*+.+O.O+..T.#",
+        "#.+++++.+++++.+++++...E#",
+        "########################"
+      ]
+    },
+    {
+      name: "7. Slime Farm", theme: "slime", tip: "Trapped slime turns into emeralds. Do not let it out too early!",
+      required: 34, time: 220, dynamite: 2, scatter: { O: 12, '*': 8 },
+      map: [
+        "########################",
+        "#P.....................#",
+        "#..*....*....*....*....#",
+        "#......................#",
+        "#..#######....#######..#",
+        "#..#,,,,,#....#,,,,,#..#",
+        "#..#,,S,,#....#,,S,,#..#",
+        "#..#,,,,,#....#,,,,,#..#",
+        "#..#,,,,,K,..,L,,,,,#..#",
+        "#..#######....#######..#",
+        "#......................#",
+        "#.k....................#",
+        "#......................#",
+        "#...++++.......++++....#",
+        "#...+l,+..TT...+**+...E#",
+        "########################"
+      ]
+    },
+    {
+      name: "8. Blackout", theme: "night", tip: "The lights are out: follow the glint of the gems", dark: true,
+      required: 18, time: 200, dynamite: 2, scatter: { O: 0, '*': 16 },
+      map: [
+        "########################",
+        "#P.....#.......#.......#",
+        "#.####.#.#####.#.#####.#",
+        "#.#..*.#.#*..#...#..*#.#",
+        "#.#.##.#.#.#.#.#.#.#.#.#",
+        "#.#.#..*.#.#...#...#...#",
+        "#...#.####.#######.###.#",
+        "###.#......*  B  ..#...#",
+        "#...######.#######.#.#.#",
+        "#.#.......#.....*#...#.#",
+        "#.#.#####...###..#.###.#",
+        "#.#.#*..#.#...#.##...#.#",
+        "#.#.#.#.#.#.T.#....#.#.#",
+        "#...#.#...#...#.##.#...#",
+        "#.#...#.#...#...*..#.#E#",
+        "########################"
+      ]
+    },
+    {
+      name: "9. Avalanche", theme: "ember", tip: "Open a hopper from below and get out of the way",
+      required: 20, time: 180, dynamite: 2, scatter: { O: 4, '*': 10 },
+      map: [
+        "########################",
+        "#P.....................#",
+        "#......................#",
+        "#.+OOOOOOO+..+OOOOOOO+.#",
+        "#.+O*O*O*O+..+O*O*O*O+.#",
+        "#.+OOOOOOO+..+OOOOOOO+.#",
+        "#..+*O*O*+....+*O*O*+..#",
+        "#...+OOO+..T...+OOO+...#",
+        "#....+,+........+,+....#",
+        "#......................#",
+        "#......................#",
+        "#.  ++    ++    ++    .#",
+        "#.                    .#",
+        "#..**..**....**..**....#",
+        "#.....................E#",
+        "########################"
+      ]
+    },
+    {
+      name: "10. Spiral Descent", theme: "ice", tip: "A long way round - the exit is in the middle",
+      required: 22, time: 220, dynamite: 2, scatter: { O: 16, '*': 22 },
+      map: [
+        "########################",
+        "#P.....................#",
+        "#......................#",
+        "###################....#",
+        "#.................#....#",
+        "#.................#    #",
+        "#...###########...#  B #",
+        "#...#.DD...DDE#...#    #",
+        "#...#.........#...#....#",
+        "#...#,,########...#....#",
+        "#...#.............#....#",
+        "#...#.............#....#",
+        "#...###############....#",
+        "#......................#",
+        "#..........T...........#",
+        "########################"
+      ]
+    },
+    {
+      name: "11. Acid Rift", theme: "violet", tip: "Bugs patrol above the acid. Blast your way through the bricks",
+      required: 24, time: 210, dynamite: 4, scatter: { O: 14, '*': 14 },
+      map: [
+        "########################",
+        "#P.....#...  ...#......#",
+        "#......#..    ..#......#",
+        "#..**..#.  BB  .#..**..#",
+        "#..**......**......**..#",
+        "#......#.      .#......#",
+        "#......#.AAAAAA.#......#",
+        "#......##########......#",
+        "#.T..................T.#",
+        "###+######,,,,######+###",
+        "#......#........#......#",
+        "#..D...#..****..#...D..#",
+        "#......+..****..+......#",
+        "#..                 ...#",
+        "#..AAAA..........AAAA.E#",
+        "########################"
+      ]
+    },
+    {
+      name: "12. Grand Vault", theme: "gold", tip: "Everything you have learned, in one place",
+      required: 26, time: 240, dynamite: 2, scatter: { O: 7, '*': 16 },
+      map: [
+        "########################",
+        "#P....#...*....#.......#",
+        "#.....#........#.     .#",
+        "#..**.K..****..#.  B  .#",
+        "#.....#..****..L..DD...#",
+        "#..,,.#...,,...#..DD...#",
+        "###,,#####,,######,,####",
+        "#..,,.#...,,...#..,,...#",
+        "#.OOO.#..OOOO..#..OOO..#",
+        "#.....#........#.......#",
+        "#..T..#.#####..#.  B  .#",
+        "#.....#.#S,,#..#.     .#",
+        "#..k..#.#,,,L,.#.......#",
+        "#.....#.#####l.#.AAAAA.#",
+        "#.....#........#......E#",
         "########################"
       ]
     }
   ];
 
+  // Hány mező érhető el a kezdőhelyről sziklatolás és robbantás nélkül
+  function reachable(map) {
+    const y0 = map.findIndex(row => row.includes('P')), queue = [[map[y0].indexOf('P'), y0]], seen = new Set([queue[0].join()]);
+    for (const [x, y] of queue) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const key = [x + dx, y + dy].join();
+      if (seen.has(key) || '#+OA'.includes(map[y + dy][x + dx])) continue;
+      seen.add(key);
+      queue.push([x + dx, y + dy]);
+    }
+    return seen.size;
+  }
+
   function randomizeLevelMaps() {
-    LEVELS.forEach(level => {
+    for (const level of LEVELS) {
       const map = level.map.map(row => row.split(''));
-      const protectedCells = new Set();
+      const near = (x, y) => [-2, -1, 0, 1, 2].some(dy => [-2, -1, 0, 1, 2].some(dx => 'PE'.includes(map[y + dy]?.[x + dx] || '-')));
       const cells = [];
-      const tiles = [];
-
       for (let y = 1; y < ROWS - 1; y++) {
-        for (let x = 1; x < COLS - 1; x++) {
-          if (map[y][x] === 'P' || map[y][x] === 'E') {
-            for (let dy = -1; dy <= 1; dy++) {
-              for (let dx = -1; dx <= 1; dx++) {
-                protectedCells.add(`${x + dx},${y + dy}`);
-              }
-            }
-          }
+        for (let x = 1; x < COLS - 1; x++) if (map[y][x] === '.' && !near(x, y)) cells.push([x, y]);
+      }
+      let free = reachable(map);
+      for (const [tile, count] of Object.entries(level.scatter)) {
+        for (let i = 0; i < count && cells.length; i++) {
+          const [[x, y]] = cells.splice(Math.floor(Math.random() * cells.length), 1);
+          map[y][x] = tile;
+          if (tile !== 'O') continue;
+          // Szórt szikla nem zárhat el átjárót: nélküle és vele is ugyanannyi mező legyen bejárható
+          const open = reachable(map);
+          if (open < free - 1) { map[y][x] = '.'; i--; } else free = open;
         }
       }
-
-      for (let y = 1; y < ROWS - 1; y++) {
-        for (let x = 1; x < COLS - 1; x++) {
-          const tile = map[y][x];
-          if (tile === '#' || tile === '+' || protectedCells.has(`${x},${y}`)) continue;
-          cells.push({ x, y });
-          tiles.push(tile);
-        }
-      }
-
-      for (let i = tiles.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-      }
-
-      cells.forEach(({ x, y }, index) => {
-        map[y][x] = tiles[index];
-      });
-      level.map = map.map(row => row.join(''));
-    });
+      // Az elrendezés fele-fele eséllyel tükrözve jelenik meg
+      if (Math.random() < .5) map.forEach(row => row.reverse());
+      level.map = map.map(row => row.join('').replaceAll(',', '.'));
+    }
   }
 
   randomizeLevelMaps();
@@ -561,6 +872,8 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
   const sfx = new SoundFX();
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
+  // Logikai pályaméret: teljes képernyőn a vászon felbontása ennél nagyobb lehet
+  const BASE_W = canvas.width, BASE_H = canvas.height;
 
   // UI elemek
   const uiEmeralds = document.getElementById('ui-emeralds');
@@ -568,6 +881,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
   const uiTime = document.getElementById('ui-time');
   const uiDynamite = document.getElementById('ui-dynamite');
   const uiLives = document.getElementById('ui-lives');
+  const uiKeys = document.getElementById('ui-keys');
   const levelSelect = document.getElementById('level-select');
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
@@ -591,7 +905,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     dynamites: [],
     explosions: [],
     particles: [],
-    player: { x: 1, y: 1, prevX: 1, prevY: 1, dir: 'right', alive: true },
+    player: { x: 1, y: 1, prevX: 1, prevY: 1, dir: 'right', side: 1, alive: true, movedAt: -1000, dugAt: -1000 },
     score: 0,
     lives: 3,
     emeralds: 0,
@@ -603,7 +917,11 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     paused: true,
     mode: 'start', // 'start' | 'playing' | 'dead' | 'gameover' | 'win'
     lastTick: 0,
-    secondTimer: 0
+    secondTimer: 0,
+    motion: Array.from({ length: ROWS }, () => Array(COLS).fill(null)), // honnan csúszik be az elem (csak a rajzoláshoz)
+    keysHeld: [],
+    quakeAt: -1000,
+    startedAt: 0
   };
 
   const keys = {};
@@ -625,6 +943,10 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     state.dynamiteCount = def.dynamite;
     state.exitOpen = false;
     state.secondTimer = 0;
+    state.motion = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    state.keysHeld = [];
+    state.startedAt = performance.now();
+    uiKeys.parentElement.hidden = !/[kl]/.test(def.map.join(''));
 
     if (!keepScore) {
       state.score = 0;
@@ -643,6 +965,11 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
           case '*': state.grid[y][x] = T.EMERALD; break;
           case 'D': state.grid[y][x] = T.DIAMOND; break;
           case 'A': state.grid[y][x] = T.ACID; break;
+          case 'S': state.grid[y][x] = T.SLIME; break;
+          case 'k': state.grid[y][x] = T.KEY_RED; break;
+          case 'l': state.grid[y][x] = T.KEY_BLUE; break;
+          case 'K': state.grid[y][x] = T.DOOR_RED; break;
+          case 'L': state.grid[y][x] = T.DOOR_BLUE; break;
           case 'T': state.grid[y][x] = T.DYNAMITE_ITEM; break;
           case 'E':
             state.grid[y][x] = T.EXIT_CLOSED;
@@ -650,7 +977,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
             break;
           case 'P':
             state.grid[y][x] = T.PLAYER;
-            state.player = { x, y, prevX: x, prevY: y, dir: 'right', alive: true };
+            state.player = { x, y, prevX: x, prevY: y, dir: 'right', side: 1, alive: true, movedAt: -1000, dugAt: -1000 };
             break;
           case 'B':
             state.grid[y][x] = T.BUG;
@@ -671,6 +998,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     uiTime.className = state.timeLeft <= 20 ? 'stat-val warning' : 'stat-val';
     uiDynamite.textContent = state.dynamiteCount;
     uiLives.textContent = state.lives;
+    uiKeys.innerHTML = state.keysHeld.length ? state.keysHeld.map(k => `<span class="key-${k}">⚿</span>`).join(' ') : '–';
   }
 
   function spawnParticles(gx, gy, color, count = 10) {
@@ -692,13 +1020,14 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
 
   function triggerExplosion(cx, cy, makeEmeralds = false) {
     sfx.play('explosion');
+    state.quakeAt = performance.now();
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const nx = cx + dx;
         const ny = cy + dy;
         if (nx <= 0 || nx >= COLS - 1 || ny <= 0 || ny >= ROWS - 1) continue;
         const cell = state.grid[ny][nx];
-        if (cell === T.STEEL || cell === T.EXIT_CLOSED || cell === T.EXIT_OPEN) continue;
+        if (cell === T.STEEL || cell === T.EXIT_CLOSED || cell === T.EXIT_OPEN || cell >= T.KEY_RED) continue; // kulcs és ajtó is sértetlen marad
 
         if (cell === T.PLAYER) {
           killPlayer();
@@ -708,8 +1037,9 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         }
 
         state.falling[ny][nx] = false;
-        state.grid[ny][nx] = makeEmeralds ? T.EMERALD : T.EXPLOSION;
-        state.explosions.push({ x: nx, y: ny, timer: 3, toEmerald: makeEmeralds });
+        state.grid[ny][nx] = T.EXPLOSION;
+        state.explosions = state.explosions.filter(o => o.x !== nx || o.y !== ny);
+        state.explosions.push({ x: nx, y: ny, timer: 3, toEmerald: makeEmeralds, t: performance.now() });
         spawnParticles(nx, ny, makeEmeralds ? '#10b981' : '#f97316', 8);
       }
     }
@@ -778,6 +1108,43 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     updateHUD();
   }
 
+  // A játékos (és az általa tolt szikla) ennyi ezredmásodperc alatt siklik át a következő mezőre:
+  // épp csak lágyítja a lépést, az irányítás feszes marad
+  const STEP_MS = 45;
+
+  // A mozgás hátralévő része (1 = most indult, 0 = megérkezett). A képkocka időbélyege kicsivel korábbi
+  // lehet a lépés idejénél, ezért kell mindkét oldalról korlátozni.
+  function remaining(m, t) {
+    if (!m) return 0;
+    return Math.max(0, Math.min(1, 1 - (t - m.t) / m.ms));
+  }
+
+  // Elem áthelyezése; a rajzoló innen tudja, honnan kell becsúsztatnia
+  function slide(x0, y0, x1, y1, ms = TICK_MS) {
+    // Ha az előző csúszás még tart, onnan folytatja, ahol éppen látszik, így irányváltáskor sem ugrik
+    const t = performance.now(), m = state.motion[y0][x0], k = remaining(m, t);
+    state.motion[y1][x1] = { x: x0 + (m ? (m.x - x0) * k : 0), y: y0 + (m ? (m.y - y0) * k : 0), t, ms };
+    state.motion[y0][x0] = null;
+  }
+
+  const DIRECTION_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'];
+
+  // Kulcs felvétele, illetve ajtó nyitása a megfelelő kulccsal; igaz, ha a mező ezután bejárható
+  function useKeyOrDoor(target, x, y) {
+    if (target === T.KEY_RED || target === T.KEY_BLUE) {
+      state.keysHeld.push(target === T.KEY_RED ? 'red' : 'blue');
+      sfx.play('diamond');
+      spawnParticles(x, y, target === T.KEY_RED ? '#ff7a6b' : '#6bb4ff', 14);
+    } else if (target === T.DOOR_RED || target === T.DOOR_BLUE) {
+      if (!state.keysHeld.includes(target === T.DOOR_RED ? 'red' : 'blue')) return false;
+      sfx.play('exit_open');
+      spawnParticles(x, y, target === T.DOOR_RED ? '#ff7a6b' : '#6bb4ff', 18);
+    } else return false;
+    state.grid[y][x] = T.EMPTY;
+    updateHUD();
+    return true;
+  }
+
   // Játékos mozgatása / helyben ásás
   function handlePlayerInput() {
     if (!state.player.alive) return;
@@ -797,8 +1164,13 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     const ty = state.player.y + dy;
     if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return;
 
-    const target = state.grid[ty][tx];
+    let target = state.grid[ty][tx];
     const snapDig = Boolean(keys['Space']);
+    if (useKeyOrDoor(target, tx, ty)) {
+      if (snapDig) return;
+      target = T.EMPTY;
+    }
+    if (target === T.DIRT) state.player.dugAt = performance.now();
 
     // Helyben ásás (Space + irány)
     if (snapDig) {
@@ -836,6 +1208,8 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       }
 
       state.grid[state.player.y][state.player.x] = T.EMPTY;
+      slide(state.player.x, state.player.y, tx, ty, STEP_MS);
+      state.player.movedAt = performance.now();
       state.player.x = tx;
       state.player.y = ty;
       state.grid[ty][tx] = T.PLAYER;
@@ -847,6 +1221,9 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         state.grid[ty][beyondX] = T.BOULDER;
         state.grid[ty][tx] = T.PLAYER;
         state.grid[state.player.y][state.player.x] = T.EMPTY;
+        slide(tx, ty, beyondX, ty, STEP_MS);
+        slide(state.player.x, state.player.y, tx, ty, STEP_MS);
+        state.player.movedAt = performance.now();
         state.player.x = tx;
         state.player.y = ty;
         sfx.play('boulder');
@@ -912,7 +1289,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       const ex = state.explosions[i];
       ex.timer--;
       if (ex.timer <= 0) {
-        state.grid[ex.y][ex.x] = ex.toEmerald ? T.EMERALD : T.EMPTY;
+        if (state.grid[ex.y][ex.x] === T.EXPLOSION) state.grid[ex.y][ex.x] = ex.toEmerald ? T.EMERALD : T.EMPTY;
         state.explosions.splice(i, 1);
       }
     }
@@ -936,6 +1313,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         if (below === T.EMPTY) {
           state.grid[y + 1][x] = item;
           state.grid[y][x] = T.EMPTY;
+          slide(x, y, x, y + 1);
           state.falling[y + 1][x] = true;
           state.falling[y][x] = false;
           moved[y + 1][x] = true;
@@ -964,6 +1342,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
           if (state.grid[y][x - 1] === T.EMPTY && state.grid[y + 1][x - 1] === T.EMPTY) {
             state.grid[y][x - 1] = item;
             state.grid[y][x] = T.EMPTY;
+            slide(x, y, x - 1, y);
             state.falling[y][x - 1] = true;
             state.falling[y][x] = false;
             moved[y][x - 1] = true;
@@ -973,6 +1352,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
           else if (state.grid[y][x + 1] === T.EMPTY && state.grid[y + 1][x + 1] === T.EMPTY) {
             state.grid[y][x + 1] = item;
             state.grid[y][x] = T.EMPTY;
+            slide(x, y, x + 1, y);
             state.falling[y][x + 1] = true;
             state.falling[y][x] = false;
             moved[y][x + 1] = true;
@@ -997,12 +1377,10 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       { dx: -1, dy: 0 }  // 3: bal
     ];
 
-    for (let i = state.bugs.length - 1; i >= 0; i--) {
-      const b = state.bugs[i];
-      if (state.grid[b.y][b.x] !== T.BUG) {
-        state.bugs.splice(i, 1);
-        continue;
-      }
+    // Másolaton megyünk végig, mert egy robbanás menet közben több bogarat is eltávolíthat
+    state.bugs = state.bugs.filter(b => state.grid[b.y][b.x] === T.BUG);
+    for (const b of [...state.bugs]) {
+      if (!state.bugs.includes(b)) continue;
 
       // Ha szomszédos a játékossal, felrobban
       if (Math.abs(b.x - state.player.x) + Math.abs(b.y - state.player.y) === 1 && state.player.alive) {
@@ -1018,6 +1396,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
           const dest = state.grid[ny][nx];
           if (dest === T.EMPTY) {
             state.grid[b.y][b.x] = T.EMPTY;
+            slide(b.x, b.y, nx, ny);
             b.x = nx;
             b.y = ny;
             b.dir = nd;
@@ -1030,178 +1409,491 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         }
       }
     }
+    growSlime();
   }
 
-  // Kirajzolás (Canvas 2D vektoros sprite-ok)
+  // Nyálka: lassan terjed a földbe és az üregekbe; ha minden oldalról elzárják, smaragddá kristályosodik
+  function growSlime() {
+    const cells = [], free = [];
+    for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) if (state.grid[y][x] === T.SLIME) cells.push([x, y]);
+    const seen = new Set();
+    for (const [sx, sy] of cells) {
+      if (seen.has(sy * COLS + sx)) continue;
+      // Egy összefüggő folt és a szomszédos szabad mezői
+      const blob = [[sx, sy]], room = [];
+      seen.add(sy * COLS + sx);
+      for (const [x, y] of blob) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        const nx = x + dx, ny = y + dy, c = state.grid[ny][nx];
+        if (c === T.SLIME && !seen.has(ny * COLS + nx)) { seen.add(ny * COLS + nx); blob.push([nx, ny]); }
+        else if (c === T.EMPTY || c === T.DIRT) room.push([nx, ny]);
+        else if (c === T.PLAYER || c === T.BUG || c === T.EXPLOSION) room.pending = true;
+      }
+      if (room.length) free.push([room, blob.length]);
+      else if (!room.pending) {
+        for (const [x, y] of blob) { state.grid[y][x] = T.EMERALD; spawnParticles(x, y, '#39f5b0', 5); }
+        sfx.play('diamond');
+      }
+    }
+    for (const [room, size] of free) {
+      // 60 mezőnél nagyobbra nem nő, hogy egy kiszabadult folt se foglalja el az egész pályát
+      if (size >= 60 || Math.random() > Math.min(.22, .05 + size * .006)) continue;
+      const [x, y] = room[Math.floor(Math.random() * room.length)];
+      state.grid[y][x] = T.SLIME;
+      state.falling[y][x] = false;
+    }
+  }
+
+  /* ---------- Kirajzolás ----------
+     A mezők képe témánként egyszer készül el (kétszeres felbontásban), utána csak másoljuk őket. */
+  const THEMES = {
+    earth:   { dirt: ['#6b452c', '#3a2417'], fleck: '#c79a68', wall: ['#a9643a', '#5a2f1c'], steel: ['#50685f', '#1b2a26'], bg: ['#120d09', '#070504'], glow: '#ffb46b' },
+    moss:    { dirt: ['#4d5a2b', '#263015'], fleck: '#a9c46a', wall: ['#8a6a3c', '#46331c'], steel: ['#4c6650', '#1a281d'], bg: ['#0c120a', '#050804'], glow: '#b6f26b' },
+    toxic:   { dirt: ['#4b4a34', '#26261b'], fleck: '#b7c26b', wall: ['#7f7350', '#403a28'], steel: ['#5a6a58', '#1f2820'], bg: ['#0a120b', '#040805'], glow: '#7dff8a' },
+    cobalt:  { dirt: ['#34507a', '#1a2a45'], fleck: '#8fb6ec', wall: ['#5b6f9c', '#2c3655'], steel: ['#5d7596', '#1f2a3d'], bg: ['#090d18', '#04060c'], glow: '#7db4ff' },
+    crystal: { dirt: ['#573f78', '#2c1f42'], fleck: '#d0a8ff', wall: ['#8a5aa8', '#452b58'], steel: ['#6a5f88', '#262138'], bg: ['#100a1a', '#07040c'], glow: '#d59cff' },
+    amber:   { dirt: ['#85591f', '#4a2f0e'], fleck: '#ffd27a', wall: ['#d08a2a', '#7a4810'], steel: ['#7a6a45', '#2c2616'], bg: ['#150e04', '#090602'], glow: '#ffc24d' },
+    slime:   { dirt: ['#3a4f45', '#1c2924'], fleck: '#86c7a4', wall: ['#64806a', '#2f4035'], steel: ['#4e6a68', '#192726'], bg: ['#07110e', '#030806'], glow: '#5dffb0' },
+    night:   { dirt: ['#3c4358', '#1e2230'], fleck: '#8e9bc4', wall: ['#5d6480', '#2c3042'], steel: ['#4c556e', '#181c28'], bg: ['#080a12', '#030408'], glow: '#9db4ff' },
+    ember:   { dirt: ['#5c3a34', '#30201c'], fleck: '#ff9d70', wall: ['#b14e33', '#5b2417'], steel: ['#6b5a56', '#272020'], bg: ['#150806', '#080303'], glow: '#ff7a45' },
+    ice:     { dirt: ['#4b7f94', '#254757'], fleck: '#d3f4ff', wall: ['#79a9bd', '#3a5c6c'], steel: ['#7f9dab', '#2a3b45'], bg: ['#081218', '#03080b'], glow: '#9be8ff' },
+    violet:  { dirt: ['#6b3458', '#38192e'], fleck: '#ff9fd6', wall: ['#a04a7c', '#521f3e'], steel: ['#6f566c', '#281d27'], bg: ['#140811', '#080307'], glow: '#ff86cf' },
+    gold:    { dirt: ['#5c4a24', '#2f2511'], fleck: '#ffe08a', wall: ['#b48a34', '#5f4513'], steel: ['#857550', '#2e2818'], bg: ['#100c05', '#070502'], glow: '#ffd75e' }
+  };
+  const HALF = TILE / 2, RES = 2;
+  let sprites = new Map(), spriteTheme = '';
+
+  const hash = (x, y) => (Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663)) >>> 0;
+  // Ismételhető véletlen, hogy egy mező mintája ne villogjon
+  const seeded = seed => () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296; };
+
+  function sprite(key, draw, pad = 0) {
+    let s = sprites.get(key);
+    if (!s) {
+      s = document.createElement('canvas');
+      s.width = s.height = (TILE + pad * 2) * RES;
+      const c = s.getContext('2d');
+      c.scale(RES, RES);
+      c.translate(pad, pad);
+      draw(c);
+      s.pad = pad;
+      sprites.set(key, s);
+    }
+    return s;
+  }
+  const put = (s, px, py) => ctx.drawImage(s, px - s.pad, py - s.pad, TILE + s.pad * 2, TILE + s.pad * 2);
+
+  function lin(c, x0, y0, x1, y1, ...stops) {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s));
+    return g;
+  }
+  function poly(c, pts, fill) {
+    c.beginPath();
+    pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+
+  // A teljes háttér: sötét kőzet, foltokkal és repedésekkel
+  function drawBackdrop(c, th) {
+    const r = seeded(state.levelIdx * 97 + 5);
+    c.fillStyle = lin(c, 0, 0, 0, BASE_H, th.bg[0], th.bg[1]);
+    c.fillRect(0, 0, BASE_W, BASE_H);
+    for (let i = 0; i < 260; i++) {
+      const x = r() * BASE_W, y = r() * BASE_H, s = 6 + r() * 26;
+      c.globalAlpha = .03 + r() * .05;
+      c.fillStyle = r() < .5 ? th.dirt[0] : '#000';
+      c.beginPath(); c.ellipse(x, y, s, s * (.4 + r() * .5), r() * 3, 0, 7); c.fill();
+    }
+    c.strokeStyle = th.dirt[0];
+    for (let i = 0; i < 46; i++) {
+      let x = r() * BASE_W, y = r() * BASE_H;
+      c.globalAlpha = .12 + r() * .12;
+      c.lineWidth = .6 + r();
+      c.beginPath(); c.moveTo(x, y);
+      for (let k = 0; k < 4; k++) c.lineTo(x += (r() - .5) * 44, y += (r() - .3) * 26);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
+  // Föld: a szomszédokhoz simul, az üreg felőli sarkai lekerekítettek (open: szabad oldalak, F-J-L-B bitek)
+  function drawDirt(c, th, open, variant) {
+    const r = seeded(variant * 131 + 17), n = open & 1, e = open & 2, s = open & 4, w = open & 8, R = 11;
+    const i = side => side ? 1 : -.3;
+    c.beginPath();
+    c.roundRect(i(w), i(n), TILE - i(w) - i(e), TILE - i(n) - i(s), [n && w ? R : 0, n && e ? R : 0, s && e ? R : 0, s && w ? R : 0]);
+    c.fillStyle = th.dirt[1]; c.fill();
+    c.save(); c.clip();
+    for (let k = 0; k < 9; k++) {
+      c.globalAlpha = .35;
+      c.fillStyle = th.dirt[0];
+      c.beginPath(); c.ellipse(r() * TILE, r() * TILE, 5 + r() * 9, 4 + r() * 6, r() * 3, 0, 7); c.fill();
+    }
+    for (let k = 0; k < 6; k++) {
+      const x = 3 + r() * 34, y = 3 + r() * 34, q = 1 + r() * 2.2;
+      c.globalAlpha = .55; c.fillStyle = 'rgba(0,0,0,.6)';
+      c.beginPath(); c.ellipse(x, y + 1, q + .8, q, 0, 0, 7); c.fill();
+      c.globalAlpha = .28 + r() * .3; c.fillStyle = th.fleck;
+      c.beginPath(); c.ellipse(x, y, q, q * .75, 0, 0, 7); c.fill();
+    }
+    // Megvilágított felső és árnyékos alsó perem az üregek szélén
+    c.globalAlpha = 1; c.lineWidth = 3;
+    const edge = (on, col, x0, y0, x1, y1) => { if (!on) return; c.strokeStyle = col; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+    c.globalAlpha = .5; edge(n, th.fleck, 0, 1.5, TILE, 1.5);
+    c.globalAlpha = .2; edge(w, th.fleck, 1.5, 0, 1.5, TILE);
+    c.globalAlpha = .6; edge(s, '#000', 0, 38.5, TILE, 38.5); edge(e, '#000', 38.5, 0, 38.5, TILE);
+    c.restore();
+  }
+
+  function drawSteel(c, th, variant) {
+    c.fillStyle = '#05080a'; c.fillRect(0, 0, TILE, TILE);
+    c.fillStyle = lin(c, 0, 0, TILE, TILE, th.steel[0], th.steel[1]);
+    c.beginPath(); c.roundRect(.8, .8, 38.4, 38.4, 4); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(2, 37); c.lineTo(2, 2); c.lineTo(37, 2); c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,.5)';
+    c.beginPath(); c.moveTo(38, 3); c.lineTo(38, 38); c.lineTo(3, 38); c.stroke();
+    c.fillStyle = lin(c, 8, 8, 32, 32, 'rgba(0,0,0,.35)', 'rgba(255,255,255,.07)');
+    c.beginPath(); c.roundRect(8, 8, 24, 24, 3); c.fill();
+    if (variant === 1) {
+      c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 3;
+      for (const k of [14, 20, 26]) { c.beginPath(); c.moveTo(12, k); c.lineTo(28, k); c.stroke(); }
+    } else if (variant === 2) {
+      c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(11, 11); c.lineTo(29, 29); c.moveTo(29, 11); c.lineTo(11, 29); c.stroke();
+    }
+    for (const [x, y] of [[5, 5], [35, 5], [5, 35], [35, 35]]) {
+      c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x + .5, y + .7, 1.9, 0, 7); c.fill();
+      c.fillStyle = 'rgba(230,245,240,.55)'; c.beginPath(); c.arc(x, y, 1.4, 0, 7); c.fill();
+    }
+  }
+
+  function drawBrick(c, th, variant) {
+    const r = seeded(variant * 71 + 3);
+    c.fillStyle = '#0c0706'; c.fillRect(0, 0, TILE, TILE);
+    for (let row = 0; row < 4; row++) {
+      for (let k = 0; k < 3; k++) {
+        const x = Math.max(.5, k * 20 - (row % 2 ? 10 : 0) + .8), x1 = Math.min(39.5, (k + 1) * 20 - (row % 2 ? 10 : 0) - .8), y = row * 10 + .8;
+        if (x1 <= x) continue;
+        c.fillStyle = lin(c, 0, y, 0, y + 8.4, th.wall[0], th.wall[1]);
+        c.globalAlpha = .78 + r() * .22;
+        c.beginPath(); c.roundRect(x, y, x1 - x, 8.4, 1.6); c.fill();
+        c.globalAlpha = .3; c.fillStyle = '#fff'; c.fillRect(x + 1, y + .6, x1 - x - 2, 1);
+      }
+    }
+    c.globalAlpha = 1;
+    if (variant === 2) {
+      c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 1.3;
+      c.beginPath(); c.moveTo(12, 1); c.lineTo(16, 9); c.lineTo(11, 17); c.lineTo(19, 26); c.stroke();
+    }
+  }
+
+  function drawBoulderBody(c, th) {
+    c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 10; c.shadowOffsetY = 4;
+    c.fillStyle = '#6d7977'; c.beginPath(); c.arc(HALF, HALF, 17.5, 0, 7); c.fill();
+    c.shadowColor = 'transparent';
+    c.globalAlpha = .28; c.fillStyle = th.dirt[0]; c.fill(); c.globalAlpha = 1;
+  }
+  // A gödrök a sziklával együtt forognak, a megvilágítás viszont mindig felülről jön
+  function drawBoulderPits(c) {
+    c.beginPath(); c.arc(HALF, HALF, 17.5, 0, 7); c.clip();
+    for (const [x, y, q] of [[12, 14, 4.2], [26, 11, 3], [28, 25, 5], [15, 28, 3.6], [20, 20, 2.4], [7, 22, 2.6], [22, 34, 3]]) {
+      c.fillStyle = 'rgba(10,18,18,.42)'; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y + .6, q, .3, 2.8); c.stroke();
+    }
+    c.strokeStyle = 'rgba(0,0,0,.38)'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(4, 14); c.lineTo(13, 19); c.lineTo(18, 14); c.lineTo(27, 18); c.lineTo(36, 15); c.stroke();
+  }
+  function drawBoulderLight(c) {
+    const g = c.createRadialGradient(14, 11, 2, 20, 20, 19);
+    g.addColorStop(0, 'rgba(255,255,255,.72)'); g.addColorStop(.35, 'rgba(255,255,255,.12)');
+    g.addColorStop(.65, 'rgba(0,0,0,.14)'); g.addColorStop(1, 'rgba(0,0,0,.72)');
+    c.fillStyle = g; c.beginPath(); c.arc(HALF, HALF, 17.6, 0, 7); c.fill();
+  }
+
+  function drawEmerald(c) {
+    c.translate(HALF, HALF);
+    c.shadowColor = '#39f5b0'; c.shadowBlur = 16;
+    const o = [[-6, -15], [6, -15], [14, -6], [14, 6], [6, 15], [-6, 15], [-14, 6], [-14, -6]], n = o.map(([x, y]) => [x * .56, y * .56]);
+    poly(c, o, '#0b8f64');
+    c.shadowColor = 'transparent';
+    const tones = ['#c9ffe9', '#5ff0b8', '#1fc98d', '#0a8a60', '#066845', '#0a7d57', '#22c48b', '#8dfbd2'];
+    o.forEach((p, i) => { const k = (i + 1) % 8; poly(c, [p, o[k], n[k], n[i]], tones[i]); });
+    poly(c, n, lin(c, -7, -8, 7, 8, '#a5ffdd', '#2bd99a', '#12a372'));
+    poly(c, [[-5, -7], [1, -7], [-6, 3], [-7, -2]], 'rgba(255,255,255,.55)');
+  }
+  function drawDiamond(c) {
+    c.translate(HALF, HALF + 1);
+    c.shadowColor = '#59d8ff'; c.shadowBlur = 18;
+    poly(c, [[-9, -12], [9, -12], [17, -3], [0, 16], [-17, -3]], '#1c8fbd');
+    c.shadowColor = 'transparent';
+    poly(c, [[-9, -12], [-17, -3], [-7, -3]], '#d9f7ff'); poly(c, [[-9, -12], [0, -12], [-7, -3]], '#8fe4ff');
+    poly(c, [[0, -12], [-7, -3], [7, -3]], '#f4fdff'); poly(c, [[0, -12], [9, -12], [7, -3]], '#7bd9fb');
+    poly(c, [[9, -12], [17, -3], [7, -3]], '#3cb4e2'); poly(c, [[-17, -3], [-7, -3], [0, 16]], '#6fd6fa');
+    poly(c, [[-7, -3], [7, -3], [0, 16]], '#b5efff'); poly(c, [[7, -3], [17, -3], [0, 16]], '#2189b5');
+  }
+
+  const LOCKS = { red: ['#ff6b5e', '#a51f22', '#ffd0c4'], blue: ['#5aa9ff', '#1d4fa8', '#d2e8ff'] };
+  function drawKey(c, [light, dark, hi]) {
+    c.translate(HALF, HALF); c.rotate(-.6);
+    c.shadowColor = light; c.shadowBlur = 14; c.lineCap = 'round';
+    for (const [w, col] of [[6.5, dark], [3.8, light]]) {
+      c.strokeStyle = col; c.lineWidth = w;
+      c.beginPath(); c.arc(-8, 0, 5.5, 0, 7); c.moveTo(-2, 0); c.lineTo(14, 0); c.moveTo(8, 0); c.lineTo(8, 6); c.moveTo(13, 0); c.lineTo(13, 5); c.stroke();
+      c.shadowColor = 'transparent';
+    }
+    c.strokeStyle = hi; c.lineWidth = 1.2; c.beginPath(); c.arc(-8, 0, 6, 3.4, 5.2); c.stroke();
+  }
+  function drawDoor(c, [light, dark, hi]) {
+    c.fillStyle = '#07090c'; c.fillRect(0, 0, TILE, TILE);
+    c.fillStyle = lin(c, 0, 0, TILE, TILE, light, dark);
+    c.beginPath(); c.roundRect(2, 2, 36, 36, 5); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.3)'; for (const x of [6, 23]) { c.beginPath(); c.roundRect(x, 6, 11, 28, 2); c.fill(); }
+    c.strokeStyle = hi; c.globalAlpha = .55; c.lineWidth = 1.4; c.beginPath(); c.roundRect(3, 3, 34, 34, 4); c.stroke(); c.globalAlpha = 1;
+    c.fillStyle = '#11161c'; c.beginPath(); c.arc(HALF, HALF, 8, 0, 7); c.fill();
+    c.strokeStyle = hi; c.stroke();
+    c.fillStyle = hi; c.beginPath(); c.arc(HALF, 18, 2.6, 0, 7); c.fill(); c.fillRect(18.8, 18, 2.4, 7);
+  }
+  function drawDynamite(c) {
+    c.translate(HALF, HALF); c.rotate(-.35);
+    c.shadowColor = '#ff4d4d'; c.shadowBlur = 10;
+    for (const y of [-7, 0, 7]) {
+      c.fillStyle = lin(c, 0, y - 3.6, 0, y + 3.6, '#ff8a78', '#d6332c', '#7d1210');
+      c.beginPath(); c.roundRect(-13, y - 3.6, 24, 7.2, 2.4); c.fill();
+      c.shadowColor = 'transparent';
+      c.fillStyle = '#f3dca6'; c.fillRect(9, y - 3.2, 2.4, 6.4);
+    }
+    c.fillStyle = '#2b2320'; c.fillRect(-5, -11, 4, 22);
+    c.strokeStyle = '#ffd166'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(11, 0); c.quadraticCurveTo(18, -2, 16, -10); c.stroke();
+  }
+
+  // Két mező közti sima átmenet: honnan érkezett a most itt álló elem
+  function glide(x, y, now) {
+    const m = state.motion[y][x], k = remaining(m, now);
+    return k > 0 ? [x * TILE + (m.x - x) * TILE * k, y * TILE + (m.y - y) * TILE * k] : [x * TILE, y * TILE];
+  }
+
+  function drawBug(px, py, dir, now) {
+    ctx.save(); ctx.translate(px + HALF, py + HALF); ctx.rotate(dir * Math.PI / 2);
+    ctx.strokeStyle = '#ffb08f'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    for (let i = -1; i <= 1; i++) for (const s of [-1, 1]) {
+      const a = Math.sin(now / 55 + i * 2 + s) * 3;
+      ctx.beginPath(); ctx.moveTo(s * 7, i * 6 + 2); ctx.lineTo(s * 13, i * 7 + a); ctx.lineTo(s * 16, i * 8 + a + 2); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(-3, -13); ctx.quadraticCurveTo(-5, -18, -9, -18); ctx.moveTo(3, -13); ctx.quadraticCurveTo(5, -18, 9, -18); ctx.stroke();
+    ctx.fillStyle = '#3a130c'; ctx.beginPath(); ctx.arc(0, -9, 6.5, 0, 7); ctx.fill();
+    ctx.fillStyle = lin(ctx, -10, -8, 10, 14, '#ff9b6a', '#e2492b', '#7c1a10');
+    ctx.beginPath(); ctx.ellipse(0, 3, 10.5, 12.5, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,8,4,.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, 15); ctx.stroke();
+    ctx.fillStyle = 'rgba(40,8,4,.75)';
+    for (const [x, y, q] of [[-5, -1, 2], [5, -1, 2], [-5, 7, 1.8], [5, 7, 1.8]]) { ctx.beginPath(); ctx.arc(x, y, q, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ffef9e'; for (const x of [-3, 3]) { ctx.beginPath(); ctx.arc(x, -12, 1.7, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+
+  function drawSlime(x, y, now) {
+    const px = x * TILE, py = y * TILE, same = (dx, dy) => state.grid[y + dy][x + dx] === T.SLIME, w = Math.sin(now / 330 + x * 1.7 + y) * 1.6;
+    const l = same(-1, 0) ? 0 : 3 + w, r = same(1, 0) ? 0 : 3 - w, t = same(0, -1) ? 0 : 3 - w, b = same(0, 1) ? 0 : 3 + w, q = (a, c) => a && c ? 13 : 0;
+    ctx.fillStyle = lin(ctx, px, py, px, py + TILE, '#58e08c', '#1f8f57');
+    ctx.beginPath(); ctx.roundRect(px + l, py + t, TILE - l - r + .4, TILE - t - b + .4, [q(l, t), q(r, t), q(r, b), q(l, b)]); ctx.fill();
+    const h = hash(x, y);
+    ctx.fillStyle = 'rgba(8,60,34,.45)'; ctx.beginPath(); ctx.arc(px + 12 + h % 14, py + 14 + h % 11 + w, 4 + h % 3, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(220,255,232,.5)'; ctx.beginPath(); ctx.arc(px + 11 + h % 9, py + 9 + w, 2.4, 0, 7); ctx.fill();
+  }
+
+  function drawAcid(x, y, now) {
+    const px = x * TILE, py = y * TILE, deep = state.grid[y - 1][x] === T.ACID;
+    ctx.fillStyle = lin(ctx, 0, py, 0, py + TILE, deep ? '#17a14c' : '#74ff9b', '#0a5c30', '#043219');
+    ctx.beginPath(); ctx.moveTo(px, py + TILE);
+    if (deep) { ctx.lineTo(px, py); ctx.lineTo(px + TILE + .4, py); }
+    else for (let i = 0; i <= 8; i++) ctx.lineTo(px + i * TILE / 8 + (i === 8 ? .4 : 0), py + 8 + Math.sin(now / 260 + (x * 8 + i) * .6) * 2);
+    ctx.lineTo(px + TILE + .4, py + TILE); ctx.closePath(); ctx.fill();
+    if (!deep) {
+      ctx.strokeStyle = 'rgba(225,255,232,.8)'; ctx.lineWidth = 1.6; ctx.beginPath();
+      for (let i = 0; i <= 8; i++) ctx.lineTo(px + i * TILE / 8, py + 8 + Math.sin(now / 260 + (x * 8 + i) * .6) * 2);
+      ctx.stroke();
+    }
+    const h = hash(x, y), k = (now / (1500 + h % 900) + h % 97 / 97) % 1;
+    ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#c8ffd6'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(px + 8 + h % 24, py + 37 - k * 27, 1.5 + k * 2, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  function drawExit(px, py, open, now, th) {
+    put(sprite('exitframe', c => drawSteel(c, th, 0)), px, py);
+    if (open) {
+      ctx.save(); ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 18 + Math.sin(now / 200) * 8;
+      ctx.fillStyle = lin(ctx, 0, py + 5, 0, py + 38, '#fffbe0', '#ffd35c', '#e08a1a');
+      ctx.beginPath(); ctx.roundRect(px + 8, py + 6, 24, 31, [12, 12, 2, 2]); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2;
+      const k = now / 500 % 1;
+      for (const o of [0, .5]) { const f = (k + o) % 1; ctx.globalAlpha = 1 - f; ctx.beginPath(); ctx.moveTo(px + 14, py + 30 - f * 16); ctx.lineTo(px + 20, py + 24 - f * 16); ctx.lineTo(px + 26, py + 30 - f * 16); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = '#0a0f12'; ctx.beginPath(); ctx.roundRect(px + 8, py + 6, 24, 31, [12, 12, 2, 2]); ctx.fill();
+      ctx.strokeStyle = 'rgba(190,215,210,.6)'; ctx.lineWidth = 2.2;
+      for (const x of [14, 20, 26]) { ctx.beginPath(); ctx.moveTo(px + x, py + 9); ctx.lineTo(px + x, py + 37); ctx.stroke(); }
+      ctx.fillStyle = Math.sin(now / 300) > 0 ? '#ff5d4d' : '#7a201a'; ctx.beginPath(); ctx.arc(px + 20, py + 4, 2.2, 0, 7); ctx.fill();
+    }
+  }
+
+  function drawMiner(px, py, now) {
+    const p = state.player, u = Math.max(0, (now - p.movedAt) / TICK_MS), dig = Math.max(0, 1 - (now - p.dugAt) / 260);
+    if (p.dir === 'left') p.side = -1; else if (p.dir === 'right') p.side = 1;
+    // Járás közben csak a lábak lépnek, a test végig egy magasságban marad
+    const step = u < 1 ? Math.sin(u * Math.PI) * ((p.x + p.y) % 2 ? 1 : -1) : 0;
+    ctx.save(); ctx.translate(px + HALF, py + HALF); ctx.scale((p.side || 1) * 1.14, 1.14); ctx.translate(0, -1);
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 17, 11, 2.6, 0, 0, 7); ctx.fill();
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#2b3a55'; ctx.lineWidth = 5.5;
+    ctx.beginPath(); ctx.moveTo(-3.5, 9); ctx.lineTo(-4 - step * 4, 15); ctx.moveTo(3.5, 9); ctx.lineTo(4 + step * 4, 15); ctx.stroke();
+    ctx.fillStyle = lin(ctx, 0, -3, 0, 12, '#2fbf90', '#13664c'); ctx.beginPath(); ctx.roundRect(-9, -4, 18, 16, 5); ctx.fill();
+    ctx.fillStyle = '#0c3b2d'; ctx.fillRect(-9, 6, 18, 2.6); ctx.fillStyle = '#ffd166'; ctx.fillRect(-1.6, 6, 3.4, 2.6);
+    // Csákány: ásáskor lesújt
+    ctx.save(); ctx.translate(6, 3); ctx.rotate(p.dir === 'up' ? -.7 - dig : p.dir === 'down' ? .9 + dig : -.25 + dig * 1.3);
+    ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-3, 3); ctx.lineTo(8, -8); ctx.stroke();
+    ctx.strokeStyle = '#dfe9ec'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(1.5, -11); ctx.quadraticCurveTo(9, -10, 11.5, -2); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#e5b587'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(8, 3); ctx.stroke();
+    ctx.fillStyle = '#e5b587'; ctx.beginPath(); ctx.arc(0, -9, 7.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1b120c'; ctx.beginPath(); ctx.arc(3.6, -8.4, 1.3, 0, 7); ctx.fill();
+    ctx.fillStyle = lin(ctx, 0, -19, 0, -10, '#ffe27a', '#d99a1c'); ctx.beginPath(); ctx.arc(0, -11, 8.4, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-9, -12, 20, 2.8, 1.4); ctx.fill();
+    ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.arc(6, -15, 2.8, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+
+  function twinkle(cx, cy, k, color) {
+    const s = Math.sin(k * Math.PI) * 7;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(k); ctx.fillStyle = color; ctx.globalAlpha = Math.sin(k * Math.PI);
+    ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? s * .2 : s; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+
   function render(now) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const pulse = 0.5 + 0.5 * Math.sin(now / 180);
-    const W = canvas.width, H = canvas.height;
-
-    // Deep, modern mine background.
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#06100d');
-    bg.addColorStop(1, '#020605');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle ambient grid / scanline texture.
-    ctx.globalAlpha = 0.18;
-    ctx.strokeStyle = '#1d4d3d';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= W; x += TILE) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    const def = LEVELS[state.levelIdx], th = THEMES[def.theme], pulse = .5 + .5 * Math.sin(now / 180);
+    if (spriteTheme !== def.name) {
+      spriteTheme = def.name;
+      sprites = new Map();
+      const back = document.createElement('canvas');
+      back.width = BASE_W * RES; back.height = BASE_H * RES;
+      const c = back.getContext('2d'); c.scale(RES, RES); drawBackdrop(c, th);
+      sprites.set('back', back);
     }
-    for (let y = 0; y <= H; y += TILE) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+    ctx.save();
+    const quake = Math.max(0, 1 - (now - state.quakeAt) / 350);
+    ctx.clearRect(0, 0, BASE_W, BASE_H);
+    if (quake) ctx.translate(Math.sin(now / 17) * 4 * quake, Math.cos(now / 13) * 4 * quake);
+    ctx.drawImage(sprites.get('back'), 0, 0, BASE_W, BASE_H);
 
-    function roundedTile(x, y, pad, radius) {
-      ctx.beginPath();
-      ctx.roundRect(x * TILE + pad, y * TILE + pad, TILE - pad * 2, TILE - pad * 2, radius);
-    }
-
-    function drawGlow(cx, cy, color, blur, alpha = 1) {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = blur;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(1, TILE * .12), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
+    const movers = [], gems = [];
+    const solid = c => c !== T.EMPTY && c !== T.PLAYER && c !== T.BUG && c !== T.EXPLOSION && c !== T.BOULDER && c !== T.EMERALD && c !== T.DIAMOND;
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
-        const cell = state.grid[y][x];
-        const px = x * TILE, py = y * TILE;
-        const cx = px + TILE / 2, cy = py + TILE / 2;
-
-        if (cell === T.EMPTY) {
-          // Dark excavated cavity with a soft inner edge.
-          ctx.fillStyle = (x + y) % 2 ? '#07120f' : '#06100d';
-          ctx.fillRect(px, py, TILE, TILE);
-        } else if (cell === T.DIRT) {
-          const g = ctx.createLinearGradient(px, py, px, py + TILE);
-          g.addColorStop(0, '#4a3020'); g.addColorStop(1, '#241810');
-          ctx.fillStyle = g; roundedTile(x, y, 1.5, 5); ctx.fill();
-          ctx.fillStyle = 'rgba(255,210,145,.13)';
-          ctx.fillRect(px + 6, py + 7, 3, 3);
-          ctx.fillRect(px + 24, py + 22, 4, 3);
-          ctx.fillRect(px + 13, py + 30, 2, 2);
+        const cell = state.grid[y][x], px = x * TILE, py = y * TILE, h = hash(x, y);
+        if (cell === T.DIRT) {
+          const g = state.grid, open = (solid(g[y - 1][x]) ? 0 : 1) | (solid(g[y][x + 1]) ? 0 : 2) | (solid(g[y + 1][x]) ? 0 : 4) | (solid(g[y][x - 1]) ? 0 : 8), v = h % 5;
+          put(sprite(`dirt${open}-${v}`, c => drawDirt(c, th, open, v), 1), px, py);
         } else if (cell === T.STEEL) {
-          const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
-          g.addColorStop(0, '#344944'); g.addColorStop(.5, '#1c2d29'); g.addColorStop(1, '#101d1a');
-          ctx.fillStyle = g; roundedTile(x, y, 1, 5); ctx.fill();
-          ctx.strokeStyle = 'rgba(143,255,218,.23)'; ctx.lineWidth = 1.2;
-          roundedTile(x, y, 2, 4); ctx.stroke();
-          ctx.fillStyle = '#668078';
-          [[6,6],[TILE-9,6],[6,TILE-9],[TILE-9,TILE-9]].forEach(([ox,oy])=>{
-            ctx.beginPath();ctx.arc(px+ox,py+oy,1.7,0,Math.PI*2);ctx.fill();
-          });
+          const v = h % 7 === 0 ? 1 : h % 7 === 3 ? 2 : 0;
+          put(sprite('steel' + v, c => drawSteel(c, th, v)), px, py);
         } else if (cell === T.WALL) {
-          const g = ctx.createLinearGradient(px, py, px, py + TILE);
-          g.addColorStop(0, '#92562d'); g.addColorStop(1, '#4c2919');
-          ctx.fillStyle = g; roundedTile(x, y, 1, 5); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,191,112,.28)'; ctx.lineWidth = 1;
-          roundedTile(x, y, 2, 4); ctx.stroke();
-          ctx.strokeStyle = 'rgba(40,18,8,.65)'; ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(px + 4, py + 20); ctx.lineTo(px + 36, py + 20);
-          ctx.moveTo(px + 20, py + 3); ctx.lineTo(px + 20, py + 20);
-          ctx.stroke();
-        } else if (cell === T.BOULDER) {
-          ctx.save();
-          ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
-          const g = ctx.createRadialGradient(px+14, py+12, 3, cx, cy, 18);
-          g.addColorStop(0, '#d8e4df'); g.addColorStop(.35, '#7d918b'); g.addColorStop(1, '#263936');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx,cy,TILE*.42,0,Math.PI*2); ctx.fill();
-          ctx.strokeStyle = 'rgba(207,255,235,.28)'; ctx.lineWidth = 1; ctx.stroke();
-          ctx.restore();
-        } else if (cell === T.EMERALD) {
-          ctx.save(); ctx.translate(cx,cy); ctx.rotate(Math.sin(now/900+x+y)*.025);
-          ctx.shadowColor = '#39f5b0'; ctx.shadowBlur = 12 + pulse * 10;
-          const g = ctx.createLinearGradient(-10,-14,10,15);
-          g.addColorStop(0,'#b7ffe5'); g.addColorStop(.25,'#39f5b0'); g.addColorStop(1,'#07885e');
-          ctx.fillStyle = g;
-          ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(13,-5);ctx.lineTo(9,13);ctx.lineTo(-9,13);ctx.lineTo(-13,-5);ctx.closePath();ctx.fill();
-          ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.moveTo(-4,-10);ctx.lineTo(2,-6);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();
-          ctx.restore();
-        } else if (cell === T.DIAMOND) {
-          ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.PI/4);
-          ctx.shadowColor='#59d8ff';ctx.shadowBlur=14+pulse*8;
-          const g=ctx.createLinearGradient(-11,-11,12,12);g.addColorStop(0,'#e8fbff');g.addColorStop(.25,'#59d8ff');g.addColorStop(1,'#147ea4');
-          ctx.fillStyle=g;ctx.fillRect(-11,-11,22,22);
-          ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(-7,-7,7,7);ctx.restore();
-        } else if (cell === T.ACID) {
-          const g=ctx.createLinearGradient(px,py+6,px,py+TILE);g.addColorStop(0,'#59f28e');g.addColorStop(1,'#07552d');
-          ctx.fillStyle=g;ctx.fillRect(px,py+6,TILE,TILE-6);
-          ctx.fillStyle='rgba(196,255,216,.55)';
-          ctx.beginPath();ctx.moveTo(px,py+8+Math.sin(now/170+x)*2);
-          for(let i=0;i<=8;i++)ctx.lineTo(px+i*TILE/8,py+8+Math.sin(now/170+x+i)*2);
-          ctx.lineTo(px+TILE,py+13);ctx.lineTo(px,py+13);ctx.closePath();ctx.fill();
-        } else if (cell === T.DYNAMITE_ITEM) {
-          ctx.save();ctx.translate(cx,cy);ctx.rotate(-.35);
-          ctx.shadowColor='#ff4d4d';ctx.shadowBlur=10;ctx.fillStyle='#c93434';ctx.fillRect(-12,-6,24,12);
-          ctx.fillStyle='#f7d37a';ctx.fillRect(-7,-6,2,12);
-          ctx.strokeStyle='#ffd166';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,0);ctx.quadraticCurveTo(18,-8,15,-10);ctx.stroke();
-          ctx.restore();
-        } else if (cell === T.EXIT_CLOSED || cell === T.EXIT_OPEN) {
-          const open=cell===T.EXIT_OPEN;
-          ctx.save();ctx.shadowColor=open?'#ffd166':'#4b5e58';ctx.shadowBlur=open?16:0;
-          ctx.fillStyle=open?'#9c741e':'#263632';ctx.fillRect(px+4,py+4,TILE-8,TILE-8);
-          ctx.strokeStyle=open?'#ffe39a':'#70847d';ctx.lineWidth=2;ctx.strokeRect(px+8,py+8,TILE-16,TILE-16);
-          ctx.fillStyle=open?'#fff0ae':'#3e514b';ctx.fillRect(px+13,py+13,TILE-26,TILE-26);
-          ctx.fillStyle=open?'#ffd166':'#91a59e';ctx.fillRect(px+18,py+16,4,8);
-          ctx.restore();
-        } else if (cell === T.BUG) {
-          ctx.save();ctx.translate(cx,cy);ctx.shadowColor='#ff7b54';ctx.shadowBlur=10;
-          ctx.fillStyle='#d84d31';ctx.beginPath();ctx.ellipse(0,0,12,9,0,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#ff8d66';ctx.beginPath();ctx.ellipse(0,-7,8,5,0,0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='#ffb39a';ctx.lineWidth=1.6;const leg=Math.sin(now/70)*3;
-          for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(-9,i*6);ctx.lineTo(-15,i*6+leg);ctx.moveTo(9,i*6);ctx.lineTo(15,i*6-leg);ctx.stroke();}
-          ctx.fillStyle='#08100d';ctx.beginPath();ctx.arc(-3,-8,1.5,0,Math.PI*2);ctx.arc(3,-8,1.5,0,Math.PI*2);ctx.fill();
-          ctx.restore();
-        } else if (cell === T.EXPLOSION) {
-          ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=.82;
-          ctx.shadowColor='#ff8c42';ctx.shadowBlur=18;ctx.fillStyle=pulse>.5?'#ff7a32':'#ffd166';
-          ctx.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=i%2?10:20;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.restore();
-        }
+          const v = h % 3;
+          put(sprite('brick' + v, c => drawBrick(c, th, v)), px, py);
+        } else if (cell === T.ACID) drawAcid(x, y, now);
+        else if (cell === T.SLIME) drawSlime(x, y, now);
+        else if (cell === T.DYNAMITE_ITEM) put(sprite('dynamite', drawDynamite, 8), px, py);
+        else if (cell === T.KEY_RED || cell === T.KEY_BLUE) {
+          const k = cell === T.KEY_RED ? 'red' : 'blue';
+          put(sprite('key' + k, c => drawKey(c, LOCKS[k]), 8), px, py + Math.sin(now / 350 + x) * 2);
+        } else if (cell === T.DOOR_RED || cell === T.DOOR_BLUE) {
+          const k = cell === T.DOOR_RED ? 'red' : 'blue';
+          put(sprite('door' + k, c => drawDoor(c, LOCKS[k])), px, py);
+        } else if (cell === T.EXIT_CLOSED || cell === T.EXIT_OPEN) drawExit(px, py, cell === T.EXIT_OPEN, now, th);
+        else if (cell === T.BOULDER || cell === T.EMERALD || cell === T.DIAMOND || cell === T.BUG) movers.push([cell, x, y, h]);
       }
     }
 
-    // Active dynamites.
+    for (const [cell, x, y, h] of movers) {
+      const [px, py] = glide(x, y, now);
+      if (cell === T.BOULDER) {
+        put(sprite('rock', c => drawBoulderBody(c, th), 10), px, py);
+        ctx.save(); ctx.translate(px + HALF, py + HALF); ctx.rotate(px / 17.5); // a vízszintes elmozdulással gördül
+        put(sprite('pits', drawBoulderPits), -HALF, -HALF); ctx.restore();
+        put(sprite('light', drawBoulderLight), px, py);
+      } else if (cell === T.BUG) {
+        drawBug(px, py, state.bugs.find(b => b.x === x && b.y === y)?.dir || 0, now);
+      } else {
+        put(cell === T.EMERALD ? sprite('emerald', drawEmerald, 12) : sprite('diamond', drawDiamond, 12), px, py);
+        const k = (now / 2600 + h % 101 / 101) % 1 * (def.dark ? 1.6 : 5); // a sötétben gyakrabban csillan
+        if (k < 1) gems.push([px + 13 + h % 13, py + 11 + h % 9, k, cell === T.EMERALD ? '#eafff6' : '#ffffff']);
+      }
+    }
+
+    for (const ex of state.explosions) {
+      const cx = ex.x * TILE + HALF, cy = ex.y * TILE + HALF, k = Math.min(1, (now - ex.t) / 420), r = 12 + k * 18;
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+      g.addColorStop(0, ex.toEmerald ? '#f0fff8' : '#fffbe0'); g.addColorStop(.35, ex.toEmerald ? '#5dffb8' : '#ffc247'); g.addColorStop(.7, ex.toEmerald ? 'rgba(20,190,120,.7)' : 'rgba(235,70,20,.75)'); g.addColorStop(1, 'rgba(60,20,10,0)');
+      ctx.globalAlpha = 1 - k * .75; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+
     for (const d of state.dynamites) {
-      const px=d.x*TILE+TILE/2,py=d.y*TILE+TILE/2;
-      ctx.save();ctx.translate(px,py);ctx.shadowColor='#ff5d5d';ctx.shadowBlur=10;
-      ctx.fillStyle=d.timer%2===0?'#ff5252':'#fff';ctx.fillRect(-11,-5,22,10);
-      ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(14,-5,3+pulse*2,0,Math.PI*2);ctx.fill();ctx.restore();
+      const px = d.x * TILE, py = d.y * TILE;
+      put(sprite('dynamite', drawDynamite, 8), px, py);
+      ctx.save(); ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 14; ctx.fillStyle = '#fff3c0';
+      ctx.beginPath(); ctx.arc(px + 32, py + 6, 2.5 + Math.random() * 3, 0, 7); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = d.timer < 6 ? '#ff5d4d' : '#ffd166'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(px + HALF, py + HALF, 17, -Math.PI / 2, -Math.PI / 2 + d.timer / 16 * Math.PI * 2); ctx.stroke();
     }
 
-    // Modern miner character.
-    if (state.player.alive) {
-      const px=state.player.x*TILE+TILE/2,py=state.player.y*TILE+TILE/2;
-      ctx.save();ctx.translate(px,py);
-      ctx.shadowColor='rgba(57,245,176,.28)';ctx.shadowBlur=8;
-      ctx.fillStyle='#1e8a69';ctx.beginPath();ctx.roundRect(-12,-2,24,17,6);ctx.fill();
-      ctx.fillStyle='#d9a87a';ctx.beginPath();ctx.arc(0,-8,8,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#f1c453';ctx.beginPath();ctx.roundRect(-10,-14,20,7,4);ctx.fill();
-      ctx.fillStyle='#fff4c4';ctx.beginPath();ctx.arc(state.player.dir==='left'?-7:state.player.dir==='right'?7:0,-11,3,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#07120f';ctx.beginPath();ctx.arc(state.player.dir==='left'?-3:state.player.dir==='right'?3:0,-7,1.4,0,Math.PI*2);ctx.fill();
-      ctx.restore();
+    const [mx, my] = glide(state.player.x, state.player.y, now);
+    if (state.player.alive) drawMiner(mx, my, now);
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += .09; p.life -= .035;
+      if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1 + p.life * 2, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Fény: a pálya széle enyhén sötétebb, a sötét bányában a sisaklámpa mutatja az utat
+    const lx = mx + HALF, ly = my + HALF;
+    if (def.dark) {
+      const g = ctx.createRadialGradient(lx, ly, 50, lx, ly, 190 + pulse * 6);
+      g.addColorStop(0, 'rgba(2,3,8,0)'); g.addColorStop(.55, 'rgba(2,3,8,.55)'); g.addColorStop(1, 'rgba(2,3,8,.965)');
+      ctx.fillStyle = g; ctx.fillRect(-8, -8, BASE_W + 16, BASE_H + 16);
+      ctx.fillStyle = '#ffdf6b';
+      for (const b of state.bugs) {
+        const [bx, by] = glide(b.x, b.y, now);
+        for (const o of [-4, 4]) { ctx.beginPath(); ctx.arc(bx + HALF + o, by + 14, 1.8, 0, 7); ctx.fill(); }
+      }
+    } else {
+      const v = ctx.createRadialGradient(BASE_W / 2, BASE_H / 2, 300, BASE_W / 2, BASE_H / 2, 620);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+      ctx.fillStyle = v; ctx.fillRect(0, 0, BASE_W, BASE_H);
+    }
+    for (const g of gems) {
+      if (def.dark) {
+        const [gx, gy, k] = g, a = Math.sin(k * Math.PI) * .5, l = ctx.createRadialGradient(gx, gy, 1, gx, gy, 20);
+        l.addColorStop(0, `rgba(90,255,190,${a})`); l.addColorStop(1, 'rgba(90,255,190,0)');
+        ctx.fillStyle = l; ctx.fillRect(gx - 20, gy - 20, 40, 40);
+      }
+      twinkle(...g);
     }
 
-    // Particles.
-    for (let i=state.particles.length-1;i>=0;i--) {
-      const p=state.particles[i];p.x+=p.vx;p.y+=p.vy;p.life-=.04;
-      if(p.life<=0){state.particles.splice(i,1);continue}
-      ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=6;
-      ctx.fillRect(p.x-1.5,p.y-1.5,3,3);ctx.globalAlpha=1;ctx.shadowBlur=0;
+    // Pályacím a kezdéskor
+    const age = (now - state.startedAt) / 1000;
+    if (!state.paused && age < 4.5) {
+      ctx.globalAlpha = Math.min(1, age * 3, (4.5 - age) * 1.5);
+      ctx.textAlign = 'center'; ctx.font = '600 16px Inter,system-ui,sans-serif';
+      const w = Math.max(ctx.measureText(def.tip).width, 300) + 48;
+      ctx.fillStyle = 'rgba(3,8,8,.82)'; ctx.strokeStyle = th.glow; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(BASE_W / 2 - w / 2, 46, w, 72, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e9f5f1'; ctx.fillText(def.tip, BASE_W / 2, 102);
+      ctx.fillStyle = th.glow; ctx.font = '800 23px Inter,system-ui,sans-serif'; ctx.fillText(def.name, BASE_W / 2, 76);
     }
+    ctx.restore();
   }
 
   // Fő játékhurok
@@ -1227,10 +1919,9 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     }
 
     // A lenyomott irány azonnal érvényesüljön, ne kelljen megvárni a következő tick-et.
-    const directionCodes = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'];
-    if (directionCodes.includes(e.code)) {
+    if (DIRECTION_KEYS.includes(e.code)) {
       // Irányváltáskor az előző irány ne maradjon aktív, mert az megakadályozhatja a váltást.
-      for (const code of directionCodes) keys[code] = false;
+      for (const code of DIRECTION_KEYS) keys[code] = false;
       keys[e.code] = true;
       if (!e.repeat && state.mode === 'playing' && !state.paused) {
         stepSimulation();
@@ -1290,6 +1981,131 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
   // Indítás
   loadLevel(0, false);
   requestAnimationFrame(loop);
+
+/* ---------- Controller-kiosztás ---------- */
+const padLevel = step => {
+  levelSelect.value = String((state.levelIdx + step + LEVELS.length) % LEVELS.length);
+  levelSelect.dispatchEvent(new Event('change'));
+};
+const padPrev = () => padLevel(-1), padNext = () => padLevel(1);
+PadControl.init({
+  menus: '#overlay',
+  primary: ['#overlay-btn'],
+  fourWay: true,
+  keys: { a: 'Space', rt: 'Space', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', b: 'KeyB', x: 'KeyB', back: 'KeyR', start: 'KeyP' },
+  menuKeys: { lb: padPrev, rb: padNext },
+  hint: 'Stick / D-pad: move · A / RT + direction: dig in place · B / X: dynamite · Start: pause · View: restart level · LB / RB (here): start previous / next level'
+});
+})();
+</script>
+<script>
+/* Egérkurzor elrejtése controlleres játéknál: a controller bármely gombja vagy karja elrejti,
+   és csak az egér tényleges elmozdítása hozza vissza. */
+(() => {
+  const root = document.documentElement, css = document.createElement('style');
+  css.textContent = 'html[data-pad-cursor],html[data-pad-cursor] *,html[data-pad-cursor] *::before,html[data-pad-cursor] *::after{cursor:none!important}';
+  document.head.append(css);
+  let x = null, y = null, movedAt = -1000;
+  addEventListener('mousemove', e => {
+    // A böngésző álló egérnél is küldhet mousemove-ot, akár 1 képpontos kerekítési eltéréssel
+    if (!e.isTrusted) return;
+    if (x !== null && Math.hypot(e.screenX - x, e.screenY - y) < 2) return;
+    const first = x === null;
+    x = e.screenX; y = e.screenY;
+    if (first) return;
+    movedAt = performance.now();
+    root.removeAttribute('data-pad-cursor');
+  }, { capture: true, passive: true });
+  const used = p => p && p.connected && p.buttons.length > 3 &&
+    (p.buttons.some(b => b.pressed || b.value > 0.35) || p.axes.slice(0, 4).some(a => Math.abs(a) > 0.3));
+  (function poll() {
+    requestAnimationFrame(poll);
+    // Egérmozgás után fél másodpercig nem rejtjük el újra, hogy a kurzor ne villogjon
+    if (root.hasAttribute('data-pad-cursor') || performance.now() - movedAt < 500 || !document.hasFocus()) return;
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])]; } catch (_) {}
+    if (pads.some(used)) root.setAttribute('data-pad-cursor', '');
+  })();
+})();
+</script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+}, true);
+</script>
+<style>
+/* Teljes képernyőn (html.full) a játék kitölti a rendelkezésre álló helyet */
+html.full body { padding: 0; }
+html.full .game-shell { width: 100%; height: 100vh; border: 0; border-radius: 0; }
+html.full .canvas-wrapper canvas { max-width: none; max-height: none; }
+/* Széles képernyőn az érintőgombok a pálya melletti üres sávba kerülnek, így nem vesznek el magasságot */
+@media (min-aspect-ratio: 16/10) {
+  html.full .footer-bar { position: relative; z-index: 11; min-height: 34px; padding-block: 5px; }
+  html.full .touch-pad { position: absolute; right: 12px; bottom: 8px; }
+}
+</style>
+<script>
+/* Teljes képernyős méretezés: a játéktér a lehető legnagyobb lesz, a vászon felbontása pedig együtt nő vele,
+   hogy a kép éles maradjon. Ablakos nézetben minden az eredeti méretére áll vissza. */
+(() => {
+  const cfg = { sharp: ['#gameCanvas'] };
+  const d = document, root = d.documentElement, $ = s => d.querySelector(s);
+
+  // A vászon felbontásának növelése; a rajzoló kód továbbra is az eredeti koordinátákkal dolgozik
+  const sharpen = (cfg.sharp || []).map(sel => {
+    const cv = $(sel), c = cv.getContext('2d'), W = cv.width, H = cv.height, base = c.getTransform();
+    let q = 1;
+    // Az árnyékot a canvas nem méretezi a transzformációval, ezért külön szorozzuk
+    for (const k of ['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']) {
+      const p = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
+      Object.defineProperty(c, k, { get: () => p.get.call(c) / q, set: v => p.set.call(c, v * q) });
+    }
+    const KEEP = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline', 'globalAlpha', 'imageSmoothingEnabled'];
+    return on => {
+      const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      const next = on ? Math.max(1, Math.min(2, Math.min(r.width / W, r.height / H) * dpr)) : 1;
+      if (Math.abs(next - q) < .01) return;
+      const state = KEEP.map(k => c[k]), old = d.createElement('canvas');
+      old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
+      q = next;
+      cv.width = Math.round(W * q); cv.height = Math.round(H * q);
+      c.drawImage(old, 0, 0, cv.width, cv.height);
+      c.setTransform(new DOMMatrix([q, 0, 0, q, 0, 0]).multiply(base));
+      KEEP.forEach((k, i) => { c[k] = state[i]; });
+    };
+  });
+
+  const fit = () => {
+    const on = !!(d.fullscreenElement || d.webkitFullscreenElement);
+    root.classList.toggle('full', on);
+    root.style.removeProperty('--fw');
+    if (cfg.zoom) {
+      const box = $(cfg.zoom);
+      box.style.zoom = '';
+      if (on) box.style.zoom = Math.max(1, Math.min((innerWidth - cfg.padX) / box.offsetWidth, (innerHeight - cfg.padY) / box.offsetHeight));
+    }
+    // A vászon szélessége: a felette és alatta lévő elemek után maradó magasságból (a sortörések miatt többször számolva)
+    if (cfg.canvas && on) for (let i = 0; i < 3; i++) {
+      const cv = $(cfg.canvas), r = cv.getBoundingClientRect();
+      const kids = [...$(cfg.box).children].filter(e => e.offsetHeight && !/fixed|absolute/.test(getComputedStyle(e).position)).map(e => e.getBoundingClientRect());
+      const rest = Math.max(...kids.map(k => k.bottom)) - Math.min(...kids.map(k => k.top)) - r.height + cfg.padY;
+      root.style.setProperty('--fw', Math.floor(Math.min(innerWidth - cfg.padX, (innerHeight - rest) * r.width / r.height)) + 'px');
+    }
+    sharpen.forEach(f => f(on));
+  };
+  // A második jelzés a játék saját méretfigyelőjének szól, amikor az új elrendezés már érvényes
+  const change = () => { fit(); dispatchEvent(new Event('resize')); };
+  addEventListener('resize', fit);
+  d.addEventListener('fullscreenchange', change);
+  d.addEventListener('webkitfullscreenchange', change);
 })();
 </script>
 </body>

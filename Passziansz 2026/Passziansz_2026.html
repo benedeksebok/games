@@ -2175,5 +2175,18 @@
             window.solitaireGame = new KlondikeSolitaire();
         });
     </script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+}, true);
+</script>
 </body>
 </html>

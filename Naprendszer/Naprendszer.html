@@ -40,7 +40,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <body>
 <canvas id="sky"></canvas><canvas id="scene"></canvas>
 <header class="ui panel"><h1>Solar System <span>· <select id="year" aria-label="Select year"></select></span></h1><div class="sub">Zoom with the scroll wheel or by pinching, and drag to move the view. The current calendar day of the orbit is also shown on the control panel.</div></header>
-<div class="ui panel legend"><b>Zoom</b><br>Scroll wheel: zoom in / out<br>Drag: move the view<br>Double tap or pinch: zoom<br><br><b>View</b><br>Distance-scaled or size-comparison display.</div>
+<div class="ui panel legend"><b>Zoom</b><br>Scroll wheel: zoom in / out<br>Drag: move the view<br>Double tap or pinch: zoom<br>F: full screen<br><br><b>View</b><br>Distance-scaled or size-comparison display.</div>
 <div class="ui panel controls">
 <div class="control-row">
 <button id="mode" class="active">Distance scale</button>
@@ -52,6 +52,197 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 </div>
 <div id="tip" class="tip"></div>
+<script>
+/* ---------- Controller (Gamepad API) ----------
+   A Gamepad API nem küld eseményeket, ezért képkockánként olvassuk ki, és a gombokat a játék
+   meglévő billentyűire fordítjuk. Az egér, az érintés és a billentyűzet változatlanul működik. */
+const PadControl = (() => {
+  const NAMES = ['a','b','x','y','lb','rb','lt','rt','back','start','l3','r3','dup','ddown','dleft','dright'];
+  const DIRS = ['left','right','up','down'];
+  const DEAD = 0.22, GRACE = 400, NONE = Object.freeze({ x: 0, y: 0, m: 0 });
+  const REPEAT = Object.fromEntries(DIRS.flatMap(d => [[d, [300, 100]], ['d' + d, [300, 100]]]));
+  const api = { left: NONE, right: NONE, speed, init };
+  let cfg = null, sources = [], memory = [], prev = new Set(), blocked = new Set();
+  const held = new Map(); // kiosztás (billentyűkód vagy függvény) -> következő ismétlés ideje
+  let mode = [], since = 0, last = 0, sel = null, selIndex = 0, hint = null, seenAt = 0;
+
+  // Sugárirányú holtsáv: a kar enyhe elmozdulása is használható marad
+  function stick(x = 0, y = 0) {
+    const m = Math.hypot(x, y);
+    if (m < DEAD) return NONE;
+    const n = Math.min(1, (m - DEAD) / (0.95 - DEAD));
+    return { x: x / m * n, y: y / m * n, m: n };
+  }
+
+  function connected() {
+    try { return [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.buttons.length > 3); }
+    catch (_) { return []; }
+  }
+
+  // Egy (vagy több, összevont) controller állapota
+  function read(pads, i) {
+    const mem = memory[i] || (memory[i] = { on: {}, dir: null, cand: [] }), on = {};
+    NAMES.forEach((n, k) => {
+      const limit = mem.on[n] ? 0.2 : 0.35; // két küszöb, hogy az analóg trigger ne remegjen
+      on[n] = pads.some(p => p.buttons[k] && (p.buttons[k].pressed || p.buttons[k].value > limit));
+    });
+    const best = k => pads.map(p => stick(p.axes[k], p.axes[k + 1])).reduce((a, b) => b.m > a.m ? b : a, NONE);
+    const l = best(0), r = best(2);
+    if (cfg.fourWay) {
+      // Rácsos játékok: egyszerre csak egy irány, mindig a legutóbb megnyomott
+      const cand = DIRS.filter(d => on['d' + d]), wasX = mem.stick === 'left' || mem.stick === 'right';
+      const horizontal = Math.abs(l.x) > Math.abs(l.y) * (wasX ? 0.77 : 1.3);
+      mem.stick = l.m < (mem.stick ? 0.3 : 0.45) ? null : horizontal ? (l.x < 0 ? 'left' : 'right') : (l.y < 0 ? 'up' : 'down');
+      if (mem.stick && !cand.includes(mem.stick)) cand.push(mem.stick);
+      const fresh = cand.find(d => !mem.cand.includes(d));
+      if (fresh) mem.dir = fresh; else if (!cand.includes(mem.dir)) mem.dir = cand[0] || null;
+      mem.cand = cand;
+      DIRS.forEach(d => { on[d] = mem.dir === d; });
+    } else {
+      const part = { left: -l.x, right: l.x, up: -l.y, down: l.y };
+      DIRS.forEach(d => { on[d] = on['d' + d] || (part[d] > (mem.on[d] ? 0.08 : 0.14) && part[d] > l.m * 0.38); });
+    }
+    mem.on = on;
+    return { on, l, r };
+  }
+
+  // Analóg kar esetén 0..1, minden más bemenetnél 1: a játék ezzel szorozza a mozgás sebességét
+  function speed(axis, i = 0) {
+    const s = sources[i];
+    if (!s) return 1;
+    const digital = axis === 'x' ? s.on.dleft || s.on.dright : s.on.dup || s.on.ddown;
+    return digital || !s.l[axis] ? 1 : Math.max(0.12, Math.abs(s.l[axis]));
+  }
+
+  function send(type, code, repeat = false) {
+    const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.replace(/^(Shift|Control)(Left|Right)$/, '$1');
+    document.dispatchEvent(new KeyboardEvent(type, { key, code, repeat, bubbles: true, cancelable: true }));
+  }
+  const fire = (b, repeat) => typeof b === 'function' ? b() : send('keydown', b, repeat);
+  function release(b) { held.delete(b); if (typeof b === 'string') send('keyup', b); }
+
+  const visible = el => !!el && !el.hidden && !el.classList.contains('hidden') && el.getClientRects().length > 0;
+  const items = menu => [...menu.querySelectorAll('button:not([disabled])')].filter(visible);
+
+  function primary(menu) {
+    for (const q of cfg.primary || []) { const el = menu.querySelector(q); if (visible(el)) return el; }
+    return items(menu)[0] || null;
+  }
+  function select(el) {
+    if (sel === el) return;
+    sel?.classList.remove('pad-selected');
+    sel = el;
+    el?.classList.add('pad-selected');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  function navigate(menu, dir) {
+    const from = sel.getBoundingClientRect(), side = dir === 'left' || dir === 'right', sign = dir === 'left' || dir === 'up' ? -1 : 1;
+    let best = null, score = Infinity;
+    for (const el of items(menu)) {
+      const r = el.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - from.left - from.width / 2, dy = r.top + r.height / 2 - from.top - from.height / 2;
+      const main = (side ? dx : dy) * sign, cross = Math.abs(side ? dy : dx);
+      if (el === sel || main < 5 || (side && cross > from.height)) continue;
+      if (main + cross * 0.5 < score) { score = main + cross * 0.5; best = el; }
+    }
+    if (best) select(best);
+  }
+
+  function showHint(on) {
+    if (!hint) {
+      const css = document.createElement('style');
+      css.textContent = '.pad-selected{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 7px rgba(0,0,0,.55)!important}' +
+        '#pad-hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;pointer-events:none;box-sizing:border-box;width:max-content;max-width:96vw;' +
+        'padding:6px 14px;border-radius:14px;background:rgba(5,10,22,.88);border:1px solid rgba(255,255,255,.3);color:#eef4ff;font:600 13px/1.4 system-ui,sans-serif;text-align:center}' +
+        '#pad-hint[hidden]{display:none}';
+      hint = document.createElement('div');
+      hint.id = 'pad-hint';
+      hint.textContent = '🎮 ' + cfg.hint;
+      if (cfg.hintTop) { hint.style.bottom = 'auto'; hint.style.top = '8px'; }
+      document.head.append(css);
+      document.body.append(hint);
+    }
+    if (hint.hidden === on) hint.hidden = !on;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const found = connected(), pads = document.hasFocus() ? found : [];
+    if (!found.length) seenAt = 0; else if (!seenAt) seenAt = now;
+    if (!pads.length) {
+      [...held.keys()].forEach(release);
+      sources = []; memory = []; mode = []; prev.clear(); blocked.clear();
+      api.left = api.right = NONE;
+      if (!found.length) { select(null); if (hint) showHint(false); }
+      return;
+    }
+
+    const menu = [...document.querySelectorAll(cfg.menus || '#pad-none')].find(visible) || null;
+    const idle = !!menu || !!cfg.idle?.();
+    const map = menu ? { a: 'Enter', start: 'Enter', ...cfg.menuKeys } : typeof cfg.keys === 'function' ? cfg.keys() : cfg.keys;
+    const perPad = !menu && Array.isArray(map);
+    sources = perPad ? map.map((_, i) => read(pads.slice(i, i + 1), i)) : [read(pads, 0)];
+    api.left = menu ? NONE : sources[0].l;
+    api.right = menu ? NONE : sources[0].r;
+    showHint(idle || (!!cfg.brief && now - seenAt < 12000));
+
+    // Módváltáskor (menü <-> játék) a még nyomva tartott gomb nem számít újnak
+    const id = [menu, menu ? null : map, idle], changed = id.some((v, i) => v !== mode[i]);
+    if (changed) {
+      mode = id; since = now;
+      [...held.keys()].forEach(release);
+      select(null);
+    }
+
+    const active = new Set(), fresh = new Set();
+    sources.forEach((s, i) => {
+      for (const n in s.on) {
+        const k = i + n, dir = DIRS.includes(n) || DIRS.includes(n.slice(1));
+        if (!s.on[n]) { blocked.delete(k); continue; }
+        if (menu ? changed || (!dir && now - since < GRACE) : !dir && (changed || (idle && now - since < GRACE))) blocked.add(k);
+        if (blocked.has(k)) continue;
+        active.add(k);
+        if (!prev.has(k)) fresh.add(k);
+      }
+    });
+    prev = active;
+
+    if (menu) {
+      const list = items(menu);
+      if (!list.includes(sel)) select(sel && !sel.isConnected && list[selIndex] || primary(menu));
+      if (sel) for (const d of DIRS) if (fresh.has('0' + d)) navigate(menu, d);
+      selIndex = list.indexOf(sel);
+      if (fresh.has('0a')) sel?.click();
+      else if (fresh.has('0start')) primary(menu)?.click();
+      else for (const n in cfg.menuKeys) if (fresh.has('0' + n)) {
+        const b = cfg.menuKeys[n];
+        fire(b, false);
+        if (typeof b === 'string') send('keyup', b);
+        break;
+      }
+      return;
+    }
+
+    if (cfg.onUse && sources.some(s => s.l.m || s.r.m || Object.values(s.on).some(Boolean))) cfg.onUse();
+    cfg.frame?.(sources[0], dt);
+
+    const want = new Map();
+    (perPad ? map : [map]).forEach((m, i) => {
+      for (const n in m) if (active.has(i + n)) want.set(m[n], idle ? null : (cfg.repeat || REPEAT)[n]);
+    });
+    for (const b of [...held.keys()]) if (!want.has(b)) release(b);
+    for (const [b, rep] of want) {
+      if (!held.has(b)) { held.set(b, rep ? now + rep[0] : Infinity); fire(b, false); }
+      else if (rep && now >= held.get(b)) { held.set(b, now + rep[1]); fire(b, true); }
+    }
+  }
+
+  function init(options) { cfg = options; requestAnimationFrame(t => { last = t; frame(t); }); }
+  return api;
+})();
+</script>
 <script>
 const c=document.getElementById('scene'),x=c.getContext('2d'),s=document.getElementById('sky'),sx=s.getContext('2d');
 let W,H,DPR=Math.min(devicePixelRatio||1,2);
@@ -214,6 +405,80 @@ document.getElementById('mode').onclick=e=>{mode=mode==='distance'?'size':'dista
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(z=>z.classList.remove('active'));b.classList.add('active')});
 yearSelect.onchange=()=>{selectedYear=Number(yearSelect.value);timeInput.max=daysInYear(selectedYear)-1;day=Math.min(day,timeInput.max);timeInput.value=Math.floor(day);updateDate()};
 timeInput.oninput=e=>{day=+e.target.value;playing=false;updatePlayButton()};
+
+/* ---------- Controller-kiosztás ---------- */
+const padSpeed = step => {
+  const all = [...document.querySelectorAll('[data-speed]')], i = all.findIndex(b => +b.dataset.speed === speed);
+  all[Math.max(0, Math.min(all.length - 1, i + step))].click();
+};
+PadControl.init({
+  keys: {
+    a: () => document.getElementById('play').click(),
+    start: () => document.getElementById('play').click(),
+    x: () => document.getElementById('mode').click(),
+    y: () => { view.x = view.y = 0; zoom = 1.4; updateZoomLabel(); },
+    lb: () => padSpeed(-1),
+    rb: () => padSpeed(1),
+    dleft: () => stepDay(-1),
+    dright: () => stepDay(1)
+  },
+  frame(s, dt) {
+    const dz = (s.on.rt ? 1 : 0) - (s.on.lt ? 1 : 0) - s.r.y;
+    if (!s.l.m && !dz) return;
+    view.x -= s.l.x * 700 * dt;
+    view.y -= s.l.y * 700 * dt;
+    if (dz) zoomAt(Math.exp(dz * 1.4 * dt), W / 2, H / 2);
+    // A képernyő közepére vitt bolygó adatai jelennek meg
+    mouse.x = W / 2;
+    mouse.y = H / 2;
+  },
+  brief: true,
+  hintTop: true,
+  hint: 'Stick: move the view (planet in the center shows its info) · RT / LT: zoom · D-pad ← →: day · A: play / pause · LB / RB: speed · X: scale mode · Y: reset view'
+});
+</script>
+<script>
+/* Egérkurzor elrejtése controlleres játéknál: a controller bármely gombja vagy karja elrejti,
+   és csak az egér tényleges elmozdítása hozza vissza. */
+(() => {
+  const root = document.documentElement, css = document.createElement('style');
+  css.textContent = 'html[data-pad-cursor],html[data-pad-cursor] *,html[data-pad-cursor] *::before,html[data-pad-cursor] *::after{cursor:none!important}';
+  document.head.append(css);
+  let x = null, y = null, movedAt = -1000;
+  addEventListener('mousemove', e => {
+    // A böngésző álló egérnél is küldhet mousemove-ot, akár 1 képpontos kerekítési eltéréssel
+    if (!e.isTrusted) return;
+    if (x !== null && Math.hypot(e.screenX - x, e.screenY - y) < 2) return;
+    const first = x === null;
+    x = e.screenX; y = e.screenY;
+    if (first) return;
+    movedAt = performance.now();
+    root.removeAttribute('data-pad-cursor');
+  }, { capture: true, passive: true });
+  const used = p => p && p.connected && p.buttons.length > 3 &&
+    (p.buttons.some(b => b.pressed || b.value > 0.35) || p.axes.slice(0, 4).some(a => Math.abs(a) > 0.3));
+  (function poll() {
+    requestAnimationFrame(poll);
+    // Egérmozgás után fél másodpercig nem rejtjük el újra, hogy a kurzor ne villogjon
+    if (root.hasAttribute('data-pad-cursor') || performance.now() - movedAt < 500 || !document.hasFocus()) return;
+    let pads = [];
+    try { pads = [...(navigator.getGamepads?.() || [])]; } catch (_) {}
+    if (pads.some(used)) root.setAttribute('data-pad-cursor', '');
+  })();
+})();
+</script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+}, true);
 </script>
 </body>
 </html>

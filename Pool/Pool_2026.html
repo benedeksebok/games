@@ -720,7 +720,7 @@ button:focus-visible, input[type="range"]#pw:focus-visible {
     <button id="shoot">SHOOT</button>
     <button id="menu">Menu</button>
   </div>
-  <p class="help">Aim: mouse or touch · Power: mouse wheel, slider or ↑↓ · Fine-tune: ←→ (Shift) · Shoot: left mouse button, button or Space · Spin: circle on the cue ball or W A S D (R: reset)</p>
+  <p class="help">Aim: mouse or touch · Power: mouse wheel, slider or ↑↓ · Fine-tune: ←→ (Shift) · Shoot: left mouse button, button or Space · Spin: circle on the cue ball or W A S D (R: reset) · Full screen: F</p>
 </div>
 <div id="ov"></div>
 
@@ -1876,6 +1876,82 @@ function loop(now = performance.now()) {
 newGame();
 menu();
 loop();
+</script>
+<script>
+/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat) return;
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  // Teljes képernyőn az Esc a játéké marad (szünet, menü); kilépni az F-fel vagy az Esc nyomva tartásával lehet
+  const lock = () => { if (!on) return navigator.keyboard?.lock?.(['Escape']); navigator.keyboard?.unlock?.(); };
+  Promise.resolve(change?.call(on ? d : root)).then(lock).catch(() => {});
+}, true);
+</script>
+<style>
+/* Teljes képernyőn (html.full) a játék kitölti a rendelkezésre álló helyet */
+html.full body { overflow: hidden; }
+html.full #app { max-width: calc(var(--fw, 100vw) + 32px); padding-block: 10px; gap: 10px; }
+</style>
+<script>
+/* Teljes képernyős méretezés: a játéktér a lehető legnagyobb lesz, a vászon felbontása pedig együtt nő vele,
+   hogy a kép éles maradjon. Ablakos nézetben minden az eredeti méretére áll vissza. */
+(() => {
+  const cfg = { canvas: '#c', box: '#app', padX: 32, padY: 20, sharp: ['#c'] };
+  const d = document, root = d.documentElement, $ = s => d.querySelector(s);
+
+  // A vászon felbontásának növelése; a rajzoló kód továbbra is az eredeti koordinátákkal dolgozik
+  const sharpen = (cfg.sharp || []).map(sel => {
+    const cv = $(sel), c = cv.getContext('2d'), W = cv.width, H = cv.height, base = c.getTransform();
+    let q = 1;
+    // Az árnyékot a canvas nem méretezi a transzformációval, ezért külön szorozzuk
+    for (const k of ['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']) {
+      const p = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
+      Object.defineProperty(c, k, { get: () => p.get.call(c) / q, set: v => p.set.call(c, v * q) });
+    }
+    const KEEP = ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline', 'globalAlpha', 'imageSmoothingEnabled'];
+    return on => {
+      const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+      const next = on ? Math.max(1, Math.min(2, Math.min(r.width / W, r.height / H) * dpr)) : 1;
+      if (Math.abs(next - q) < .01) return;
+      const state = KEEP.map(k => c[k]), old = d.createElement('canvas');
+      old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
+      q = next;
+      cv.width = Math.round(W * q); cv.height = Math.round(H * q);
+      c.drawImage(old, 0, 0, cv.width, cv.height);
+      c.setTransform(new DOMMatrix([q, 0, 0, q, 0, 0]).multiply(base));
+      KEEP.forEach((k, i) => { c[k] = state[i]; });
+    };
+  });
+
+  const fit = () => {
+    const on = !!(d.fullscreenElement || d.webkitFullscreenElement);
+    root.classList.toggle('full', on);
+    root.style.removeProperty('--fw');
+    if (cfg.zoom) {
+      const box = $(cfg.zoom);
+      box.style.zoom = '';
+      if (on) box.style.zoom = Math.max(1, Math.min((innerWidth - cfg.padX) / box.offsetWidth, (innerHeight - cfg.padY) / box.offsetHeight));
+    }
+    // A vászon szélessége: a felette és alatta lévő elemek után maradó magasságból (a sortörések miatt többször számolva)
+    if (cfg.canvas && on) for (let i = 0; i < 3; i++) {
+      const cv = $(cfg.canvas), r = cv.getBoundingClientRect();
+      const kids = [...$(cfg.box).children].filter(e => e.offsetHeight && !/fixed|absolute/.test(getComputedStyle(e).position)).map(e => e.getBoundingClientRect());
+      const rest = Math.max(...kids.map(k => k.bottom)) - Math.min(...kids.map(k => k.top)) - r.height + cfg.padY;
+      root.style.setProperty('--fw', Math.floor(Math.min(innerWidth - cfg.padX, (innerHeight - rest) * r.width / r.height)) + 'px');
+    }
+    sharpen.forEach(f => f(on));
+  };
+  // A második jelzés a játék saját méretfigyelőjének szól, amikor az új elrendezés már érvényes
+  const change = () => { fit(); dispatchEvent(new Event('resize')); };
+  addEventListener('resize', fit);
+  d.addEventListener('fullscreenchange', change);
+  d.addEventListener('webkitfullscreenchange', change);
+})();
 </script>
 </body>
 </html>

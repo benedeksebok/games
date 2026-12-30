@@ -41,10 +41,10 @@
         image: "Jetpac 2026/Jetpac 2026 screenshot.png"
       },
       {
-        title: "Lunar Lander 2026",
-        url: "Lunar Lander/Lunar_Lander_2026.html",
+        title: "Lunar Mission",
+        url: "Lunar Lander/Lunar_Mission.html",
         theme: "theme-green",
-        image: "Lunar Lander/Lunar Lander 2026 screenshot.png"
+        image: "Lunar Lander/Lunar Mission screenshot.png"
       },
       {
         title: "Globe",
@@ -642,7 +642,7 @@
     const STORAGE_KEY = "vibrant_cyber_arcade_games_v1";
 
     // Automatikus élénk cyberpunk indexkép generátor
-    function generateVibrantThumbnail(title, theme) {
+    function generateVibrantThumbnail(title, theme, accent) {
       const canvas = document.createElement("canvas");
       canvas.width = 640;
       canvas.height = 360;
@@ -655,7 +655,7 @@
         "theme-purple": { bg1: "#1c0e38", bg2: "#471c7a", accent: "#bf40ff", sec: "#ff1e8a" }
       };
 
-      const p = palettes[theme] || palettes["theme-cyan"];
+      const p = { ...(palettes[theme] || palettes["theme-cyan"]), accent };
 
       const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       grad.addColorStop(0, p.bg1);
@@ -722,18 +722,48 @@
     let games = loadGames();
     const gamesGrid = document.getElementById("gamesGrid");
 
+    // A kártyák lehetséges színei: a dizájn neonszínei és a hozzájuk illő köztes árnyalatok
+    const CARD_COLORS = [
+      "#00f5ff", // cián
+      "#ff1e8a", // pink
+      "#00ff88", // zöld
+      "#bf40ff", // lila
+      "#ffbe0b", // borostyán
+      "#4d9dff", // égkék
+      "#ff7a3d", // naplemente-narancs
+      "#ff6ad5", // világos rózsaszín
+      "#8f7bff", // ibolya
+      "#2de2c5"  // türkiz
+    ];
+
+    // Minden betöltéskor új véletlen kiosztás. Egy szín az utolsó négy kártyán nem ismétlődhet,
+    // így három oszlopnál sem kerül egymás mellé vagy alá két azonos.
+    function randomCardColors(count) {
+      const colors = [];
+      while (colors.length < count) {
+        const recent = colors.slice(-4);
+        const free = CARD_COLORS.filter(c => !recent.includes(c));
+        colors.push(free[Math.floor(Math.random() * free.length)]);
+      }
+      return colors;
+    }
+
     function renderGames() {
       gamesGrid.innerHTML = "";
+      const colors = randomCardColors(games.length);
 
       games.forEach((game, index) => {
         const themeClass = game.theme || "theme-cyan";
         const thumbSrc = game.image && game.image.trim() !== ""
           ? game.image
-          : generateVibrantThumbnail(game.title, themeClass);
+          : generateVibrantThumbnail(game.title, themeClass, colors[index]);
 
         const card = document.createElement("article");
         card.className = `game-card ${themeClass}`;
         card.style.setProperty("--card-index", index);
+        card.style.setProperty("--frame-color", colors[index]);
+        card.style.setProperty("--frame-glow", colors[index] + "d9");
+        card.style.setProperty("--frame-glow-soft", colors[index] + "5c");
 
         card.innerHTML = `
           <span class="hud-tag">${index + 1}</span>
