@@ -776,8 +776,6 @@ const PadControl = (() => {
           if (open < free - 1) { map[y][x] = '.'; i--; } else free = open;
         }
       }
-      // Az elrendezés fele-fele eséllyel tükrözve jelenik meg
-      if (Math.random() < .5) map.forEach(row => row.reverse());
       level.map = map.map(row => row.join('').replaceAll(',', '.'));
     }
   }
@@ -953,8 +951,10 @@ const PadControl = (() => {
       state.lives = 3;
     }
 
+    // Minden induláskor fele-fele eséllyel tükrözött a pálya: a bányász a bal vagy a jobb felső sarokból indul
+    const mirrored = Math.random() < .5;
     for (let y = 0; y < ROWS; y++) {
-      const row = def.map[y];
+      const row = mirrored ? [...def.map[y]].reverse() : def.map[y];
       for (let x = 0; x < COLS; x++) {
         const ch = row[x];
         switch (ch) {
@@ -977,7 +977,7 @@ const PadControl = (() => {
             break;
           case 'P':
             state.grid[y][x] = T.PLAYER;
-            state.player = { x, y, prevX: x, prevY: y, dir: 'right', side: 1, alive: true, movedAt: -1000, dugAt: -1000 };
+            state.player = { x, y, prevX: x, prevY: y, dir: mirrored ? 'left' : 'right', side: mirrored ? -1 : 1, alive: true, movedAt: -1000, dugAt: -1000 };
             break;
           case 'B':
             state.grid[y][x] = T.BUG;
@@ -1882,16 +1882,16 @@ const PadControl = (() => {
       twinkle(...g);
     }
 
-    // Pályacím a kezdéskor
+    // Pályacím a kezdéskor, a képernyő alján
     const age = (now - state.startedAt) / 1000;
     if (!state.paused && age < 4.5) {
       ctx.globalAlpha = Math.min(1, age * 3, (4.5 - age) * 1.5);
       ctx.textAlign = 'center'; ctx.font = '600 16px Inter,system-ui,sans-serif';
-      const w = Math.max(ctx.measureText(def.tip).width, 300) + 48;
+      const w = Math.max(ctx.measureText(def.tip).width, 300) + 48, top = BASE_H - 118;
       ctx.fillStyle = 'rgba(3,8,8,.82)'; ctx.strokeStyle = th.glow; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.roundRect(BASE_W / 2 - w / 2, 46, w, 72, 14); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e9f5f1'; ctx.fillText(def.tip, BASE_W / 2, 102);
-      ctx.fillStyle = th.glow; ctx.font = '800 23px Inter,system-ui,sans-serif'; ctx.fillText(def.name, BASE_W / 2, 76);
+      ctx.beginPath(); ctx.roundRect(BASE_W / 2 - w / 2, top, w, 72, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e9f5f1'; ctx.fillText(def.tip, BASE_W / 2, top + 56);
+      ctx.fillStyle = th.glow; ctx.font = '800 23px Inter,system-ui,sans-serif'; ctx.fillText(def.name, BASE_W / 2, top + 30);
     }
     ctx.restore();
   }
