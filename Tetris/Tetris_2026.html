@@ -773,6 +773,10 @@
         <svg id="ico-sound-on" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         <svg id="ico-sound-off" viewBox="0 0 24 24" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
       </button>
+      <button class="icon-btn" id="btn-full" type="button" aria-label="Full screen (F)" title="Full screen (F)">
+        <svg id="ico-full-on" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        <svg id="ico-full-off" viewBox="0 0 24 24" style="display:none"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+      </button>
     </div>
   </header>
 
@@ -1803,22 +1807,49 @@ PadControl.init({
 })();
 </script>
 <script>
-/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+/* Teljes képernyő: a fejléc gombja vagy az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+function toggleFull() {
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+}
 addEventListener('keydown', e => {
   if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (e.repeat) return;
-  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
-  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
-  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+  if (!e.repeat) toggleFull();
 }, true);
+{
+  const root = document.documentElement, btn = $('btn-full');
+  // Ahol a böngésző nem tud teljes képernyőt (pl. iPhone), ott a gomb sem látszik
+  if (!root.requestFullscreen && !root.webkitRequestFullscreen) btn.style.display = 'none';
+  btn.addEventListener('click', () => {
+    toggleFull();
+    // A fókusz visszakerül a játékra, hogy az Enter és a szóköz ne ezt a gombot nyomja meg újra
+    ($('overlay').hidden ? $('board') : $('go')).focus();
+  });
+  const sync = () => {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    $('ico-full-on').style.display = on ? 'none' : 'block';
+    $('ico-full-off').style.display = on ? 'block' : 'none';
+    btn.title = on ? 'Exit full screen (F)' : 'Full screen (F)';
+    btn.setAttribute('aria-label', btn.title);
+  };
+  document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
+}
 </script>
 <style>
 /* Teljes képernyőn (html.full) a játék kitölti a rendelkezésre álló helyet */
-html.full body { padding: 6px; overflow: hidden; }
-html.full .shell { width: 660px; flex: none; }
+@media (min-width: 672px) {
+  html.full body { padding: 6px; }
+  html.full .shell { width: 660px; flex: none; }
+}
+/* Telefonon marad a mobil elrendezés, és ami nem fér ki, az görgethető */
+@media (min-width: 672px) and (min-height: 600px) {
+  html.full body { overflow: hidden; }
+}
 </style>
 <script>
 /* Teljes képernyős méretezés: a játéktér a lehető legnagyobb lesz, a vászon felbontása pedig együtt nő vele,
