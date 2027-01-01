@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lunar Module</title>
+<meta name="claude:search" content="Interactive 3D model of the Apollo 11 Eagle lunar module standing on the Moon and docked to the Columbia command ship in lunar orbit, in English and Hungarian. Visitors orbit, move and zoom it, switch to a cutaway from the side, front or above, move the cutting plane and step inside the furnished, lit cabin with two astronauts. Labels explain the parts. Black sky, grey soil, gold foil, red cut faces. Also: Apollo CSM, command and service module, Apollo LM cutaway, lunar lander, holdkomp 3D modell.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M0 51h64v-1 0a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z' fill='%23a5a19a'/%3E%3Cpath d='M17 36 8 52M47 36l9 16' stroke='%23e0a63a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M4 53h9M51 53h9' stroke='%23e0a63a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M28 43h8l4 8H24z' fill='%2377736c'/%3E%3Cpath d='M14 31h36v12H14z' fill='%23e0a63a'/%3E%3Cpath d='M22 10h20l8 9v6l-7 6H21l-7-6v-6z' fill='%23e9e6df'/%3E%3Cpath d='M20 17h9v9zM44 17h-9v9z' fill='%23111'/%3E%3Cpath d='M27 5h10v5H27z' fill='%23a5a19a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f4f1ec;--dim:#b9b4ab;--bar:#1b1a19;--btn:#2d2b29;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:16px/1.45 Jost,Futura,"Century Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+main{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+header{position:absolute;left:20px;top:14px;pointer-events:none;max-width:70%}
+h1{font-size:clamp(24px,3.4vw,38px);line-height:1.05;font-weight:500;margin:0}
+header p{margin:4px 0 0}header{text-shadow:0 1px 6px #000a}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lines line{stroke:#fff;stroke-opacity:.55;stroke-width:1}
+#labels button{position:absolute;left:0;top:0;border:0;color:var(--ink);font:500 14px/1.15 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+#labels .txt{background:#1b1a19e0;padding:6px 9px;border-radius:3px}
+#labels .txt:hover,#labels .txt.on{background:var(--red)}
+#labels .dot{width:32px;height:32px;margin:-16px 0 0 -16px;background:none;padding:0}
+#labels .dot::after{content:"";display:block;width:10px;height:10px;margin:auto;border-radius:50%;background:#fff;border:2px solid #1b1a19}
+#labels .dot.on::after,#labels .dot:hover::after{background:var(--red);border-color:#fff}
+aside{position:absolute;background:var(--bar);border-radius:4px;padding:14px 16px}
+aside h2{font-size:19px;line-height:1.2;font-weight:600;margin:0 40px 6px 0}
+aside p{margin:0}
+.x{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+#card{left:16px;bottom:16px;width:min(340px,calc(100% - 32px))}
+#facts{right:16px;top:16px;width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto}
+#facts dl{margin:0 0 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px}
+#facts dt{color:var(--dim)}#facts dd{margin:0;text-align:right}
+#facts a{color:inherit}#facts small{font-size:14px;color:var(--dim);display:block}
+#wait{position:absolute;inset:auto 0 45%;text-align:center;font-size:18px}
+footer{background:var(--bar);padding:10px max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.seg{display:flex;gap:2px}
+footer button{min-height:44px;border:0;background:var(--btn);color:var(--ink);font:500 16px/1.1 inherit;font-family:inherit;padding:0 11px;cursor:pointer;border-radius:3px}
+.seg button{border-radius:0}.seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-radius:0 3px 3px 0}
+footer button:hover{background:#45423f}
+footer button[aria-pressed=true]{background:#f4f1ec;color:#1b1a19}
+#zoom button{width:44px;padding:0;display:grid;place-items:center}
+#mode button[aria-pressed=true]{background:var(--red);color:#fff}
+footer [data-k]::after,#lang [aria-pressed=false]::after{content:attr(data-k);margin-left:5px;font-size:13px;opacity:.62}
+#lang [aria-pressed=false]::after{content:"G"}
+@media(max-width:640px),(pointer:coarse){footer [data-k]::after,#lang [aria-pressed=false]::after{content:none}}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden],html:lang(en) small:lang(hu),html:lang(hu) small:lang(en){display:none!important}
+#lang{margin-left:auto}
+.cut{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{display:flex;align-items:center;gap:10px}
+input[type=range]{width:150px;height:44px;accent-color:var(--red);margin:0}
+@media(max-width:640px){.cut{display:contents}footer{gap:8px;padding:8px 10px}footer button{padding:0 10px;font-size:15px}header{left:14px;top:10px;max-width:90%}header p{font-size:14px}input[type=range]{width:120px}}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="c" tabindex="0" data-hua="A Lunar Module forgatható 3D-s modellje. Húzással forog, görgetéssel közelít, jobb egérgombbal, WASD-vel vagy a nyilakkal eltolható." aria-label="Rotatable 3D model of the Lunar Module. Drag to rotate, scroll to zoom, right-drag or use WASD or the arrow keys to move the view."></canvas>
+  <svg id="lines" aria-hidden="true"></svg>
+  <div id="labels"></div>
+  <header><h1>Lunar Module</h1><p id="subO" hidden data-hu="Apollo–11, Hold körüli pálya, 1969. július">Apollo 11, lunar orbit, July 1969</p><p id="subE" data-hu="Apollo–11, Nyugalom tengere, 1969. július">Apollo 11, Sea of Tranquility, July 1969</p></header>
+  <div id="wait" data-hu="A holdkomp összeszerelése…">Assembling the lunar module…</div>
+  <aside id="card" hidden><button class="x" data-hua="Bezárás" aria-label="Close">×</button><h2></h2><p></p></aside>
+  <aside id="facts" hidden><button class="x" data-hua="Bezárás" aria-label="Close">×</button>
+    <h2 data-hu="Adatok">Facts</h2>
+    <dl>
+      <dt data-hu="Magasság">Height</dt><dd data-hu="7,04 m">7.04 m</dd>
+      <dt data-hu="Szélesség nyitott lábakkal">Width, legs deployed</dt><dd data-hu="9,4 m">9.4 m</dd>
+      <dt data-hu="Törzs átmérője">Body diameter</dt><dd data-hu="4,22 m">4.22 m</dd>
+      <dt data-hu="Induló tömeg">Launch mass</dt><dd data-hu="kb. 15,2 t">about 15.2 t</dd>
+      <dt data-hu="Túlnyomásos térfogat">Pressurized volume</dt><dd data-hu="6,7 m³">6.7 m³</dd>
+      <dt data-hu="Ebből lakható">Habitable volume</dt><dd data-hu="4,5 m³">4.5 m³</dd>
+      <dt data-hu="Leszálló hajtómű">Descent engine</dt><dd data-hu="45 kN, szabályozható">45 kN, throttleable</dd>
+      <dt data-hu="Felszálló hajtómű">Ascent engine</dt><dd>16 kN</dd>
+      <dt data-hu="Leszállás">Landing</dt><dd data-hu="1969. július 20., 20:17 UTC">20 July 1969, 20:17 UTC</dd>
+      <dt data-hu="Holdon töltött idő">Time on the Moon</dt><dd data-hu="21 óra 36 perc">21 h 36 min</dd>
+      <dt data-hu="Holdséta">Moonwalk</dt><dd data-hu="kb. 2 és fél óra">about 2½ hours</dd>
+      <dt data-hu="Columbia hossza">Columbia length</dt><dd data-hu="11,0 m">11.0 m</dd>
+      <dt data-hu="Columbia átmérője">Columbia diameter</dt><dd data-hu="3,9 m">3.9 m</dd>
+    </dl>
+    <h2 data-hu="Irányítás">Controls</h2>
+    <dl>
+      <dt data-hu="Forgatás">Rotate</dt><dd data-hu="húzás, Shift + nyilak">drag, Shift + arrows</dd>
+      <dt data-hu="Eltolás">Move</dt><dd data-hu="jobb egérgomb, WASD, nyilak, két ujj">right-drag, WASD, arrows, two fingers</dd>
+      <dt data-hu="Nagyítás">Zoom</dt><dd data-hu="görgetés, + és −">scroll, + and −</dd>
+      <dt data-hu="Alaphelyzet">Reset</dt><dd>0</dd>
+      <dt data-hu="Külső, Metszet, Kabin, Keringés">Exterior, Cutaway, Cabin, Orbit</dt><dd>1, 2, 3, O</dd>
+      <dt data-hu="Keringés: holdkomppal vagy nélküle">Orbit: with or without the lander</dt><dd>M</dd>
+      <dt data-hu="Metszet: oldalról, szemből, felülről">Cutaway: side, front, top</dt><dd>4, 5, 6</dd>
+      <dt data-hu="Vágósík mozgatása">Move the cut plane</dt><dd data-hu=", és . (vessző, pont)">, and . (comma, period)</dd>
+      <dt data-hu="Másik fele">Other half</dt><dd>X</dd>
+      <dt data-hu="Létra">Ladder</dt><dd>L</dd>
+      <dt data-hu="Feliratok">Labels</dt><dd>T</dd>
+      <dt data-hu="Űrhajósok">Astronauts</dt><dd>P</dd>
+      <dt data-hu="Valós napállás">True sunlight</dt><dd>U</dd>
+      <dt data-hu="Adatok">Facts</dt><dd>I</dd>
+      <dt data-hu="Teljes képernyő">Full screen</dt><dd>F</dd>
+      <dt data-hu="Nyelvváltás">Switch language</dt><dd>G</dd>
+      <dt data-hu="Panel bezárása">Close panel</dt><dd>Esc</dd>
+    </dl>
+    <small lang="en">Dimensions from: <a href="https://en.wikipedia.org/wiki/Apollo_Lunar_Module">Apollo Lunar Module</a>, <a href="https://en.wikipedia.org/wiki/Apollo_command_and_service_module">Apollo command and service module</a>. The model’s main proportions follow them. Cladding panels, instrument panels and the layout of smaller equipment are a simplified, illustrative reconstruction, so the cutaway is not an engineering drawing.</small>
+    <small lang="hu">A méretek forrása: <a href="https://en.wikipedia.org/wiki/Apollo_Lunar_Module">Apollo Lunar Module</a>, <a href="https://en.wikipedia.org/wiki/Apollo_command_and_service_module">Apollo command and service module</a>. A modell fő méretei ezt követik. A burkolólemezek, a műszerfalak és a kisebb berendezések elrendezése egyszerűsített, szemléltető rekonstrukció, a metszet tehát nem műszaki rajz.</small>
+  </aside>
+</main>
+<footer>
+  <div class="seg" id="mode" role="group" data-hua="Nézet" aria-label="View">
+    <button data-m="ext" data-k="1" aria-keyshortcuts="1" data-hu="Külső">Exterior</button><button data-m="cut" data-k="2" aria-keyshortcuts="2" data-hu="Metszet">Cutaway</button><button data-m="cab" data-k="3" aria-keyshortcuts="3" data-hu="Kabin">Cabin</button><button data-m="orb" data-k="O" aria-keyshortcuts="O" data-hu="Keringés">Orbit</button>
+  </div>
+  <div class="seg" id="zoom" role="group" data-hua="Nagyítás" aria-label="Zoom in">
+    <button id="zIn" aria-keyshortcuts="+" data-hut="Nagyítás (+)" title="Zoom in (+)" data-hua="Nagyítás" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zReset" aria-keyshortcuts="0" data-hut="Nézet alaphelyzetbe (0)" title="Reset view (0)" data-hua="Nézet alaphelyzetbe" aria-label="Reset view"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M4.6 10a8 8 0 1 1-.4 4.5"/></svg></button><button id="zOut" aria-keyshortcuts="-" data-hut="Kicsinyítés (−)" title="Zoom out (−)" data-hua="Kicsinyítés" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  </div>
+  <div class="cut" id="cutbox" hidden>
+    <div class="seg" id="axis" role="group" data-hua="Metszet iránya" aria-label="Cutaway direction">
+      <button data-a="side" data-k="4" aria-keyshortcuts="4" data-hu="Oldalról">Side</button><button data-a="front" data-k="5" aria-keyshortcuts="5" data-hu="Szemből">Front</button><button data-a="plan" data-k="6" aria-keyshortcuts="6" data-hu="Felülről">Top</button>
+    </div>
+    <label for="pos"><span data-hu="Vágósík">Cut plane</span> <input type="range" id="pos" aria-keyshortcuts=", ." title=", / ." min="0" max="1" step="0.005"></label>
+    <button id="flip" data-k="X" aria-keyshortcuts="X" data-hu="Másik fele">Other half</button>
+  </div>
+  <div class="cut" id="extbox">
+    <button id="ladder" data-k="L" aria-keyshortcuts="L" data-hu="Létra">Ladder</button>
+  </div>
+  <div class="cut" id="orbbox" hidden>
+    <button id="tLM" data-k="M" aria-keyshortcuts="M" aria-pressed="true" data-hu="Holdkomp">Lunar module</button>
+  </div>
+  <div class="cut">
+    <button id="tLab" data-k="T" aria-keyshortcuts="T" aria-pressed="true" data-hu="Feliratok">Labels</button><button id="tMen" data-k="P" aria-keyshortcuts="P" aria-pressed="true" data-hu="Űrhajósok">Astronauts</button><button id="tSun" data-k="U" aria-keyshortcuts="U" aria-pressed="false" data-hu="Valós napállás">True sunlight</button><button id="tFacts" data-k="I" aria-keyshortcuts="I" aria-pressed="false" data-hu="Adatok">Facts</button><button id="tFull" data-k="F" aria-keyshortcuts="F" aria-pressed="false" data-hut="Teljes képernyő (F)" title="Full screen (F)" data-hu="Teljes képernyő">Full screen</button>
+  </div>
+  <div class="seg" id="lang" role="group" aria-label="Language / Nyelv">
+    <button data-l="en" aria-keyshortcuts="G" lang="en" aria-pressed="true">English</button><button data-l="hu" aria-keyshortcuts="G" lang="hu" aria-pressed="false">Magyar</button>
+  </div>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+/* Koordináták: méter. +z = előre (létra, nyugat), +x = a személyzet bal keze (parancsnok, dél), -x = jobb (holdkomp-pilóta, észak), y = fel. */
+const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
+let seed=11; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const lerp=(a,b,t)=>a+(b-a)*t, sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+
+/* nyelv: az angol a HTML-ben áll, a magyar a data-hu, data-hua (aria-label), data-hut (title) attribútumokban */
+let lang='en',onLang=()=>{};try{if(localStorage.getItem('lm-lang')==='hu')lang='hu'}catch(e){}
+const tr=(en,hu)=>lang==='hu'?hu:en;
+const I=[];for(const [a,get,set]of[['hu',e=>e.textContent,(e,v)=>{e.textContent=v}],['hua',e=>e.getAttribute('aria-label'),(e,v)=>e.setAttribute('aria-label',v)],['hut',e=>e.title,(e,v)=>{e.title=v}]])for(const e of document.querySelectorAll('[data-'+a+']'))I.push([e,get(e),e.dataset[a],set]);
+const setLang=l=>{lang=l;document.documentElement.lang=l;for(const [e,en,hu,set]of I)set(e,tr(en,hu));for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.l===l);onLang()};
+$('lang').onclick=e=>{const l=e.target.dataset.l;if(!l)return;setLang(l);try{localStorage.setItem('lm-lang',l)}catch(e){}};
+setLang(lang);
+
+const start=()=>{
+const canvas=$('c');
+const R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,1.6)); R.outputEncoding=THREE.sRGBEncoding;
+R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.05;
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate=false; R.localClippingEnabled=true;
+const S=new THREE.Scene(); S.background=new THREE.Color(0);
+const cam=new THREE.PerspectiveCamera(38,1,.3,1500);
+const ctl=new THREE.OrbitControls(cam,canvas); ctl.enablePan=true; ctl.enableDamping=true; ctl.dampingFactor=.08;
+
+/* ---------- textúrák ---------- */
+const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
+const tex=(c,srgb)=>{const t=new THREE.CanvasTexture(c);t.anisotropy=8;if(srgb)t.encoding=THREE.sRGBEncoding;return t};
+const normalFrom=(H,n,k)=>{const t=tex(cv(n,n,g=>{const d=g.createImageData(n,n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=H[y*n+(x+1)%n]-H[y*n+(x+n-1)%n],b=H[((y+1)%n)*n+x]-H[((y+n-1)%n)*n+x],i=(y*n+x)*4,l=Math.hypot(a*k,b*k,1);
+    d.data[i]=128-127*a*k/l;d.data[i+1]=128+127*b*k/l;d.data[i+2]=128+127/l;d.data[i+3]=255}
+  g.putImageData(d,0,0)}));t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+/* gyűrött fólia: cellákhoz rendelt ferde síkok */
+const crinkle=(n,cells)=>{const P=[];for(let i=0;i<cells*cells;i++)P.push([rnd(),rnd(),rnd()-.5,rnd()-.5,rnd()]);
+  const H=new Float32Array(n*n),s=n/cells;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const cx=Math.floor(x/s),cy=Math.floor(y/s);let m=9,h=0;
+    for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const p=P[((cy+j+cells)%cells)*cells+(cx+i+cells)%cells],dx=x/s-cx-i-p[0],dy=y/s-cy-j-p[1],d=dx*dx+dy*dy;if(d<m){m=d;h=(dx*p[2]+dy*p[3])*1.5+p[4]*.1-Math.sqrt(d)*.1}}
+    H[y*n+x]=h*s}
+  return H};
+const noiseH=(n,oct)=>{const H=new Float32Array(n*n);for(const [c,a] of oct){const g=Array.from({length:c*c},()=>rnd());
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n*c,v=y/n*c,i=u|0,j=v|0,f=sm(0,1,u-i),e=sm(0,1,v-j),q=(a,b)=>g[(b%c)*c+a%c];H[y*n+x]+=a*lerp(lerp(q(i,j),q(i+1,j),f),lerp(q(i,j+1),q(i+1,j+1),f),e)}}return H};
+const foilH=crinkle(512,16),foilF=crinkle(512,41),foilS=noiseH(512,[[12,5],[30,2.5],[70,.8]]);for(let i=0;i<foilH.length;i++)foilH[i]=foilH[i]*.55+foilF[i]*.5+foilS[i];
+const foilN=normalFrom(foilH,512,.75), softN=normalFrom(noiseH(256,[[4,1],[7,.6],[16,.18]]),256,7);
+const dustH=noiseH(512,[[8,1],[24,.8],[64,.6],[160,.5],[256,.5]]), dustN=normalFrom(dustH,512,2.2);
+const dustC=tex(cv(512,512,g=>{const d=g.createImageData(512,512);for(let i=0;i<262144;i++){const v=185+(dustH[i]-1.7)*38;d.data.set([v,v*.985,v*.955,255],i*4)}g.putImageData(d,0,0)}),true);
+dustC.wrapS=dustC.wrapT=THREE.RepeatWrapping;
+
+/* belső textúrák: színtérkép és hozzá illő domborzat ugyanabból a rajzból */
+const wrap=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+const grime=noiseH(512,[[3,1],[9,.7],[27,.45],[90,.3],[256,.35]]);
+const relief=(draw,k,grain=0,base=null)=>{const c=cv(512,512,g=>{g.fillStyle='#808080';g.fillRect(0,0,512,512);draw(g)}),d=c.getContext('2d').getImageData(0,0,512,512).data,H=new Float32Array(262144);
+  for(let i=0;i<262144;i++)H[i]=d[i*4]/32+grime[i]*grain+(base?base[i]:0);return normalFrom(H,512,k)};
+const paint=(rgb,amp,draw)=>wrap(tex(cv(512,512,g=>{const d=g.createImageData(512,512);for(let i=0;i<262144;i++){const v=1+(grime[i]-1.4)*amp;d.data.set([rgb[0]*v,rgb[1]*v,rgb[2]*v,255],i*4)}g.putImageData(d,0,0);draw&&draw(g)}),true));
+const dots=(g,pts,r,c)=>{g.fillStyle=c;for(const [x,y]of pts){g.beginPath();g.arc(x,y,r,0,7);g.fill()}};
+const riv=[];for(let i=0;i<16;i++)for(const q of[14,242,270,498])riv.push([i*32+16,q],[q,i*32+16]);
+const seams=(g,c,w)=>{g.strokeStyle=c;g.lineWidth=w;for(const q of[0,256,512]){g.beginPath();g.moveTo(q,0);g.lineTo(q,512);g.moveTo(0,q);g.lineTo(512,q);g.stroke()}};
+const linerC=paint([108,110,120],.14,g=>{seams(g,'rgba(40,44,40,.75)',5);dots(g,riv,4.5,'rgba(60,64,58,.55)');dots(g,riv.map(([x,y])=>[x-1,y-1]),3,'rgba(176,182,198,.6)')});
+const linerN=relief(g=>{seams(g,'#303030',6);dots(g,riv,4.5,'#d0d0d0')},.55,.5);
+const treads=[];for(let y=0;y<16;y++)for(let x=0;x<16;x++)treads.push([x*32+(y%2?16:0),y*32+16]);
+const floorC=paint([112,113,119],.14,g=>{seams(g,'rgba(40,42,48,.6)',4);dots(g,riv,3.5,'rgba(60,62,70,.6)')});
+const floorN=relief(g=>{seams(g,'#404040',5);dots(g,riv,3.5,'#a8a8a8')},.4,.5);
+const screws=[];for(const x of[26,230,282,486])for(const y of[26,230,282,486])screws.push([x,y]);
+const frames=(g,a,b)=>{for(const x of[0,256])for(const y of[0,256]){g.strokeStyle=a;g.lineWidth=5;g.strokeRect(x+8,y+8,240,240);g.strokeStyle=b;g.lineWidth=3;g.strokeRect(x+44,y+44,168,168)}};
+const slots=(g,c)=>{g.fillStyle=c;for(let i=0;i<7;i++){g.fillRect(66,78+i*16,124,7);g.fillRect(322,334+i*16,124,7)}};
+const boxC=paint([134,136,142],.18,g=>{frames(g,'rgba(50,48,40,.6)','rgba(70,68,58,.4)');slots(g,'rgba(25,24,20,.75)');dots(g,screws,8,'rgba(60,58,50,.8)');dots(g,screws,5,'rgba(200,198,186,.8)');g.fillStyle='rgba(235,232,215,.75)';g.fillRect(318,76,92,30);g.fillRect(74,352,80,26);g.fillStyle='#3a3934';for(let i=0;i<3;i++){g.fillRect(325,82+i*8,60+i*9,3);g.fillRect(80,357+i*7,50+i*7,3)}});
+const boxN=relief(g=>{frames(g,'#383838','#b0b0b0');slots(g,'#303030');dots(g,screws,8,'#c8c8c8')},.6,.35);
+const finC=paint([72,98,124],.22,g=>{for(let i=0;i<16;i++){g.fillStyle='rgba(12,18,26,.5)';g.fillRect(i*32,0,12,512)}g.fillStyle='rgba(225,228,224,.8)';g.fillRect(60,220,150,46);g.fillStyle='#222';for(let i=0;i<4;i++)g.fillRect(68,227+i*9,90+i*12%50,4)});
+const finN=relief(g=>{for(let i=0;i<16;i++){g.fillStyle='#303030';g.fillRect(i*32,0,12,512)}},.5,.3);
+const canC=paint([196,146,38],.22,g=>{seams(g,'rgba(60,40,5,.6)',7);dots(g,screws,7,'rgba(70,50,10,.8)');g.fillStyle='rgba(240,236,220,.9)';g.fillRect(70,90,150,80);g.fillRect(320,330,130,70);g.fillStyle='#26221a';g.font='700 40px Arial';g.fillText('LiOH',98,128);g.fillText('LiOH',340,376);g.fillRect(84,142,120,5);g.fillRect(84,153,90,5)});
+const consC=paint([106,108,117],.14,g=>{frames(g,'rgba(25,28,26,.6)','rgba(0,0,0,0)');dots(g,screws,7,'rgba(30,32,30,.9)');dots(g,screws,4,'rgba(170,176,170,.8)')});
+const consN=relief(g=>{frames(g,'#484848','#808080');dots(g,screws,7,'#c0c0c0')},.7,.9);
+/* krémszínű mennyezeti burkolat, fehér háló */
+const ceilDots=[];for(let i=0;i<8;i++)for(const q of[20,276])ceilDots.push([i*64+32,q]);
+const ceilC=paint([201,193,150],.13,g=>{g.strokeStyle='rgba(120,108,70,.45)';g.lineWidth=3;for(const q of[4,260]){g.beginPath();g.moveTo(0,q);g.lineTo(512,q);g.stroke()}dots(g,ceilDots,5,'rgba(96,86,58,.7)');dots(g,ceilDots,3,'rgba(232,228,206,.9)')});
+const ceilN=relief(g=>{dots(g,ceilDots,5,'#c8c8c8')},.4,.35);
+const holes=[];for(let y=0;y<32;y++)for(let x=0;x<32;x++)holes.push([x*16+(y%2?8:0),y*16+8]);
+const netC=paint([196,196,192],.08,g=>dots(g,holes,4.6,'rgba(74,76,82,.85)')),netN=relief(g=>dots(g,holes,5,'#303030'),.5);
+/* szövet: bétaszövet szövésminta, ráncok; az űrruhán a ráncok vízszintesen futnak */
+const weave=(x,y)=>((x>>2)+(y>>2))&1?.28*Math.sin((x&3)*.785):.28*Math.sin((y&3)*.785);
+const foldA=noiseH(512,[[4,7],[10,4],[22,1.6]]),foldS=(()=>{const h=new Float32Array(262144),n=noiseH(512,[[4,6],[9,4],[17,2]]);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const q=(x>>1),w=n[((y*2)%512)*512+q]*.55+n[((y*4+90)%512)*512+((q+131)%512)]*.3;h[y*512+x]=w*lerp(1,.0,0)}
+  for(let y=0;y<512;y++)for(let x=480;x<512;x++){const k=(x-480)/32;h[y*512+x]=lerp(h[y*512+x],h[y*512],k)}return h})();
+const clothN=(f,k,draw)=>{const d=draw?cv(512,512,g=>{g.fillStyle='#808080';g.fillRect(0,0,512,512);draw(g)}).getContext('2d').getImageData(0,0,512,512).data:null,H=new Float32Array(262144);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const i=y*512+x;H[i]=f[i]+weave(x,y)+(d?d[i*4]/24:0)}return normalFrom(H,512,k)};
+const clothC=(rgb,f,a,draw)=>{let m=0;for(const v of f)m+=v/f.length;return wrap(tex(cv(512,512,g=>{const d=g.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const i=y*512+x,v=1+(f[i]-m)*a+weave(x,y)*.22+(grime[i]-1.4)*.07;d.data.set([rgb[0]*v,rgb[1]*v,rgb[2]*v,255],i*4)}g.putImageData(d,0,0);draw&&draw(g)}),true))};
+const stitch=(g,c,w)=>{g.strokeStyle=c;g.lineWidth=w;for(const q of[128,384]){g.beginPath();g.moveTo(q,0);g.lineTo(q,512);g.moveTo(0,q);g.lineTo(512,q);g.stroke()}};
+const suitC=clothC([208,205,197],foldS,.05),suitN=clothN(foldS,.95),dustyC=clothC([150,145,135],foldA,.03),gloveC=clothC([126,128,130],foldA,.035),packC=clothC([204,201,193],foldA,.022),packN=clothN(foldA,.45);
+const bagC=clothC([196,190,172],foldA,.022,g=>{stitch(g,'rgba(70,64,50,.45)',4);g.setLineDash([9,7]);stitch(g,'rgba(245,240,225,.8)',2)}),bagN=clothN(foldA,.42,g=>stitch(g,'#383838',7));
+const ribC=wrap(tex(cv(64,8,g=>{const q=g.createLinearGradient(0,0,64,0);q.addColorStop(0,'#2c3f5c');q.addColorStop(.5,'#8fa9cc');q.addColorStop(1,'#2c3f5c');g.fillStyle=q;g.fillRect(0,0,64,8)}),true));ribC.repeat.set(46,1);
+const ribN=(()=>{const H=new Float32Array(4096);for(let y=0;y<64;y++)for(let x=0;x<64;x++)H[y*64+x]=Math.sin(x/64*6.2832)*9;return normalFrom(H,64,1)})();ribN.repeat.set(46,1);
+
+/* környezeti tükröződés: fekete ég, világos talaj */
+{const p=new THREE.PMREMGenerator(R),t=tex(cv(512,256,(g,w,h)=>{g.fillStyle='#020203';g.fillRect(0,0,w,h);
+  const q=g.createLinearGradient(0,h/2-4,0,h);q.addColorStop(0,'#bdb5a8');q.addColorStop(.35,'#8f887e');q.addColorStop(1,'#3a3733');g.fillStyle=q;g.fillRect(0,h/2-3,w,h);
+  for(const x of[90,330]){const r=g.createRadialGradient(x,90,2,x,90,46);r.addColorStop(0,'#fff');r.addColorStop(.3,'#8a8780');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,w,h/2-4)}}),true);
+  t.mapping=THREE.EquirectangularReflectionMapping;S.environment=p.fromEquirectangular(t).texture}
+
+/* ---------- anyagok: a vágott testek hátlapja egyszínű vágásfelületként látszik ---------- */
+const planes=[new THREE.Plane(V(-1,0,0),0)];
+const M={},U=undefined;
+const mat=(k,o,cut='#e8452c',tile,inner)=>{const mk=clip=>{const m=new THREE.MeshStandardMaterial(Object.assign({roughness:.6,metalness:0,envMapIntensity:(o.metalness||0)>.55?1:.28},o));
+    const cl=clip&&!o.transparent,c=new THREE.Color(cut);if(cl)m.side=THREE.DoubleSide;
+    if(cl||inner){m.onBeforeCompile=s=>{
+        if(cl)s.fragmentShader=s.fragmentShader.replace('#include <dithering_fragment>','if(!gl_FrontFacing)gl_FragColor=vec4('+[c.r,c.g,c.b].map(v=>v.toFixed(3))+',1.);');
+        /* a kabinban a külső szórt fény gyengébb, lefelé és a sarkok felé sötétedik */
+        if(inner){s.vertexShader='varying vec3 vLM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLM=position;');
+          s.fragmentShader='varying vec3 vLM;\n'+s.fragmentShader.replace('#include <lights_fragment_end>','float lmAO=vLM.y<3.6?.6:mix(.28,.85,smoothstep(3.7,5.2,vLM.y))*mix(1.,.6,smoothstep(.55,1.05,abs(vLM.x)));irradiance*=lmAO;iblIrradiance*=lmAO;radiance*=lmAO;\n#include <lights_fragment_end>')}};
+      m.customProgramCacheKey=()=>cut+!!cl+!!inner}
+    return m};
+  M[k]={clip:mk(true),whole:mk(false),tile}};
+const foil=(c,r=.36,s=.75)=>({color:c,metalness:.95,roughness:r,normalMap:foilN,normalScale:new THREE.Vector2(s,s)});
+mat('gold',foil(0xd9952f),undefined,2);
+mat('amber',foil(0xa8602a,.4),undefined,2);
+mat('silverfoil',foil(0xb9b4aa,.38),undefined,2);
+mat('black',{color:0x17171a,metalness:.35,roughness:.5,normalMap:softN},undefined,.9);
+mat('silver',{color:0x9d9b96,metalness:.7,roughness:.42,normalMap:softN},undefined,.9);
+mat('tan',{color:0x8f8570,metalness:.45,roughness:.55,normalMap:softN},undefined,.9);
+mat('metal',{color:0xa9aaac,metalness:.85,roughness:.35});
+mat('dark',{color:0x2c2c2f,metalness:.3,roughness:.6});
+mat('bell',{color:0x4a4642,metalness:.75,roughness:.45});
+mat('bell2',{color:0x76695a,metalness:.6,roughness:.5});
+mat('liner',{map:linerC,normalMap:linerN,roughness:.62},U,.62,1);
+mat('floor',{map:floorC,normalMap:floorN,roughness:.8},U,.5,1);
+mat('panel',{map:consC,normalMap:consN,roughness:.55},U,.3,1);
+mat('box',{map:boxC,normalMap:boxN,roughness:.58},U,.62,1);
+mat('boxb',{map:finC,normalMap:finN,roughness:.5,metalness:.2},U,.34,1);
+mat('white',{color:0xcfccc4,roughness:.85,normalMap:softN},undefined,.35);
+mat('yellow',{map:canC,roughness:.5,normalMap:boxN,normalScale:new THREE.Vector2(.35,.35)},U,.3,1);
+mat('alu',{map:consC,color:0xffffff,metalness:.35,roughness:.4,normalMap:consN},U,.26,1);
+mat('bulk',{map:linerC,normalMap:linerN,metalness:.3,roughness:.5},U,.8,1);
+mat('ceil',{map:ceilC,normalMap:ceilN,roughness:.6},U,.6,1);
+mat('net',{map:netC,normalMap:netN,roughness:.85},U,.3,1);
+mat('grey',{color:0x4a4c56,roughness:.55,metalness:.1,normalMap:softN},U,.5,1);
+mat('pad',{color:0x8b8158,roughness:.8,normalMap:softN},U,.2,1);
+mat('grip',{color:0xbd6d03,roughness:.45},U,0,1);
+mat('guard',{color:0x6a2a08,roughness:.45},U,0,1);
+mat('wire',{color:0x6b2405,roughness:.5},U,0,1);
+mat('knob',{color:0x131315,roughness:.45},U,0,1);
+mat('chrome',{color:0xd6d3ca,metalness:.95,roughness:.16},U,0,1);
+mat('dusty',{map:dustyC,normalMap:bagN,roughness:.95},U,.4,1);
+mat('pack',{map:packC,normalMap:packN,roughness:.9},U,.55,1);
+mat('glove',{map:gloveC,normalMap:bagN,roughness:.9},U,.3,1);
+mat('rcu',{color:0xa3a39d,roughness:.6,normalMap:softN},U,.3,1);
+mat('suit',{map:suitC,normalMap:suitN,roughness:.9},U,.5,1);
+mat('cloth',{map:bagC,normalMap:bagN,roughness:.92},U,.42,1);
+mat('rubber',{color:0x30302f,roughness:.75,normalMap:softN},U,.15,1);
+mat('red',{color:0xb3261c,metalness:.5,roughness:.35},U,0,1);
+mat('blue',{color:0x1f4fa0,metalness:.5,roughness:.35},U,0,1);
+mat('strap',{color:0x55503f,roughness:.9},U,0,1);
+mat('lamp',{color:0xfff4dc,emissive:0xffe9c4,emissiveIntensity:1.6});
+mat('tank',{color:0xb9bcc0,metalness:.8,roughness:.32});
+mat('fuel',{color:0xe89a2b,roughness:.4},'#f2a531');
+mat('ox',{color:0x2f86c9,roughness:.4},'#3d97db');
+mat('he',{color:0x8c6fb5,metalness:.4,roughness:.4});
+mat('hose',{map:ribC,normalMap:ribN,roughness:.5},U,0,1);
+mat('helmet',{color:0xd9d6cd,roughness:.32},U,0,1);
+mat('visor',{color:0xc98a2a,metalness:.82,roughness:.12,emissive:0x4a2a04,emissiveIntensity:.5});
+mat('glass',{color:0x28323a,metalness:.2,roughness:.06,transparent:true,opacity:.3});
+mat('bubble',{color:0xcfe4f2,metalness:0,roughness:.05,transparent:true,opacity:.22});
+
+/* ---------- a Columbia burkolata: hengerre, kúpra tekert rajzok; a lap teteje a hajtómű felé néz, közepe előre ---------- */
+const skin=(w,h,base,f)=>{const col=cv(w,h,g=>{g.fillStyle=base;g.fillRect(0,0,w,h)}),phy=cv(w/2,h/2,g=>{g.scale(.5,.5);g.fillStyle='rgb(0,86,235)';g.fillRect(0,0,w,h)}),bmp=cv(w/2,h/2,g=>{g.scale(.5,.5);g.fillStyle='#808080';g.fillRect(0,0,w,h)});f(...[col,phy,bmp].map(c=>c.getContext('2d')),w,h);return{col,phy,bmp}};
+const skinMat=(k,q)=>{const a=tex(q.col,true),b=tex(q.phy),c=tex(q.bmp);for(const t of[a,b,c])t.wrapS=THREE.RepeatWrapping;mat(k,{map:a,metalness:1,roughness:1,metalnessMap:b,roughnessMap:b,bumpMap:c,bumpScale:.012})};
+const smSkin=skin(3072,1100,'#a9abaf',(g,p,b,w,h)=>{const m=w/12.29;
+  for(let i=0;i<48;i++){g.fillStyle=rnd()>.5?`rgba(255,255,255,${rnd()*.1})`:`rgba(20,22,30,${rnd()*.1})`;g.fillRect(i*w/48,0,w/48,h)}for(let i=0;i<900;i++){g.fillStyle=rnd()>.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.06)';g.fillRect(rnd()*w,rnd()*h,2,30+rnd()*160)}
+  const line=(x0,y0,x1,y1,t=4)=>{g.strokeStyle='rgba(38,40,46,.75)';b.strokeStyle='#202020';for(const q of[g,b]){q.lineWidth=t;q.beginPath();q.moveTo(x0,y0);q.lineTo(x1,y1);q.stroke()}};
+  const rv=(x0,y0,x1,y1)=>{const n=Math.hypot(x1-x0,y1-y0)/26|0;for(let i=0;i<=n;i++){const x=lerp(x0,x1,i/n),y=lerp(y0,y1,i/n);g.fillStyle='rgba(50,52,58,.55)';g.fillRect(x-2.5,y-2.5,5,5);b.fillStyle='#d0d0d0';b.fillRect(x-3,y-3,6,6)}};
+  for(const k of[0,.14,.31,.5,.64,.81])for(const q of[0,1]){const x=(k+q*0)*w;line(x,0,x,h,5);rv(x-16,10,x-16,h-10);rv(x+16,10,x+16,h-10)}
+  for(const y of[26,h*.5,h-215,h-26]){line(0,y,w,y);rv(0,y+14,w,y+14)}
+  /* fehér, bordázott hőleadók: elöl nyolc kisebb, hátul két széles */
+  const rad=(x,y,a,c)=>{g.fillStyle='#dfe0dc';g.fillRect(x,y,a,c);p.fillStyle='rgb(0,150,0)';p.fillRect(x,y,a,c);for(let i=0;i<c/22;i++){const q=y+i*22+8;g.fillStyle='rgba(120,124,130,.55)';g.fillRect(x,q,a,5);b.fillStyle='#d8d8d8';b.fillRect(x,q+5,a,10)}g.strokeStyle='#5c5e63';g.lineWidth=5;g.strokeRect(x,y,a,c)};
+  for(let i=0;i<8;i++)rad(i*w/8+22,h-198,w/8-44,160);for(const x of[.03,.53])rad(x*w,50,w*.36,290);for(const x of[.42,.92])rad(x*w,70,w*.055,240);
+  /* szerelőnyílások, csatlakozók */
+  for(let i=0;i<24;i++){const a=60+rnd()*120,c=50+rnd()*80,cx=i%12,x=(cx+.1+rnd()*.25)*w/12,y=h*(i<12?.34:.54)+rnd()*40;if(cx%6===1||cx===7||rnd()>.72)continue;g.strokeStyle='rgba(45,47,54,.7)';g.lineWidth=3;g.strokeRect(x,y,a,c);b.strokeStyle='#303030';b.lineWidth=4;b.strokeRect(x,y,a,c);g.fillStyle=`rgba(${rnd()>.5?'235,236,240':'70,72,80'},.13)`;g.fillRect(x,y,a,c);rv(x+8,y+8,x+a-8,y+8);rv(x+8,y+c-8,x+a-8,y+c-8);if(i%5===0){g.fillStyle='#2a2b30';g.beginPath();g.arc(x+a/2,y+c/2,10,0,7);g.fill()}}});
+const cmSkin=skin(3072,760,'#b9bcc2',(g,p,b,w,h)=>{
+  /* ezüstözött műanyag fólia függőleges csíkokban */
+  for(let i=0;i<150;i++){const x=i*w/150,t=rnd();g.fillStyle=t>.5?`rgba(255,255,255,${(t-.5)*.5})`:`rgba(30,34,46,${(.5-t)*.45})`;g.fillRect(x,0,w/150,h);g.fillStyle='rgba(60,64,74,.35)';g.fillRect(x,0,2,h);p.fillStyle=`rgb(0,${44+rnd()*40|0},245)`;p.fillRect(x,0,w/150,h);b.fillStyle=`rgb(${[0,0,0].fill(118+rnd()*20|0)})`;b.fillRect(x,0,w/150,h)}
+  const sh=(f,c,o)=>{for(const [q,k]of[[g,c],[b,'#404040']]){q.beginPath();f(q);if(c){q.fillStyle=k;q.fill()}q.strokeStyle=q===g?(o||'#53565e'):'#e0e0e0';q.lineWidth=7;q.stroke()}if(c){p.beginPath();f(p);p.fillStyle='rgb(0,22,40)';p.fill()}};
+  for(const y of[h*.1,h*.86])sh(q=>{q.moveTo(0,y);q.lineTo(w,y)},null,'rgba(60,64,74,.6)');
+  /* y: 0 = alap, h = orr. beszállónyílás kerek ablakkal, két oldalablak, két randevúablak */
+  const c=w/2,poly=(...l)=>q=>{l.forEach((e,i)=>i?q.lineTo(...e):q.moveTo(...e));q.closePath()};
+  sh(poly([c-150,h*.2],[c+150,h*.2],[c+190,h*.62],[c-190,h*.62]),null,'#3f4249');sh(q=>q.arc(c,h*.42,56,0,7),'#14161c','#eceef0');
+  for(const s of[-1,1]){sh(poly([c+s*420,h*.3],[c+s*560,h*.3],[c+s*580,h*.52],[c+s*410,h*.52]),'#14161c','#eceef0');sh(poly([c+s*250,h*.62],[c+s*330,h*.6],[c+s*370,h*.8],[c+s*300,h*.8]),'#14161c','#eceef0');
+    /* kormányfúvókák nyílásai */
+    for(const x of[700,760])sh(q=>q.ellipse(c+s*x,h*.17,20,26,0,0,7),'#1a1a1d','#7a7d84');sh(q=>q.ellipse(c+s*1290,h*.14,26,20,0,0,7),'#1a1a1d','#7a7d84')}
+  for(const x of[-30,30])sh(q=>q.ellipse(c+x,h*.93,18,16,0,0,7),'#1a1a1d','#7a7d84')});
+skinMat('sm',smSkin);skinMat('cm',cmSkin);
+mat('heat2',{color:0x2a2826,metalness:.5,roughness:.5});
+mat('sps',{color:0x0c0c0e,metalness:.3,roughness:.5,side:THREE.DoubleSide});
+mat('spsIn',{color:0x140e0b,metalness:.3,roughness:.7});
+mat('heat',{color:0x2e0c07,metalness:.4,roughness:.5});
+mat('mesh',{color:0x121316,metalness:.6,roughness:.5});
+
+/* ---------- geometriagyűjtő: minden világkoordinátában, anyagonként összevonva ---------- */
+const G={}; let cur;
+const grp=(name,anchor)=>{cur=G[name]||(G[name]={anchor,b:{},pick:[],root:new THREE.Group()})};
+const crease=(p,cosA=.72)=>{const n=p.length/9,F=new Float32Array(n*3),map=new Map(),N=new Float32Array(p.length),K=new Array(n*3);
+  for(let i=0;i<n;i++){const o=i*9,ax=p[o+3]-p[o],ay=p[o+4]-p[o+1],az=p[o+5]-p[o+2],bx=p[o+6]-p[o],by=p[o+7]-p[o+1],bz=p[o+8]-p[o+2];
+    F[i*3]=ay*bz-az*by;F[i*3+1]=az*bx-ax*bz;F[i*3+2]=ax*by-ay*bx;
+    for(let k=0;k<3;k++){const q=o+k*3,s=Math.round(p[q]*2e3)+','+Math.round(p[q+1]*2e3)+','+Math.round(p[q+2]*2e3);K[i*3+k]=s;let l=map.get(s);l?l.push(i):map.set(s,[i])}}
+  for(let i=0;i<n;i++){const x=F[i*3],y=F[i*3+1],z=F[i*3+2],l=Math.hypot(x,y,z)||1;
+    for(let k=0;k<3;k++){let a=0,b=0,c=0;for(const j of map.get(K[i*3+k])){const u=F[j*3],v=F[j*3+1],w=F[j*3+2],m=Math.hypot(u,v,w);if(m>1e-12&&(u*x+v*y+w*z)/(m*l)>cosA){a+=u;b+=v;c+=w}}
+      const m=Math.hypot(a,b,c)||1,o=(i*3+k)*3;N[o]=a/m;N[o+1]=b/m;N[o+2]=c/m}}
+  return N};
+let noPick=false;
+const pm=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+const add=(g,m,mx)=>{g=g.index?g.toNonIndexed():g;if(mx)g.applyMatrix4(mx);const p=g.attributes.position.array;
+  const O=[0,0,0];for(let i=0;i<p.length;i++)O[i%3]+=p[i]*3/p.length;
+  let vol=0;for(let i=0;i<p.length;i+=9){const q=[];for(let k=0;k<9;k++)q.push(p[i+k]-O[k%3]);vol+=q[0]*(q[4]*q[8]-q[5]*q[7])-q[1]*(q[3]*q[8]-q[5]*q[6])+q[2]*(q[3]*q[7]-q[4]*q[6])}
+  let uv=g.attributes.uv.array;
+  if(vol<0)for(let i=0;i<p.length/9;i++){for(let k=0;k<3;k++){const a=i*9+3+k,t=p[a];p[a]=p[a+3];p[a+3]=t}for(let k=0;k<2;k++){const a=i*6+2+k,t=uv[a];uv[a]=uv[a+2];uv[a+2]=t}}
+  const N=crease(p),t=M[m].tile;
+  if(t){uv=new Float32Array(p.length/3*2);for(let i=0;i<p.length/9;i++){const o=i*9,ax=p[o+3]-p[o],ay=p[o+4]-p[o+1],az=p[o+5]-p[o+2],bx=p[o+6]-p[o],by=p[o+7]-p[o+1],bz=p[o+8]-p[o+2],sx=ay*bz-az*by,sz=ax*by-ay*bx,nx=Math.abs(sx),ny=Math.abs(az*bx-ax*bz),nz=Math.abs(sz);
+    for(let k=0;k<3;k++){const q=o+k*3,x=p[q],y=p[q+1],z=p[q+2],[u,v]=nx>ny&&nx>nz?[sx>0?-z:z,y]:ny>nz?[x,z]:[sz>0?x:-x,y];uv[(i*3+k)*2]=u/t;uv[(i*3+k)*2+1]=v/t}}}
+  (cur.b[m]||(cur.b[m]=[])).push([p,N,uv]);
+  if(!noPick&&!M[m].clip.transparent){const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(p,3));const q=new THREE.Mesh(bg,pm);q.userData.g=cur;cur.pick.push(q)}};
+const T=(x,y,z,rx=0,ry=0,rz=0)=>new THREE.Matrix4().compose(V(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),V(1,1,1));
+const box=(x,y,z,w,h,d,m,rx,ry,rz)=>add(new THREE.BoxGeometry(w,h,d),m,T(x,y,z,rx,ry,rz));
+const ball=(x,y,z,r,m,sx=1,sy=1,sz=1,n=24)=>add(new THREE.SphereGeometry(r,n,n*.7|0),m,T(x,y,z).scale(V(sx,sy,sz)));
+const rod=(a,b,r,m,r2=r,n=12)=>{const d=b.clone().sub(a),l=d.length();add(new THREE.CylinderGeometry(r2,r,l,n),m,new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()),V(1,1,1)))};
+const limb=(a,b,r,r2,m)=>{rod(a,b,r,m,r2,16);ball(a.x,a.y,a.z,r,m,1,1,1,14);ball(b.x,b.y,b.z,r2,m,1,1,1,14)};
+const tube=(pts,r,m)=>{add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),pts.length*8,r,10),m);for(const e of[pts[0],pts[pts.length-1]])ball(e.x,e.y,e.z,r,m,1,1,1,10)};
+const lathe=(prof,m,mx,n=40)=>add(new THREE.LatheGeometry(prof.concat([prof[0]]).map(p=>new THREE.Vector2(Math.max(p[0],0),p[1])),n),m,mx);
+/* héj: a külső profil pontjai + belső eltolt profil */
+const torus=(c,d,r,t,m)=>add(new THREE.TorusGeometry(r,t,8,24),m,new THREE.Matrix4().compose(c,new THREE.Quaternion().setFromUnitVectors(V(0,0,1),d.clone().normalize()),V(1,1,1)));
+const caps=(r,h,n=10)=>{const o=[];for(let i=0;i<=n;i++){const a=-Math.PI/2+i/n*Math.PI/2;o.push([r*Math.cos(a),-h/2+r+r*Math.sin(a)])}for(let i=0;i<=n;i++){const a=i/n*Math.PI/2;o.push([r*Math.cos(a),h/2-r+r*Math.sin(a)])}return o};
+const tank=(r,h,t,m,mx,fill,fm)=>{lathe(caps(r,h).concat(caps(r-t,h-2*t).reverse()),m,mx);
+  if(fill){const q=caps(r-t*1.3,h-2.6*t),top=-h/2+fill*h,l=q.filter(p=>p[1]<top),b=l[l.length-1],c=q[l.length];if(c)l.push([lerp(b[0],c[0],(top-b[1])/(c[1]-b[1])),top]);l.push([0,top]);lathe(l,fm,mx)}};
+const plate=(pts,t,m,o={})=>{const inside=o.inside||V(0,4.7,.4),c=pts.reduce((a,p)=>a.add(p),V(0,0,0)).divideScalar(pts.length);
+  let n=pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])).normalize();if(n.dot(c.clone().sub(inside))<0)n.negate();
+  const u=pts[1].clone().sub(pts[0]).normalize(),v=n.clone().cross(u),f=p=>{const q=p.clone().sub(pts[0]);return new THREE.Vector2(q.dot(u),q.dot(v))};
+  const go=(off,t,m)=>{const wind=(l,ccw)=>THREE.ShapeUtils.isClockWise(l)===ccw?l.reverse():l,s=new THREE.Shape(wind(pts.map(f),true));if(o.hole)s.holes.push(new THREE.Path(wind(o.hole.map(f),false)));const org=pts[0].clone().addScaledVector(n,off-t);
+    add(new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:1}),m,new THREE.Matrix4().makeBasis(u,v,n).setPosition(org))};
+  go(o.off||0,t,m);if(o.liner)go(-t,.02,o.liner);return n};
+const shrink=(pts,k)=>{const c=pts.reduce((a,p)=>a.add(p),V(0,0,0)).divideScalar(pts.length);return pts.map(p=>p.clone().lerp(c,k))};
+const ring=(x,z,y,r,n=28)=>Array.from({length:n},(_,i)=>V(x+r*Math.cos(i/n*6.28318),y,z+r*Math.sin(i/n*6.28318)));
+const mir=p=>V(-p.x,p.y,p.z);
+/* lekerekített doboz; vékony, tetszőlegesen hajlított lemez */
+const rbox=(x,y,z,w,h,d,e,m,rx,ry,rz)=>{const a=w/2-e,b=h/2-e,c=e*.9,S=new THREE.Shape();S.moveTo(-a+c,-b);S.lineTo(a-c,-b);S.quadraticCurveTo(a,-b,a,-b+c);S.lineTo(a,b-c);S.quadraticCurveTo(a,b,a-c,b);S.lineTo(-a+c,b);S.quadraticCurveTo(-a,b,-a,b-c);S.lineTo(-a,-b+c);S.quadraticCurveTo(-a,-b,-a+c,-b);
+  add(new THREE.ExtrudeGeometry(S,{depth:d-2*e,bevelEnabled:true,bevelThickness:e,bevelSize:e,bevelSegments:3,curveSegments:4}),m,T(x,y,z,rx,ry,rz).multiply(T(0,0,e-d/2)))};
+const sheet=(f,nu,nv,t,m)=>{const g=new THREE.BoxGeometry(2,1,t,nu,nv,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const q=f(p.getX(i),p.getY(i)+.5);p.setXYZ(i,q.x,q.y,q.z+p.getZ(i))}add(g,m)};
+
+/* ================= LESZÁLLÓ FOKOZAT ================= */
+grp('lm');
+const a=.69,b=2.11,y0=1.55,y1=3.2,oct=[[a,b],[b,a],[b,-a],[a,-b],[-a,-b],[-b,-a],[-b,a],[-a,b]];
+const DI=V(0,2.4,0);
+oct.forEach((p,i)=>{const q=oct[(i+1)%8],P=y=>V(p[0],y,p[1]),Q=y=>V(q[0],y,q[1]),diag=i%2===0;
+  const rows=diag?[[y0,1.95,'amber'],[1.95,2.85,i===0||i===6?'black':'gold'],[2.85,y1,'gold']]:[[y0,2.25,'gold'],[2.25,y1,i===7?'black':'gold']];
+  rows.forEach(([l,h,m])=>plate([P(l+.006),Q(l+.006),Q(h-.006),P(h-.006)],.045,m,{inside:DI}));
+  rod(P(y0),P(y1),.025,'amber');});
+const deck=(y,r)=>oct.map(p=>V(p[0],y,p[1]));
+plate(deck(y0),.05,'amber',{inside:DI,hole:ring(0,0,y0,.6)});
+plate(deck(y1),.05,'silverfoil',{inside:DI,hole:ring(0,0,y1,.47)});
+/* kereszttartó */
+for(const s of[-1,1]){for(const [l,h]of[[-2.05,2.05]]){plate([V(s*a,y0+.05,l),V(s*a,y0+.05,h),V(s*a,y1-.05,h),V(s*a,y1-.05,l)],.03,'bulk',{inside:DI});}
+  for(const e of[-1,1])plate([V(e*.72,y0+.05,s*a),V(e*2.05,y0+.05,s*a),V(e*2.05,y1-.05,s*a),V(e*.72,y1-.05,s*a)],.03,'bulk',{inside:DI});
+  plate([V(-.65,y0+.05,s*a),V(.65,y0+.05,s*a),V(.65,y1-.05,s*a),V(-.65,y1-.05,s*a)],.03,'bulk',{inside:DI});}
+/* hajtóanyagtartályok: oxidáló a z, üzemanyag az x tengelyen; leszállás után majdnem üresek */
+for(const s of[-1,1]){tank(.62,1.5,.025,'tank',T(0,2.38,s*1.4),.1,'ox');tank(.62,1.5,.025,'tank',T(s*1.4,2.38,0),.1,'fuel')}
+/* leszálló hajtómű */
+const bell=(rt,re,yt,ye,t,n=12)=>{const o=[];for(let i=0;i<=n;i++){const k=i/n;o.push([rt+(re-rt)*Math.pow(k,.62),yt+(ye-yt)*k])}return o.concat(o.map(p=>[p[0]-t,p[1]]).reverse())};
+lathe(bell(.16,.76,2.12,.48,.022),'bell2');
+lathe([[.16,2.12],[.27,2.32],[.27,2.68],[.14,2.76],[0,2.76],[0,2.72],[.12,2.72],[.235,2.66],[.235,2.33],[.13,2.12]],'metal');
+lathe([[0,2.78],[.2,2.78],[.2,2.84],[0,2.84]],'dark');lathe([[0,2.84],[.07,2.84],[.07,2.97],[0,2.97]],'metal');
+for(const s of[-1,1]){rod(V(s*.26,2.5,0),V(s*.66,2.5,0),.03,'metal');tube([V(s*.1,2.9,s*.05),V(s*.35,2.95,s*.3),V(s*.3,2.2,s*.62),V(s*.2,1.75,s*.66)],.025,'hose')}
+/* szögletes rekeszek tartalma */
+ball(1.2,2.45,-1.2,.38,'he');                         /* hélium */
+ball(-1.15,2.6,-1.15,.27,'tank');ball(-1.3,2.02,-1.0,.2,'tank'); /* víz, oxigén */
+for(const i of[0,1])for(const j of[0,1])box(-1.02-i*.3,1.85+j*.5,1.2-i*.25,.26,.4,.26,'boxb',0,.78);
+box(1.15,2.3,1.15,.55,.9,.5,'box',0,.78);
+/* fúvókalángterelő alj */
+lathe([[.62,1.55],[.86,1.42],[.88,1.42],[.66,1.57]],'silverfoil');
+
+/* RCS lángterelők */
+for(const sx of[-1,1])for(const sz of[-1,1]){plate([V(sx*1.55,3.5,sz*1.85),V(sx*2.0,3.5,sz*1.5),V(sx*2.15,3.0,sz*1.68),V(sx*1.7,3.0,sz*2.03)],.03,'silverfoil',{inside:V(0,3,0)});
+  for(const y of[3.08,3.4])rod(V(sx*1.4,Math.min(y,3.1),sz*1.4),V(sx*1.88,y,sz*1.82),.018,'metal')}
+
+/* ================= FUTÓMŰ ================= */
+const leg=(name,ang,ladder)=>{const A=T(0,0,0,0,ang),W=(x,y,z)=>V(x,y,z).applyMatrix4(A);grp(name,W(0,2,3.4));
+  const top=W(0,3.02,2.5),pad=W(0,.2,4.25),at=k=>top.clone().lerp(pad,k);
+  rod(top,at(.55),.1,'gold');rod(at(.52),at(.7),.085,'black');rod(at(.5),pad,.066,'gold');
+  for(const s of[-1,1]){rod(W(s*.69,3.12,2.08),top,.05,'gold');rod(W(s*.69,1.7,2.08),top,.045,'amber');
+    rod(W(s*.69,1.62,2.08),at(.66),.055,'gold');rod(W(s*.69,1.62,2.08),W(s*.69,1.62,2.08).lerp(at(.66),.55),.075,'black');
+    rod(W(s*.69,3.12,2.08),W(s*.69,1.7,2.4),.03,'amber');rod(W(s*.69,1.7,2.4),W(s*.69,1.62,2.08),.03,'amber');rod(W(s*.69,1.7,2.4),at(.2),.025,'amber')}
+  rod(W(-.69,1.7,2.4),W(.69,1.7,2.4),.025,'amber');
+  ball(pad.x,pad.y,pad.z,.1,'gold');
+  lathe([[0,-.0],[.3,.0],[.47,.1],[.47,.13],[.3,.05],[0,.05]],'gold',T(pad.x,-.02,pad.z),32);
+  for(let i=0;i<4;i++){const q=i*1.571+.4;rod(V(pad.x,.17,pad.z),V(pad.x+.34*Math.cos(q),.06,pad.z+.34*Math.sin(q)),.02,'gold')}
+  if(!ladder){grp(name+'p',W(0,.2,4.6));const p=W(.18,.03,4.68),e=W(.9,.05,5.35);tube([W(0,.06,4.6),p,W(.45,.12,4.95),e],.014,'metal')}   /* behajlott érintkező szonda */
+  else{/* létra kilenc fokkal */
+    const n=V(0,1.75,2.82).normalize(),off=n.multiplyScalar(.2),q=k=>V(0,lerp(3.12,.95,k),lerp(2.55,3.8,k)).add(off);
+    for(const s of[-.23,.23]){rod(q(0).setX(s),q(1).setX(s),.02,'metal')}
+    for(let i=0;i<9;i++){const r=q(.03+i*.117);rod(r.clone().setX(-.23),r.clone().setX(.23),.016,'metal')}
+    for(const k of[.15,.55,.92])for(const s of[-.23,.23])rod(q(k).setX(s),at(.05+k*.76),.013,'metal');
+  }};
+leg('legF',0,true);leg('legL',Math.PI/2);leg('legB',Math.PI);leg('legR',-Math.PI/2);
+grp('fprobe',V(0,-1,0));for(const [x,z]of[[4.25,0],[-4.25,0],[0,-4.25]]){rod(V(x,.02,z),V(x,-1.68,z),.014,'metal');ball(x,-1.7,z,.05,'metal',1,.5,1,12)}
+
+/* kijárati pódium */
+grp('porch',V(0,3.3,2.4));
+box(0,3.3,2.33,.82,.05,.9,'metal');for(let i=0;i<9;i++)box(0,3.335,1.95+i*.095,.78,.02,.02,'dark');
+for(const s of[-1,1]){tube([V(s*.44,3.3,2.74),V(s*.46,3.75,2.72),V(s*.46,3.82,2.5),V(s*.46,3.82,2.05),V(s*.45,3.6,1.95)],.018,'metal');rod(V(s*.35,3.28,2.7),V(s*.35,2.95,2.1),.02,'metal')}
+
+/* MESA: kihajtott műszerasztal a létra mellett */
+grp('mesa',V(-1.5,2,1.5));
+{const A=T(-1.42,1.98,1.42,0,-Math.PI/4),bx=(x,y,z,w,h,d,m,rx=0)=>add(new THREE.BoxGeometry(w,h,d),m,A.clone().multiply(T(x,y,z,rx)));
+ bx(0,-.32,.48,1.3,.07,.85,'silverfoil',.12);bx(-.3,-.14,.45,.42,.24,.3,'white',.12);bx(.3,-.15,.5,.5,.22,.34,'metal',.12);bx(.0,.4,.06,1.1,.6,.04,'gold');
+ for(const s of[-.6,.6]){const p=V(s,.25,.04).applyMatrix4(A),q=V(s,-.36,.86).applyMatrix4(A);rod(p,q,.01,'metal')}}
+
+/* ================= FELSZÁLLÓ FOKOZAT ================= */
+grp('lm');
+const cz=1.3, D=[[.42,5.81],[.95,5.40],[1.17,4.75],[.95,4.03],[.42,3.62]], ringP=D.concat(D.slice().reverse().map(p=>[-p[0],p[1]]));
+const ms=['silver','tan','black','silver','black','black','silver','black','silver','silver'];
+ringP.forEach((p,i)=>{const q=ringP[(i+1)%10];plate([V(p[0],p[1],.35),V(q[0],q[1],.35),V(q[0],q[1],cz),V(p[0],p[1],cz)],.05,ms[i],{liner:i===0||i>7?'ceil':'liner',inside:V(0,4.72,.8)});rod(V(p[0],p[1],.33),V(p[0],p[1],cz),.022,'metal')});
+/* arc: szemöldök, ablakok, orcák, zsilipajtó */
+const E1=V(.42,5.35,1.72),E2=V(.42,4.5,1.85),E3=V(.42,3.6,1.85),W=V(.42,4.5,1.5),r=i=>V(D[i][0],D[i][1],cz),In=V(0,4.7,.6);
+const face=[[[r(0),E1,r(1)],'black'],[[E1,E2,W],'black',V(1.5,4.9,1.6)],[[W,r(1),r(2)],'silver'],[[W,r(2),E2],'black'],[[E2,r(2),r(3)],'silver'],[[E2,r(3),E3],'tan'],[[E3,r(3),r(4)],'black']];
+for(const f of[p=>p,mir]){for(const [pts,m,ins]of face){const P=pts.map(f);if(ins){plate(P,.03,m,{inside:f(V(-2,4.8,1.6))})}else plate(P,.05,m,{liner:'liner',inside:In})}
+  const w=[E1,r(1),W].map(f);plate(w,.05,'black',{hole:shrink(w,.2),liner:'liner',inside:In});plate(shrink(w,.19),.012,'glass',{inside:In,off:-.02});
+  const e=shrink(w,.2);e.forEach((p,i)=>rod(p,e[(i+1)%3],.014,'metal',undefined,8));
+  const wn=w[1].clone().sub(w[0]).cross(w[2].clone().sub(w[0])).normalize();if(wn.dot(In.clone().sub(w[0]))<0)wn.negate();
+  const fr=shrink(w,.15).map(p=>p.addScaledVector(wn,.078)),rv=shrink(w,.08).map(p=>p.addScaledVector(wn,.072));noPick=true;
+  fr.forEach((p,i)=>{rod(p,fr[(i+1)%3],.013,'chrome',undefined,8);ball(p.x,p.y,p.z,.013,'chrome',1,1,1,8);for(let k=0;k<11;k++){const q=rv[i].clone().lerp(rv[(i+1)%3],k/11);ball(q.x,q.y,q.z,.005,'metal',1,1,1,6)}});
+  const s0=fr[1].clone().addScaledVector(wn,.03).lerp(fr[0],.06),s1=fr[2].clone().addScaledVector(wn,.045).lerp(fr[0],.05);rod(s0,s1,.018,'chrome',.031,24);rod(s1,s1.clone().add(s1.clone().sub(s0).normalize().multiplyScalar(.012)),.032,'pad',.032,24);noPick=false}
+const Q=(p,q)=>[p,mir(p),mir(q),q];
+plate(Q(r(0),E1),.05,'silver',{liner:'ceil',inside:In});
+plate(Q(E1,E2),.05,'black',{liner:'liner',inside:In});
+plate(Q(E2,E3),.05,'silver',{liner:'liner',inside:In});
+plate(Q(E3,r(4)),.05,'black',{liner:'liner',inside:In});
+/* zsilipajtó (81 × 81 cm) */
+box(0,4.04,1.865,.79,.79,.035,'tan');for(const s of[-1,1]){box(s*.39,4.04,1.885,.025,.82,.03,'metal');box(0,4.04+s*.4,1.885,.8,.025,.03,'metal')}
+box(.27,4.04,1.9,.05,.18,.05,'metal');lathe([[0,0],[.06,0],[.06,.05],[0,.05]],'metal',T(0,4.04,1.88,1.571),16);
+box(0,4.04,1.76,.76,.76,.03,'grey');
+/* belső oldal: bordák, zárszerkezet, kallantyú */
+for(const x of[-.27,-.09,.09,.27])box(x,4.04,1.74,.016,.7,.014,'grey');for(const y of[3.78,3.95,4.12,4.29])box(0,y,1.741,.7,.014,.012,'grey');
+lathe([[0,0],[.062,0],[.062,.02],[.03,.03],[0,.03]],'metal',T(-.24,4.12,1.738,-1.571),24);rod(V(-.24,4.12,1.7),V(-.13,4.1,1.69),.012,'grip');rod(V(-.27,4.34,1.72),V(-.34,4.16,1.72),.008,'metal');
+lathe([[0,0],[.04,0],[.04,.02],[0,.02]],'metal',T(.27,4.1,1.738,-1.571),20);box(.21,4.15,1.732,.07,.012,.008,'grip',0,0,-.4);box(.21,4.05,1.732,.07,.012,.008,'grip',0,0,.4);
+
+/* dokkolóablak a parancsnok fölött */
+{const n=V(.41,.53,0).normalize(),c=V(.685,5.605,.85).addScaledVector(n,.01),m=new THREE.Matrix4().makeBasis(V(.53,-.41,0).normalize(),n,V(0,0,1)).setPosition(c);
+ add(new THREE.BoxGeometry(.2,.03,.4),'metal',m.clone());add(new THREE.BoxGeometry(.14,.05,.33),'dark',m.clone());m.setPosition(V(.685,5.605,.85).addScaledVector(n,-.075));add(new THREE.BoxGeometry(.14,.01,.33),'bubble',m)}
+
+/* középrész */
+const mw=.82,zb=-.95,zf=.35,MI=V(0,4.9,-.3),tz=-.3;
+const bulk=ringP.map(p=>V(p[0]*.985,lerp(4.72,p[1],.985),.35));
+plate(bulk,.05,'silver',{inside:V(0,4.7,2),liner:'liner',hole:[V(-.78,4.14,.35),V(.78,4.14,.35),V(.78,5.5,.35),V(.48,5.72,.35),V(-.48,5.72,.35),V(-.78,5.5,.35)]});
+for(const f of[p=>p,mir]){plate([V(mw,3.65,zb),V(mw,3.65,zf),V(mw,5.52,zf),V(mw,5.52,zb)].map(f),.05,'silver',{inside:MI,liner:'liner'});
+  plate([V(mw,5.52,zb),V(mw,5.52,zf),V(.5,5.8,zf),V(.5,5.8,zb)].map(f),.05,'tan',{inside:MI,liner:'ceil'})}
+plate([V(-.5,5.8,zb),V(.5,5.8,zb),V(.5,5.8,zf),V(-.5,5.8,zf)],.05,'black',{inside:MI,liner:'ceil',hole:ring(0,tz,5.8,.4)});
+plate([V(-mw,3.65,zb),V(mw,3.65,zb),V(mw,3.65,zf),V(-mw,3.65,zf)],.05,'silverfoil',{inside:MI,hole:ring(0,0,3.65,.34)});
+plate([V(-.76,4.12,zb+.06),V(.76,4.12,zb+.06),V(.76,4.12,zf),V(-.76,4.12,zf)],.035,'floor',{inside:MI,hole:ring(0,0,4.12,.33)});
+plate([V(-mw,3.65,zb),V(mw,3.65,zb),V(mw,5.52,zb),V(.5,5.8,zb),V(-.5,5.8,zb),V(-mw,5.52,zb)],.05,'metal',{inside:MI,liner:'liner'});
+/* dokkolóalagút, fedélzeti ajtó, kúpos fogadóhüvely */
+lathe([[.4,5.72],[.45,5.72],[.45,6.34],[.5,6.38],[.5,6.44],[.4,6.44]],'metal',T(0,0,tz));
+lathe([[0,5.76],[.39,5.78],[.39,5.83],[0,5.81]],'liner',T(0,0,tz));box(.12,5.74,tz,.2,.03,.05,'yellow');
+lathe([[.39,6.42],[.05,5.98],[.05,5.95],[.395,6.38]],'tan',T(0,0,tz));
+/* kabinpadló */
+box(0,3.735,1.1,1.06,.04,1.45,'floor');box(0,3.93,.37,1.3,.37,.03,'panel');
+
+/* felszálló hajtómű és burkolata */
+lathe(bell(.09,.38,3.98,3.24,.018),'bell');lathe([[.09,3.98],[.15,4.1],[.15,4.3],[0,4.34],[0,4.31],[.125,4.28],[.125,4.1],[.07,3.98]],'metal');
+lathe([[0,4.34],[.14,4.34],[.14,4.4],[0,4.4]],'dark');
+lathe([[.36,4.1],[.36,4.46],[.3,4.55],[0,4.57],[0,4.54],[.285,4.52],[.335,4.44],[.335,4.1]],'box');
+for(let i=0;i<8;i++){const q=i*.785;box(.35*Math.cos(q),4.48,.35*Math.sin(q),.03,.03,.03,'metal',0,-q)}
+
+/* hajtóanyagtartályok és oldalburkolat (bal: üzemanyag, messzebb kiáll) */
+const pod=(s,cx,end,fm)=>{tank(.6,1.2,.02,'tank',T(s*cx,4.13,-.25),1,fm);
+  const A=new THREE.Matrix4().makeBasis(V(0,0,1),V(s,0,0),V(0,1,0)).setPosition(0,4.13,-.25).multiply(new THREE.Matrix4().makeRotationY(Math.PI/8));
+  const o=[[.76,mw+.02],[.76,end-.38],[.42,end],[0,end]];lathe(o.concat(o.map(p=>[Math.max(p[0]-.035,0),p[1]-(p[1]>1?.035:0)]).reverse()),s>0?'silver':'tan',A,8);
+  box(s*(mw+.3),5.0,-.25,.62,.32,1.0,s>0?'black':'silver');};
+pod(1,1.68,2.36,'fuel');pod(-1,1.47,2.14,'ox');
+
+/* hátsó műszerrekesz (nincs benne nyomás) */
+{const X=1.12,z1=-1.72,AI=V(0,4.6,-1.3),p=[[X,3.7],[X,5.1],[.75,5.55],[-.75,5.55],[-X,5.1],[-X,3.7]];
+ p.forEach((q,i)=>{const t=p[(i+1)%6];plate([V(q[0],q[1],zb-.02),V(t[0],t[1],zb-.02),V(t[0],t[1],z1),V(q[0],q[1],z1)],.035,['silver','black','silver','black','silver','silverfoil'][i],{inside:AI})});
+ const B=p.map(q=>V(q[0],q[1],z1));plate([B[0],B[1],B[4],B[5]],.035,'black',{inside:AI});plate([B[1],B[2],B[3],B[4]],.035,'silver',{inside:AI});
+ for(let j=0;j<3;j++)for(let i=0;i<6;i++)box(-.83+i*.33,4.02+j*.4,-1.52,.27,.33,.24,(i+j)%3?'box':'boxb');
+ for(let j=0;j<4;j++)box(0,3.82+j*.4,-1.5,2.06,.025,.3,'metal');
+ for(const s of[-1,1]){ball(s*.62,5.2,-1.2,.17,'tank');ball(s*.25,4.3,-1.18,.15,'he')}
+ rod(V(-.9,3.75,-1.35),V(-.9,5,-1.35),.02,'metal');rod(V(.9,3.75,-1.35),V(.9,5,-1.35),.02,'metal')}
+/* fokozatok közti csatlakozók */
+for(const sx of[-1,1])for(const sz of[-1,1]){rod(V(sx*.69,3.2,sz*.69),V(sx*.72,3.68,sz*.75),.045,'metal');}
+
+/* ================= KABINBELSŐ ================= */
+/* műszerfalak dobozai */
+const PB=(x,y,z,w,h,rx,d=.1,ry=0)=>box(x,y,z,w,h,d,'panel',rx,ry);
+const PM=[.78,.59,0,5.165,1.5,-.18],PS=[.84,.19,0,4.772,1.49,.28],P5=[.36,.17,.5,4.53,1.27,.85,.08],P6=[.36,.17,-.5,4.53,1.27,.85,.08];
+for(const [w,h,x,y,z,rx,d]of[PM,PS,P5,P6])PB(x,y,z,w,h,rx,d);PB(0,4.58,1.52,.4,.22,.6);
+/* kiálló kapcsolók, forgatógombok: a rajzolt lapokkal közös koordinátákban (X,Y a lap képpontjai) */
+const on3=([w,h,x,y,z,rx,d=.1],X,Y,W,H)=>T(x,y,z,rx).multiply(T(0,0,-d/2-.003,0,Math.PI)).multiply(T((X/W-.5)*w,(.5-Y/H)*h,0));
+const tog=(P,X,Y,W,H)=>{const A=on3(P,X,Y,W,H);add(new THREE.CylinderGeometry(.0026,.0018,.017,6),'chrome',A.multiply(T(0,0,.008,1.2)))};
+const knb=(P,X,Y,W,H)=>{const A=on3(P,X,Y,W,H);add(new THREE.CylinderGeometry(.012,.014,.012,16),'grey',A.clone().multiply(T(0,0,.006,1.571)));add(new THREE.BoxGeometry(.006,.026,.012),'grey',A.multiply(T(0,0,.015,0,0,.5)))};
+/* a fénykép szerinti elrendezés; X,Y: a fotó képpontjai a lap bal felső sarkától */
+const KM={t:[[290,260],[290,295],[290,335],[55,410],[87,410],[122,410],[155,400],[190,400],[155,418],[190,418],[70,470],[100,470],[130,470],[155,478],[190,478],[225,472],[215,430],[20,310],[20,345],[124,228],[415,475],[449,475],[449,432],[627,300],[627,340]].concat(...[265,333,395].map(y=>[355,387,420,453].map(x=>[x,y]))),k:[[270,440],[357,440],[503,410],[505,465],[590,445]]};
+const KS={t:[[80,30],[75,72],[178,62],[118,92],[116,126],[235,32],[280,32],[323,32],[235,72],[280,72],[323,72],[420,30],[447,30],[420,70],[447,70],[537,58],[586,58],[40,70],[640,64]],k:[[58,115],[173,112],[280,118],[380,113],[556,115],[628,115]]};
+const K5={t:[[170,50],[205,50],[240,50],[275,50],[190,90],[215,90],[240,90],[272,90]]};
+noPick=true;for(const [P,K,W,H]of[[PM,KM,650,500],[PS,KS,680,155],[P5,K5,300,142]]){for(const [x,y]of K.t)tog(P,x,y,W,H);for(const [x,y]of K.k||[])knb(P,x,y,W,H)}
+for(const s of[-1,1]){
+  /* megszakítósorok */
+  const A=T(s*.952,4.72,.83,0,-s*1.5708),B=T(s*.9,5.27,.83,0,0,s*.62).multiply(T(-s*.039,0,0,0,-s*1.5708));
+  for(const [L,hh]of[[A,.5],[B,.34]])for(let j=0;j<4;j++)for(let i=0;i<20;i++)if((i*7+j*3)%11)add(new THREE.CylinderGeometry(.0065,.0065,.015,7),'knob',L.clone().multiply(T(-.38+i*.04,hh*(.5-(110+j*165)/720),.007,1.571)));
+  /* sárga kapaszkodók, kartámasz, sávos nyomógombdoboz */
+  for(const x of[.3,.71]){rod(V(s*x,4.5,1.2),V(s*x,4.66,1.19),.013,'grip');ball(s*x,4.66,1.19,.013,'grip',1,1,1,10)}
+  rbox(s*.5,4.462,1.155,.36,.06,.035,.01,'pad',.35);box(s*.5,4.4,1.17,.38,.09,.03,'grey',.1);
+  tube([V(s*.9,4.47,.5),V(s*.84,4.5,.53),V(s*.83,4.5,.8),V(s*.84,4.5,1.0),V(s*.9,4.47,1.03)],.01,'grip');
+  /* kábelkötegek fehér kötözéssel */
+  for(let k=0;k<7;k++){const q=k*.9,a=.013*Math.cos(q),b=.013*Math.sin(q);tube([V(s*(.41+a),4.74+b,1.5),V(s*(.47+a),4.72+b,1.46),V(s*(.5+a),4.64+b,1.43),V(s*(.49+a),4.55+b,1.4)],.0055,k%3?'wire':'grip');
+    tube([V(s*(.45+a),4.38+b,1.28),V(s*(.55+a),4.34+b*1.4,1.27),V(s*(.68+a),4.37+b,1.2),V(s*(.8+a),4.33+b,1.05)],.005,k%2?'wire':'knob')}
+  for(const c of[V(s*.47,4.72,1.46),V(s*.5,4.64,1.43)])torus(c,V(s*.5,-.8,-.3),.018,.004,'net');for(const c of[V(s*.55,4.34,1.27),V(s*.68,4.37,1.2)])torus(c,V(1,0,-.3*s),.019,.004,'net');
+  /* hangszórórács, kézikar-tartó */
+  lathe([[0,0],[.045,0],[.045,.008],[0,.008]],'grey',T(s*.26,4.52,1.43,-1.571),24);for(const q of[.012,.022,.032])torus(V(s*.26,4.52,1.421),V(0,0,1),q,.002,'knob')}
+noPick=false;
+for(const s of[-1,1]){box(s*1.0,4.72,.83,.09,.5,.8,'panel',0,0,0);box(s*.9,5.27,.83,.07,.34,.8,'panel',0,0,s*.62);box(s*.9,4.42,.85,.28,.05,.5,'panel');
+  /* kézi vezérlők */
+  rod(V(s*.26,4.46,1.28),V(s*.26,4.58,1.24),.016,'pad',.011);ball(s*.26,4.6,1.235,.022,'pad');rod(V(s*.78,4.46,1.1),V(s*.78,4.6,1.08),.02,'dark');ball(s*.78,4.62,1.08,.035,'dark');
+  /* rögzítőkötelek */
+  rod(V(s*.78,5.45,.95),V(s*.62,4.62,.95),.004,'strap');rod(V(s*.24,3.76,.95),V(s*.34,4.62,.95),.004,'strap')}
+/* fehér háló a homlokfal felső ívén, varrott szegéllyel */
+{const top=x=>V(x,5.715-Math.max(0,Math.abs(x)-.4)*.79,1.16),bot=x=>{const k=Math.max(0,Math.abs(x)-.4)/.32;return V(x,5.475-.04*k,lerp(1.45,1.2,k))};
+ const f=(u,v)=>{const x=u*.72,q=bot(x).lerp(top(x),v),w=Math.sin(v*Math.PI);q.y-=.022*w+.006*w*Math.sin(u*17);q.z-=.012*w*Math.sin(u*11+1);return q};
+ noPick=true;sheet(f,48,8,.004,'net');for(const v of[0,1]){const L=[];for(let i=0;i<=16;i++)L.push(f(i/8-1,v));tube(L,.008,'helmet');for(let i=0;i<=16;i+=2){const q=L[i];ball(q.x,q.y-.004,q.z-.008,.0055,'metal',1,1,1,8)}}noPick=false}
+/* helyzetbeállító távcső (AOT) */
+rod(V(0,5.42,1.05),V(0,5.98,1.05),.055,'dark');ball(0,5.99,1.05,.075,'metal');rod(V(0,5.44,1.05),V(0,5.38,.94),.035,'knob');torus(V(0,5.385,.945),V(0,.48,.88),.032,.009,'rubber');
+/* védőkeret: fekete rudak, barna kengyel */
+for(const s of[-1,1]){rod(V(s*.15,5.7,1.0),V(s*.15,5.42,.97),.0125,'knob');rod(V(s*.15,5.66,1.0),V(0,5.7,1.05),.01,'knob')}
+tube([V(-.15,5.43,.97),V(-.15,5.36,.965),V(-.138,5.325,.962),V(-.1,5.31,.96),V(0,5.308,.96),V(.1,5.31,.96),V(.138,5.325,.962),V(.15,5.36,.965),V(.15,5.43,.97)],.0135,'guard');
+tube([V(-.07,5.312,.96),V(-.085,5.4,.965),V(-.068,5.47,.97),V(0,5.5,.975),V(.068,5.47,.97),V(.085,5.4,.965),V(.07,5.312,.96)],.0115,'guard');
+/* életfenntartó rendszer a jobb oldalon */
+box(-.63,4.85,-.3,.28,1.3,1.0,'box');
+for(const z of[-.62,-.36])add(new THREE.CylinderGeometry(.1,.1,.34,48),'yellow',T(-.5,5.15,z,0,0,1.571));
+add(new THREE.CylinderGeometry(.12,.12,.28,48),'alu',T(-.5,4.72,-.55,0,0,1.571));add(new THREE.CylinderGeometry(.09,.09,.3,48),'boxb',T(-.5,4.75,-.2,0,0,1.571));
+box(-.47,5.2,.0,.06,.35,.26,'panel');for(let i=0;i<4;i++)lathe([[0,0],[.022,0],[.022,.04],[0,.04]],'dark',T(-.44,5.08+.08*i,.05-(i%2)*.1,0,0,-1.571),10);
+tube([V(-.48,4.5,.05),V(-.4,4.47,.1),V(-.38,4.3,.2),V(-.45,4.22,.26),V(-.52,4.34,.24),V(-.5,4.5,.17),V(-.42,4.56,.16)],.022,'hose');tube([V(-.48,4.66,.12),V(-.39,4.64,.18),V(-.37,4.42,.28),V(-.47,4.3,.31),V(-.57,4.45,.3),V(-.58,4.62,.25)],.022,'hose');
+/* bal oldal: hátizsák (PLSS), tárolók, hulladékkezelés */
+rbox(.62,4.5,-.52,.26,.54,.46,.03,'cloth');rbox(.62,4.87,-.52,.24,.18,.42,.03,'cloth');box(.62,4.52,.02,.28,.5,.42,'box');box(.64,5.28,-.3,.22,.36,.9,'cloth');
+tube([V(.48,4.62,.12),V(.4,4.6,.2),V(.4,4.36,.28),V(.5,4.26,.3),V(.58,4.42,.28),V(.55,4.58,.22)],.022,'hose');
+for(const z of[-.66,-.38])box(.485,4.5,z,.012,.55,.035,'strap');
+for(const z of[-.55,-.05])box(.525,5.28,z,.012,.37,.035,'strap');
+/* borda, kábelköteg, kapaszkodó, mennyezeti lámpák */
+for(const z of[.47,1.14])for(const [i,j]of[[0,1],[1,2],[2,3],[9,8],[8,7],[7,6],[0,9]]){const q=k=>V(ringP[k][0]*.925,4.72+(ringP[k][1]-4.72)*.925,z);rod(q(i),q(j),.014,'liner',.014,8)}
+for(const s of[-1,1]){for(const k of[0,1,2])tube([V(s*(.3+k*.028),5.72,.42),V(s*(.31+k*.028),5.715,.75),V(s*(.3+k*.028),5.7,1.05),V(s*(.26+k*.02),5.5,1.42)],.009,['rubber','strap','blue'][k]);
+  tube([V(s*.36,5.68,.62),V(s*.36,5.6,.64),V(s*.36,5.6,.96),V(s*.36,5.68,.98)],.011,'yellow');
+  box(s*.17,5.705,.66,.11,.035,.2,'knob');box(s*.17,5.684,.66,.085,.012,.17,'lamp')}
+box(-.1,5.72,-.78,.3,.03,.07,'panel');box(-.1,5.702,-.78,.26,.012,.045,'lamp');
+/* hátsó fal: fedélzeti számítógép és csatolóegységek */
+box(.12,5.25,-.83,.52,.28,.13,'boxb');box(-.28,5.25,-.83,.2,.28,.13,'box');box(0,4.85,-.84,.76,.38,.1,'box');box(0,4.42,-.85,.66,.32,.08,'panel');
+
+/* ================= ANTENNÁK, FÚVÓKÁK ================= */
+for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*1.72,y=4.95,z=sz*1.58;grp('rcs'+sx+sz,V(x,y,z));
+  box(x,y,z,.24,.3,.24,sz>0?'silver':'black',0,.785);
+  const noz=(dx,dy,dz)=>{const d=V(dx,dy,dz),m=new THREE.Matrix4().compose(V(x,y,z).addScaledVector(d,.13),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d),V(1,1,1));lathe([[.022,0],[.045,.08],[.072,.22],[.062,.22],[.035,.08],[.01,0]],'bell',m,18)};
+  noz(0,1,0);noz(0,-1,0);noz(sx,0,0);noz(0,0,sz);
+  for(const y2 of[4.6,5.3]){rod(V(x,y,z),V(sx*.95,y2,sz*(sz>0?1.1:1.3)),.022,'metal');}
+  rod(V(x,y,z),V(sx*1.0,4.95,sz*.6),.022,'metal')}
+const dish=(r,d,m,mx)=>{const o=[];for(let i=0;i<=8;i++){const k=i/8;o.push([r*k,d*k*k])}lathe(o.concat(o.map(p=>[p[0],p[1]+.012]).reverse()),m,mx,36)};
+grp('radar',V(0,6.2,1.2));
+rod(V(0,5.75,1.35),V(0,6.1,1.45),.06,'metal');box(0,6.13,1.45,.3,.12,.16,'white');for(const s of[-1,1])rod(V(s*.14,6.12,1.45),V(s*.14,6.34,1.5),.025,'metal');
+dish(.31,.1,'white',T(0,6.35,1.5,1.25));for(let i=0;i<3;i++){const q=i*2.094;rod(V(.22*Math.cos(q),.06,.22*Math.sin(q)).applyMatrix4(T(0,6.35,1.5,1.25)),V(0,.28,0).applyMatrix4(T(0,6.35,1.5,1.25)),.006,'metal')}ball(0,6.44,1.77,.03,'metal');
+grp('sband',V(-1.3,6.2,.6));
+rod(V(-.85,5.5,.6),V(-1.3,6.05,.6),.035,'metal');box(-1.3,6.1,.6,.14,.14,.14,'white');dish(.33,.11,'white',T(-1.33,6.18,.66,.6,0,.25));rod(V(-1.33,6.18,.66),V(-1.41,6.46,.85),.01,'metal');
+grp('vhf',V(-.7,6.4,-.9));
+rod(V(-.7,5.5,-1.2),V(-.7,6.5,-1.2),.016,'metal');tube([V(-.7,6.45,-1.2),V(-.72,6.62,-1.25),V(-.85,6.72,-1.4)],.02,'white');
+grp('vhf2',V(.8,6.3,.9));rod(V(.72,5.6,.5),V(.85,6.2,.5),.016,'metal');tube([V(.85,6.18,.5),V(.9,6.4,.52),V(1.02,6.5,.62)],.02,'white');
+grp('eva',V(-.35,6.6,.3));rod(V(-.5,5.8,.15),V(-.5,6.75,.15),.014,'metal');lathe([[0,.1],[.16,0],[.16,-.01],[0,.08]],'metal',T(-.5,6.78,.15),14);for(let i=0;i<5;i++){const q=i*1.257;rod(V(-.5+.15*Math.cos(q),6.78,.15+.15*Math.sin(q)),V(-.5+.2*Math.cos(q),6.6,.15+.2*Math.sin(q)),.005,'metal')}
+grp('target',V(.62,5.9,-.3));box(.64,5.83,-.3,.34,.02,.34,'white',0,0,-.72);box(.64,5.85,-.3,.24,.02,.03,'dark',0,0,-.72);box(.64,5.85,-.3,.03,.02,.24,'dark',0,0,-.72);
+
+/* ================= COLUMBIA (parancsnoki és műszaki egység): a dokkolóalagút tengelyén, y fölfelé = a hajtómű iránya ================= */
+grp('csm',V(0,10,-.3));
+{const Y=6.42,Z=-.3,R0=1.955,at=(q,ra,u)=>V(ra*Math.sin(q),Y+u,Z+ra*Math.cos(q)),A=T(0,Y,Z),
+ /* helyi keret a palást egy pontján: x = érintő, y = tengely, z = kifelé */
+ F=(q,ra,u,tilt=0)=>T(0,Y+u,Z,0,q).multiply(T(0,0,ra,tilt)),
+ wall=(r0,r1,u0,u1,m)=>add(new THREE.CylinderGeometry(r1,r0,u1-u0,128,1,true),m,T(0,Y+(u0+u1)/2,Z,0,Math.PI));
+ /* parancsnoki egység */
+ lathe([[.36,.02],[.45,.02],[.45,.24],[.6,.3],[.36,.3]],'metal',A,48);torus(at(0,0,.06),V(0,1,0),.45,.025,'dark');
+ wall(.6,1.9,.3,2.6,'cm');lathe([[1.9,2.6],[1.945,2.67],[1.95,2.74],[1.9,2.83],[1.0,2.93],[0,2.95],[0,2.6]],'heat2',A,96);
+ for(const s of[-1,1]){const a=at(s*.36,.95,.92),b=at(s*.36,1.5,1.9),o=V(Math.sin(s*.36)*.07,-.04,Math.cos(s*.36)*.07);rod(a.clone().add(o),b.clone().add(o),.014,'metal');for(const e of[a,b])rod(e,e.clone().add(o),.012,'metal')}
+ torus(at(0,0,2.6),V(0,1,0),1.905,.016,'metal');
+ /* műszaki egység */
+ lathe([[1.5,2.78],[R0,2.98],[R0,3.03],[1.4,3.03]],'dark',A,96);wall(R0,R0,3.02,7.42,'sm');
+ for(const u of[3.04,7.4])torus(at(0,0,u),V(0,1,0),R0,.022,'metal');
+ lathe([[0,7.36],[R0,7.36],[R0,7.42],[1.45,7.47],[.95,7.62],[0,7.62]],'silverfoil',A,72);
+ /* köldökzsinór burkolata a két egység között */
+ {const q=-1.35;rbox(...at(q,R0+.06,3.2).toArray(),.42,.62,.16,.03,'white',0,q);const a=F(q,R0+.02,2.8,0);add(new THREE.BoxGeometry(.36,.5,.14),'pad',a);const b=F(q,1.86,2.42,-.5);add(new THREE.BoxGeometry(.3,.34,.1),'white',b)}
+ /* főhajtómű: fúvóka kívül sötét, tövénél vörösesbarna gyűrű, merevítők */
+ const bl=(t,o)=>{const L=[];for(let i=0;i<=20;i++){const k=i/20;L.push([.42+(1.26-.42)*Math.pow(k,.68)-t,7.6+3.2*k+o*0])}return L},B0=bl(0,0),B1=bl(.035,0);
+ lathe(B0.concat(B1.reverse()),'sps',A,72);torus(at(0,0,10.8),V(0,1,0),1.245,.022,'sps');torus(at(0,0,8.62),V(0,1,0),.845,.03,'heat');torus(at(0,0,7.72),V(0,1,0),.56,.05,'heat');lathe([[0,7.95],[.5,7.95],[.5,7.99],[0,7.99]],'spsIn',A,32);
+ for(let i=0;i<8;i++){const q=i*.785+.2;rod(at(q,1.0,7.58),at(q,.66,8.05),.022,'metal')}
+ /* helyzetbeállító fúvókanégyesek */
+ for(let k=0;k<4;k++){const q=-.5+k*Math.PI/2,a=F(q,R0+.012,4.35);add(new THREE.BoxGeometry(.72,.98,.035),'metal',a.clone());add(new THREE.BoxGeometry(.3,.34,.12),'silver',a.clone().multiply(T(0,0,.07)));
+  for(let j=0;j<4;j++){const d=a.clone().multiply(T(0,0,.13,0,0,j*Math.PI/2)).multiply(T(0,.13,0,.16));lathe([[.03,0],[.05,.04],[.1,.2],[.118,.34],[.108,.34],[.09,.2],[.04,.05],[.02,0]],'bell2',d,20)}}
+ /* nagy nyereségű antenna: négy tányér egy kihajtott karon */
+ {const q=-1.05,a=at(q,1.7,7.3),b=at(q,3.0,7.65),n=V(-.35,.1,.93).normalize();rod(a,b,.045,'metal');rod(at(q+.12,1.8,7.3),a.clone().lerp(b,.75),.02,'metal');ball(b.x,b.y,b.z,.11,'white');
+  const e=V(0,1,0).cross(n).normalize(),f=n.clone().cross(e),Q=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),n);
+  for(const [i,j]of[[1,1],[1,-1],[-1,1],[-1,-1]]){const c=b.clone().addScaledVector(e,i*.42).addScaledVector(f,j*.42).addScaledVector(n,.12);rod(b,c,.022,'metal');dish(.4,.13,'mesh',new THREE.Matrix4().compose(c,Q,V(1,1,1)));rod(c,c.clone().addScaledVector(n,.3),.014,'metal');for(let k=0;k<6;k++){const w=k*1.047,z=c.clone().addScaledVector(e,.38*Math.cos(w)).addScaledVector(f,.38*Math.sin(w)).addScaledVector(n,.125);rod(c.clone().addScaledVector(n,.01),z,.006,'metal',.006,5)}}}
+ /* VHF-antennák, helyzetfények */
+ for(const q of[.55,.55+Math.PI]){const a=F(q,R0+.1,3.5);add(new THREE.BoxGeometry(.03,.42,.2),'white',a)}
+ for(const [q,m]of[[1.25,'red'],[-1.9,'blue'],[2.8,'yellow']]){const e=at(q,R0+.02,6.9);ball(e.x,e.y,e.z,.05,m)}}
+/* a dokkolószonda csak a holdkomp nélkül látszik */
+grp('cprobe',V(0,6,-.3));
+{const e=V(0,5.86,-.3);rod(V(0,6.7,-.3),e,.045,'metal');ball(e.x,e.y,e.z,.07,'metal');for(let k=0;k<3;k++){const q=k*2.094+.5,a=V(.36*Math.sin(q),6.5,-.3+.36*Math.cos(q));rod(a,V(.05*Math.sin(q),6.12,-.3+.05*Math.cos(q)),.02,'metal');rod(a,V(0,6.55,-.3),.016,'dark')}}
+
+/* ================= ŰRHAJÓSOK ================= */
+const man=(x,z)=>{const y=3.755,P=(a,b,c)=>V(x+a,y+b,z+c);
+  /* bő, ráncos holdruha: egyenetlen gyűrődések a hajlatoknál */
+  const folds=(a,b,k0,k1,n,r0,r1,m='suit')=>{for(let i=0;i<n;i++){const k=lerp(k0,k1,i/(n-1)),d=b.clone().sub(a);torus(a.clone().lerp(b,k),d.add(V((rnd()-.5)*.14,0,(rnd()-.5)*.14)),lerp(r0,r1,k)-.008,.013+rnd()*.009,m)}};
+  for(const s of[-1,1]){const an=P(s*.12,.2,0),kn=P(s*.125,.52,.03),hp=P(s*.105,.9,0),sh=P(s*.225,1.37,0),el=P(s*.31,1.11,.03),wr=P(s*.225,1.02,.215);
+    limb(an,kn,.097,.1,'suit');limb(kn,hp,.102,.135,'suit');folds(an,kn,.0,.45,4,.098,.1);folds(an,kn,.72,1,3,.1,.102);folds(kn,hp,0,.3,4,.103,.118);folds(kn,hp,.62,.95,3,.122,.134);
+    /* holdcipő: poros szövet felsőrész, pántok, vastag bordás talp */
+    ball(x+s*.12,y+.095,z+.085,.095,'dusty',.8,.78,1.4,18);ball(x+s*.12,y+.12,z-.02,.095,'dusty',.9,1.05,1,18);limb(P(s*.12,.12,-.01),P(s*.12,.21,0),.088,.1,'dusty');torus(P(s*.12,.235,0),V(0,1,0),.096,.012,'dusty');
+    rbox(x+s*.12,y+.018,z+.05,.135,.036,.33,.012,'glove');for(let i=0;i<6;i++)box(x+s*.12,y+.005,z-.07+i*.05,.138,.01,.014,'rubber');tube([P(s*.12-.082,.07,.06),P(s*.12-.05,.155,.075),P(s*.12+.05,.155,.075),P(s*.12+.082,.07,.06)],.009,'glove');
+    limb(sh,el,.1,.084,'suit');limb(el,wr,.082,.066,'suit');folds(sh,el,.05,.42,4,.1,.088);folds(sh,el,.72,1,4,.092,.084);folds(el,wr,0,.45,4,.084,.068);ball(sh.x,sh.y-.005,sh.z,.112,'suit',1,1,1,18);
+    /* hosszú szárú kesztyű */
+    const f=wr.clone().sub(el).normalize(),h=wr.clone().addScaledVector(f,.07);rod(wr.clone().addScaledVector(f,-.075),wr.clone().addScaledVector(f,.03),.087,'glove',.06,24);torus(wr.clone().addScaledVector(f,-.075),f,.084,.007,'glove');torus(wr.clone().addScaledVector(f,.02),f,.054,.007,'strap');
+    ball(h.x,h.y,h.z,.05,'glove',.95,.8,1.15,16);for(let i=0;i<4;i++){const q=h.clone().add(V(-.031+i*.0205,.004,.035)),e=q.clone().add(V(0,-.01,.036));limb(q,e,.0135,.0125,'glove');limb(e,e.clone().add(V(0,-.03,.004)),.0125,.0115,'glove')}limb(h.clone().add(V(-s*.038,0,.01)),h.clone().add(V(-s*.054,-.014,.05)),.0145,.012,'glove');
+    /* combzseb */
+    rbox(x+s*.235,y+.7,z+.02,.045,.2,.15,.014,'cloth',0,0,s*.04);rbox(x+s*.252,y+.785,z+.02,.02,.055,.155,.007,'cloth',0,0,s*.04)}
+  limb(P(0,.94,0),P(0,1.3,0),.185,.2,'suit');folds(P(0,.94,0),P(0,1.3,0),.0,.5,5,.188,.2);ball(x,y+1.39,z,.178,'suit',1.35,.72,.98);ball(x,y+.9,z,.182,'suit',1.12,.72,.98);
+  /* hátizsák (PLSS), tetején a tartalék oxigén (OPS), antenna, hevederek */
+  rbox(x,y+1.2,z-.315,.5,.66,.25,.035,'pack');rbox(x,y+1.655,z-.315,.5,.235,.23,.035,'pack');box(x,y+1.533,z-.315,.47,.02,.22,'strap');box(x,y+1.2,z-.443,.36,.012,.008,'cloth');for(const s of[-1,1])box(x+s*.16,y+1.2,z-.442,.03,.64,.006,'cloth');
+  rbox(x+.13,y+.98,z-.445,.13,.09,.014,.005,'rcu');rod(P(.2,1.765,-.3),P(-.1,1.772,-.3),.005,'metal');
+  for(const s of[-1,1]){tube([P(s*.16,1.5,-.2),P(s*.155,1.56,-.06),P(s*.15,1.5,.12),P(s*.135,1.4,.19)],.014,'cloth');tube([P(s*.22,.93,-.2),P(s*.25,.98,-.02),P(s*.17,1.06,.17),P(s*.09,1.14,.215)],.012,'cloth')}
+  /* mellkasi vezérlőegység (RCU) */
+  rbox(x,y+1.335,z+.232,.2,.155,.09,.014,'rcu');box(x,y+1.422,z+.22,.17,.02,.07,'rcu');for(const q of[-.065,-.02,.03])rod(P(q,1.425,.235),P(q,1.442,.235),.009,'knob');lathe([[0,0],[.02,0],[.02,.012],[0,.012]],'knob',T(x+.06,y+1.405,z+.278,1.571),16);for(const s of[-1,1])rod(P(s*.1,1.36,.235),P(s*.118,1.36,.235),.013,'metal');
+  /* tömlőcsatlakozók és a hátizsák tömlői */
+  for(const s of[-1,1])for(const [q,m]of[[1.21,s>0?'red':'blue'],[1.12,s>0?'blue':'red']]){const c=P(s*.07,q,.18);rod(c,c.clone().add(V(0,0,.034)),.033,'metal',.03,20);rod(c.clone().add(V(0,0,.032)),c.clone().add(V(0,0,.052)),.026,m,.022,20)}
+  for(const s of[-1,1]){tube([P(s*.07,1.21,.23),P(s*.15,1.19,.25),P(s*.225,1.12,.13),P(s*.25,1.02,-.05),P(s*.2,.95,-.22)],.016,'glove');tube([P(s*.07,1.12,.23),P(s*.13,1.05,.25),P(s*.215,1.0,.12),P(s*.24,.95,-.05),P(s*.16,.93,-.22)],.016,'glove')}
+  /* nyakrész: a sisak szövetgallérja */
+  lathe([[.1,0],[.162,0],[.172,.02],[.164,.05],[.1,.055]],'suit',T(x,y+1.485,z));torus(P(0,1.492,0),V(0,1,0),.163,.012,'suit');
+  /* holdséta-sisak: fehér héj, aranybevonatú napellenző, oldalsó lapok; arc nem látszik */
+  const hc=P(0,1.668,-.005),H=(a,b,c)=>hc.clone().add(V(a,b,c));ball(hc.x,hc.y,hc.z,.17,'helmet',1,1,1,48);ball(hc.x,hc.y-.006,hc.z+.042,.16,'visor',1.03,.95,1,48);
+  {const L=[];for(let i=0;i<=40;i++){const q=i/40*6.28319;L.push(H(.155*Math.sign(Math.cos(q))*Math.pow(Math.abs(Math.cos(q)),.8),-.004+.147*Math.sign(Math.sin(q))*Math.pow(Math.abs(Math.sin(q)),.8),.066-.012*Math.abs(Math.cos(q))))}tube(L,.01,'helmet')}
+  for(const s of[-1,1]){const A=T(hc.x+s*.166,hc.y+.005,hc.z+.012,0,0,-s*1.571);lathe([[0,0],[.046,0],[.042,.012],[0,.014]],'helmet',A,28);lathe([[0,.012],[.013,.012],[.013,.02],[0,.02]],'metal',A.clone(),14)}
+  torus(H(0,-.13,0),V(0,1,0),.13,.016,'suit')};
+grp('man1',V(.47,4.6,.98));man(.45,.93);grp('man2',V(-.47,4.6,.98));man(-.45,.93);
+
+G.man1.man=G.man2.man=true;
+/* ---------- összevonás ---------- */
+const ship=new THREE.Group(),lmF=new THREE.Group();ship.add(lmF);S.add(ship);
+const clipMats=[];for(const k in M)clipMats.push(M[k].clip);
+for(const k in G){const g=G[k];for(const m in g.b){const L=g.b[m],n=L.reduce((s,e)=>s+e[0].length,0),p=new Float32Array(n),N=new Float32Array(n),u=new Float32Array(n/3*2);let o=0;
+    for(const e of L){p.set(e[0],o);N.set(e[1],o);u.set(e[2],o/3*2);o+=e[0].length}
+    const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.BufferAttribute(p,3));q.setAttribute('normal',new THREE.BufferAttribute(N,3));q.setAttribute('uv',new THREE.BufferAttribute(u,2));
+    const me=new THREE.Mesh(q,M[m][g.anchor?'whole':'clip']);me.castShadow=!M[m].clip.transparent;me.receiveShadow=true;if(!me.castShadow)me.renderOrder=2;g.root.add(me)}
+  g.b=null;ship.add(g.root)}
+
+/* ---------- feliratos lapok ---------- */
+const flatMats=[];
+const decal=(w,h,c,mx,clip,o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({map:tex(c,true),roughness:.7},o));if(clip)flatMats.push(m);const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);q.applyMatrix4(mx);q.receiveShadow=true;lmF.add(q);return q};
+const flagCv=cv(570,300,(g,w,h)=>{for(let i=0;i<13;i++){g.fillStyle=i%2?'#f2efe8':'#b3202f';g.fillRect(0,i*h/13,w,h/13+1)}g.fillStyle='#22305f';g.fillRect(0,0,w*.4,h*7/13);g.fillStyle='#fff';
+  for(let r=0;r<9;r++)for(let c=0;c<(r%2?5:6);c++){const x=(c*2+1+r%2)*w*.4/12,y=(r+1)*h*7/130;g.beginPath();for(let k=0;k<10;k++){const a=k*.6283-1.571,q=k%2?2.6:6.5;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}});
+/* zászló és felirat a műszaki egységen: orral fölfelé olvasható */
+{const g=smSkin.col.getContext('2d'),p=smSkin.phy.getContext('2d'),w=3072,x=w*.5+300;for(const q of[x,x-w/2]){g.save();g.translate(q,625);g.rotate(Math.PI);g.drawImage(flagCv,-75,-112,150,79);g.fillStyle='#b3262b';g.font='700 46px Arial';g.textAlign='center';g.fillText('UNITED',0,20);g.fillText('STATES',0,66);g.restore();p.save();p.translate(q,625);p.rotate(Math.PI);p.fillStyle='rgb(0,225,0)';p.fillRect(-75,-112,150,79);p.font='700 46px Arial';p.textAlign='center';p.fillText('UNITED',0,20);p.fillText('STATES',0,66);p.restore()}for(const k of['whole','clip']){M.sm[k].map.needsUpdate=true;M.sm[k].roughnessMap.needsUpdate=true}}
+const dg=T(1.4,2.36,1.4,0,Math.PI/4).multiply(T(0,0,.008));
+decal(.5,.27,flagCv,dg.clone().multiply(T(0,.24,0)),true);
+decal(1.1,.16,cv(880,128,(g,w,h)=>{g.fillStyle='#17171a';g.fillRect(0,0,w,h);g.fillStyle='#eee';g.font='600 104px Jost,Futura,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('UNITED STATES',w/2,h/2+6,w-20)}),dg.clone().multiply(T(0,-.04,0)),true);
+const plaque=decal(.23,.195,cv(460,390,(g,w,h)=>{g.fillStyle='#c3c2bd';g.fillRect(0,0,w,h);g.fillStyle='#222';g.strokeStyle='#222';g.lineWidth=2;for(const x of[130,330]){g.beginPath();g.arc(x,80,58,0,7);g.stroke();for(const e of[20,42]){g.beginPath();g.ellipse(x,80,e,58,0,0,7);g.stroke()}g.beginPath();g.moveTo(x-58,80);g.lineTo(x+58,80);g.stroke()}
+  g.font='500 21px Jost,Futura,Arial';g.textAlign='center';['HERE MEN FROM THE PLANET EARTH','FIRST SET FOOT UPON THE MOON','JULY 1969, A. D.','WE CAME IN PEACE FOR ALL MANKIND'].forEach((s,i)=>g.fillText(s,w/2,180+i*34,w-20));g.fillRect(60,345,90,2);g.fillRect(185,345,90,2);g.fillRect(310,345,90,2)}),T(0,2.07,3.13+.17,-.55),false,{metalness:.5,roughness:.4});
+for(const [k,x,n]of[['man1',.45,'ARMSTRONG'],['man2',-.45,'ALDRIN']]){const A=(q,g)=>G[g].root.add(q);
+  A(decal(.098,.056,flagCv,T(x+.372,5.045,.94,0,Math.PI/2).multiply(T(0,0,0,-.31)),false,{roughness:.9}),k);
+  A(decal(.1,.022,cv(400,88,g=>{g.fillStyle='#e4e0d4';g.fillRect(0,0,400,88);g.fillStyle='#1d2c55';g.font='600 62px Jost,Futura,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(n,200,48,380)}),T(x-.02,5.065,1.2085),false,{roughness:.9}),k)}
+/* műszerfalak */
+const gauges=(w,h,f)=>cv(w,h,g=>{g.fillStyle='#696b75';g.fillRect(0,0,w,h);for(let i=0;i<w*h/45;i++){g.fillStyle=rnd()>.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)';g.fillRect(rnd()*w,rnd()*h,2+rnd()*3,2)}for(const x of[18,w-18])for(const y of[18,h-18]){g.fillStyle='#2b2f2c';g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle='#a9afa9';g.beginPath();g.arc(x-1,y-1,5,0,7);g.fill()}g.strokeStyle='#4c524d';g.lineWidth=3;g.strokeRect(5,5,w-10,h-10);f(g,w,h)});
+const sw=(g,x,y)=>{g.fillStyle='#ddd';g.fillRect(x-9,y-20,18,3);g.fillStyle='#333';g.beginPath();g.arc(x,y,8,0,7);g.fill();g.fillStyle='#e6e6e2';g.fillRect(x-3,y-12,6,13)};
+const dial=(g,x,y,r)=>{g.fillStyle='#151515';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle='#eee';g.lineWidth=2;for(let a=0;a<12;a++){const q=a*.5236;g.beginPath();g.moveTo(x+r*.75*Math.cos(q),y+r*.75*Math.sin(q));g.lineTo(x+r*.92*Math.cos(q),y+r*.92*Math.sin(q));g.stroke()}const q=rnd()*6;g.strokeStyle='#ffdb6b';g.beginPath();g.moveTo(x,y);g.lineTo(x+r*.7*Math.cos(q),y+r*.7*Math.sin(q));g.stroke()};
+const tape=(g,x,y,w,h)=>{g.fillStyle='#111';g.fillRect(x,y,w,h);g.fillStyle='#eee';for(let i=1;i<12;i++)g.fillRect(x+4,y+i*h/12,i%3?w*.3:w*.6,2)};
+const ballInd=(g,x,y,r)=>{g.fillStyle='#111';g.fillRect(x-r-12,y-r-12,r*2+24,r*2+24);g.fillStyle='#d8d8d4';g.beginPath();g.arc(x,y,r,3.1416,0);g.fill();g.fillStyle='#222';g.beginPath();g.arc(x,y,r,0,3.1416);g.fill();g.strokeStyle='#888';g.lineWidth=1;for(let i=-2;i<3;i++){g.beginPath();g.ellipse(x,y,Math.abs(i)*r/3+.1,r,0,0,7);g.stroke()}g.fillStyle='#e8452c';g.fillRect(x-r*.5,y-2,r,4)};
+const warn=(g,x,y,n,m)=>{for(let i=0;i<n;i++)for(let j=0;j<m;j++){g.fillStyle=rnd()>.9?'#ffcf5a':'#3a3c36';g.fillRect(x+i*44,y+j*20,40,16)}};
+/* a fénykép szerint rajzolt lapok; mértékegység: a fotó képpontja, k-szoros felbontásban */
+const pho=(w,h,k,f)=>cv(w*k,h*k,g=>{g.fillStyle='#696b75';g.fillRect(0,0,w*k,h*k);for(let i=0;i<w*h/3;i++){g.fillStyle=rnd()>.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';g.fillRect(rnd()*w*k,rnd()*h*k,3+rnd()*4,2)}g.scale(k,k);g.strokeStyle='#4e515b';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);g.textAlign='center';f(g)});
+const ln=(g,c,w,...p)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke()};
+const tx=(g,t,x,y,z=5.5)=>{g.fillStyle='#eef0f2';g.font='700 '+z+'px Arial';g.fillText(t,x,y)};
+const tg=(g,l)=>{for(const [x,y]of l){g.fillStyle='#55585f';g.beginPath();g.arc(x,y,5.5,0,7);g.fill();g.fillStyle='#c9cbcd';g.beginPath();g.arc(x,y,3.6,0,7);g.fill();g.fillStyle='rgba(238,240,242,.9)';g.fillRect(x-8,y-13,16,2);g.fillRect(x-6,y+11,12,2)}};
+const kn=(g,l)=>{for(const [x,y]of l){for(let i=0;i<9;i++){const q=-2.6+i*.65;ln(g,'#e8eaec',1,[x+17*Math.sin(q),y-17*Math.cos(q)],[x+22*Math.sin(q),y-22*Math.cos(q)])}g.fillStyle='#4f525c';g.beginPath();g.arc(x,y,14,0,7);g.fill()}};
+const tp=(g,x,y,w,h,two)=>{g.fillStyle='#54565e';g.fillRect(x-3,y-3,w+6,h+6);g.fillStyle='#0d0e10';g.fillRect(x,y,w,h);for(const o of two?[.08,.56]:[.15]){const W=two?w*.36:w*.7;g.fillStyle='#e9eae6';g.fillRect(x+w*o,y+4,W*.42,h-8);g.fillStyle='#111';for(let i=1;i<h/6;i++)g.fillRect(x+w*o,y+4+i*6,W*(i%3?.2:.42),1.2);g.fillStyle='#e9eae6';for(let i=1;i<h/12;i++)g.fillRect(x+w*o+W*.55,y+i*12,W*.3,2)}g.fillStyle='#3fae5a';if(two)g.fillRect(x+w*.47,y+h*.35,2.5,h*.35)};
+const fdai=(g,x,y,r)=>{g.fillStyle='#0c0d0f';g.beginPath();for(let i=0;i<8;i++){const q=i*.7854+.3927;g.lineTo(x+r*1.02*Math.cos(q),y+r*1.02*Math.sin(q))}g.fill();const q=r*.62;g.save();g.beginPath();g.arc(x,y,q,0,7);g.clip();g.fillStyle='#e6e5df';g.fillRect(x-q,y-q,2*q,q);g.fillStyle='#17181b';g.fillRect(x-q,y,2*q,q);
+  for(let i=-3;i<4;i++){g.strokeStyle='#8b8c8e';g.lineWidth=.8;g.beginPath();g.ellipse(x,y,Math.abs(i)*q/3.4+.1,q,0,0,7);g.stroke();g.beginPath();g.ellipse(x,y,q,Math.abs(i)*q/3.4+.1,0,0,7);g.stroke()}g.restore();ln(g,'#e9a53a',1.6,[x-q*.75,y+2],[x-4,y+2],[x,y+7],[x+4,y+2],[x+q*.75,y+2]);
+  for(let i=0;i<36;i++){const a=i*.1745;ln(g,'#dcdedf',.8,[x+q*1.06*Math.cos(a),y+q*1.06*Math.sin(a)],[x+q*(i%3?1.12:1.18)*Math.cos(a),y+q*(i%3?1.12:1.18)*Math.sin(a)])}g.fillStyle='#e9eae6';g.fillRect(x-18,y-r*.88,36,5);g.fillRect(x-18,y+r*.8,36,5);g.fillRect(x+r*.8,y-18,5,36)};
+const xptr=(g,x,y,w,h)=>{g.fillStyle='#17181b';g.fillRect(x,y,w,h);g.fillStyle='#eceade';g.fillRect(x+7,y+7,w-14,h-14);for(const q of[.3,.5,.7]){ln(g,'#222',q===.5?2:.7,[x+w*q,y+7],[x+w*q,y+h-7]);ln(g,'#222',q===.5?2:.7,[x+7,y+h*q],[x+w-7,y+h*q])}};
+const lamps=(g,x,y,n,m,w)=>{for(let i=0;i<n;i++)for(let j=0;j<m;j++){g.fillStyle=(i*5+j*3)%13?'#a2a4a6':'#e9c25a';g.fillRect(x+i*w,y+j*10,w-2,8);g.fillStyle='#55575c';g.fillRect(x+i*w+4,y+j*10+3,w-12,1.6)}};
+const haz=(g,x,y,w,h,e)=>{g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#e5ab1d';g.fillRect(x,y,w,h);g.fillStyle='#17171a';for(let i=-h;i<w+h;i+=9){g.beginPath();g.moveTo(x+i,y+h);g.lineTo(x+i+4.5,y+h);g.lineTo(x+i+4.5+h,y);g.lineTo(x+i+h,y);g.fill()}g.restore();g.fillStyle='#696b75';g.fillRect(x+e,y+e,w-2*e,h-2*e)};
+const tag=(g,t,x,y)=>{g.fillStyle='#101114';g.fillRect(x-7,y-8,14,16);tx(g,t,x,y+5,13)};
+const pMain=pho(650,500,3,g=>{g.fillStyle='#15161a';g.fillRect(318,0,9,500);tag(g,'1',299,22);tag(g,'2',334,22);
+  lamps(g,104,18,2,5,46);lamps(g,475,18,2,5,46);lamps(g,520,18,1,5,0);
+  for(const [x,y,w,h]of[[14,92,92,42],[108,92,92,22],[108,140,92,22]]){g.fillStyle='#686b76';g.fillRect(x,y,w,h);g.fillStyle='#9a9a90';g.fillRect(x+6,y+h/2-7,w-12,14);g.fillStyle='#4c4d4c';g.font='700 11px Arial';g.fillText(h>30?'102 45 40':'00 00',x+w/2,y+h/2+4)}tx(g,'MISSION TIMER',60,88);tx(g,'EVENT TIMER',154,88);tx(g,'MAIN PROPULSION',258,68,6);
+  xptr(g,8,170,72,74);xptr(g,563,164,72,76);tp(g,175,166,40,60,1);tp(g,220,166,40,60,1);tp(g,264,166,40,60,1);tx(g,'FUEL    OXID    HELIUM',240,160);
+  tp(g,374,12,42,62,1);tp(g,358,86,42,54,1);tp(g,406,86,42,54,1);tp(g,476,88,38,54,1);tp(g,518,88,38,54,1);tp(g,582,90,18,56);tp(g,480,170,38,60,1);tp(g,523,170,38,60,1);tx(g,'REACTION CONTROL',395,8,6);tx(g,'ENVIRONMENTAL CONTROL',540,76,6);tx(g,'GLYCOL',517,164);
+  fdai(g,102,318,60);fdai(g,542,314,60);tp(g,180,252,52,102,1);tp(g,242,254,22,96);tx(g,'ALT    ALT RATE',208,246);tx(g,'T/W',253,248);
+  haz(g,217,354,100,56,6);for(const [x,t]of[[226,'ABORT'],[269,'ABORT STAGE']]){g.fillStyle='#26272c';g.fillRect(x,364,38,36);tx(g,t.split(' ')[0],x+19,382,8);if(t[5])tx(g,'STAGE',x+19,393,8)}
+  ln(g,'#eef0f2',1.3,[335,166],[475,166],[475,357],[335,357],[335,166]);g.setLineDash([5,4]);ln(g,'#eef0f2',1,[404,172],[404,354]);g.setLineDash([]);tx(g,'SYSTEM ISOLATION',405,162);tx(g,'THRUSTER PAIR',405,300,6);tx(g,'QUAD 1     QUAD 2     QUAD 3     QUAD 4',405,314,5);
+  ln(g,'#eef0f2',1.3,[46,490],[46,392],[140,392]);ln(g,'#eef0f2',1.3,[140,450],[46,450]);ln(g,'#eef0f2',1.3,[246,392],[310,392],[310,490]);ln(g,'#eef0f2',1.3,[475,380],[620,380],[620,490],[475,490],[475,380]);ln(g,'#eef0f2',1.3,[398,500],[398,425],[430,425],[430,500]);
+  tx(g,'ENGINE THRUST CONT',92,388,6);tx(g,'ASCENT He',172,378);tx(g,'DESCENT He',172,452);tx(g,'PRPLNT TEMP/PRESS',262,416);tx(g,'GLYCOL PUMP',505,388);tx(g,'SUIT FAN',505,442);tx(g,'O2/H2O QTY MON',588,420);tx(g,'TEMP/PRESS MON',360,416);tx(g,'RATE SCALE',449,414);tx(g,'RATE/ERR MON',22,288,4.5);tx(g,'ATTITUDE MON',22,326,4.5);
+  for(const x of[355,387,420,453])for(const y of[230,308,368]){g.fillStyle='#45474f';g.fillRect(x-6,y-5,12,9);g.fillStyle='#b9bbbd';g.fillRect(x-4,y-3,8,5)}for(const [x,y]of[[8,257],[612,252]]){g.fillStyle='#5b4a4c';g.fillRect(x,y,24,22);g.strokeStyle='#33343a';g.strokeRect(x,y,24,22)}
+  tg(g,KM.t);kn(g,KM.k)});
+const pStrip=pho(680,155,3,g=>{for(const [x,y]of[[46,32],[626,28]]){g.fillStyle='#2e3a86';g.beginPath();g.arc(x,y,10,0,7);g.fill();g.strokeStyle='#454855';g.stroke()}g.fillStyle='#121316';g.fillRect(104,24,44,44);dial(g,126,46,20);tp(g,367,20,32,58,1);tag(g,'3',352,38);
+  ln(g,'#eef0f2',1.3,[64,8],[64,60],[28,92],[28,145]);ln(g,'#eef0f2',1.3,[215,8],[215,145]);ln(g,'#eef0f2',1.3,[348,52],[348,145]);ln(g,'#eef0f2',1.3,[215,90],[520,90]);ln(g,'#eef0f2',1.3,[520,8],[520,145]);ln(g,'#eef0f2',1.3,[600,90],[600,8]);
+  tx(g,'RADAR',126,14,7);tx(g,'STAB / CONT',275,13,7);tx(g,'ATTITUDE CONTROL',280,52,6);tx(g,'ROLL           PITCH           YAW',280,61);tx(g,'MODE CONTROL',280,99);tx(g,'HTR CONT',383,13);tx(g,'EVENT TIMER',434,13);tx(g,'TEMP MONITOR',383,99);tx(g,'LIGHTING',560,13,7);tx(g,'EXTERIOR LTG',556,99);tx(g,'LAMP/TONE TEST',628,99);tx(g,'LUNAR CONTACT',44,15,4.5);tx(g,'LUNAR CONTACT',626,14,4.5);tx(g,'TEST MONITOR',58,99);tx(g,'SLEW RATE',118,80);
+  tg(g,KS.t);kn(g,KS.k)});
+const p5=pho(300,142,3,g=>{tx(g,'MISSION TIMER',222,32,6);tx(g,'LIGHTING',222,72,6);ln(g,'#eef0f2',1.2,[155,34],[155,120],[290,120],[290,34]);tg(g,K5.t);haz(g,20,20,70,100,8);g.fillStyle='#17181b';g.beginPath();g.arc(55,46,16,0,7);g.fill();g.fillStyle='#d9dadb';g.beginPath();g.arc(55,92,18,0,7);g.fill();g.fillStyle='#17181b';g.beginPath();g.arc(55,92,15,0,7);g.fill();tx(g,'START',55,95,8);tag(g,'5',280,20)});
+const p6=pho(300,142,3,g=>{haz(g,12,20,64,100,8);g.fillStyle='#e6e6e2';g.beginPath();g.arc(44,70,20,0,7);g.fill();g.fillStyle='#17181b';g.beginPath();g.arc(44,70,16,0,7);g.fill();tx(g,'STOP',44,73,9);g.fillStyle='#4a4c4c';g.fillRect(150,14,74,18);g.fillStyle='#7be08c';g.font='700 13px monospace';g.fillText('+00000',187,28);for(let i=0;i<5;i++)for(let j=0;j<3;j++){g.fillStyle='#17181b';g.fillRect(122+i*27,42+j*27,24,24);tx(g,'+789C-456H0123R'[i+j*5],134+i*27,59+j*27,13)}tag(g,'6',286,128)});
+const pHatch=cv(200,90,g=>{g.fillStyle='#17181b';g.fillRect(0,0,200,90);g.fillStyle='#d8c98a';g.font='700 21px Arial';g.textAlign='center';g.fillText('LATCH OPERATION',100,26);g.font='11px Arial';['TO OPEN: ROTATE HANDLE DOWN','TO LOCK: ROTATE HANDLE UP','VENT CABIN BEFORE OPENING'].forEach((t,i)=>g.fillText(t,100,46+i*15))});
+const pDsky=gauges(640,352,g=>{g.fillStyle='#5f626c';g.fillRect(200,20,240,312);g.fillStyle='#10150f';g.fillRect(326,34,100,140);g.fillStyle='#63f07a';g.font='700 24px monospace';g.fillText('68',392,64);g.fillText('06',336,92);g.fillText('43',392,92);g.fillText('+00067',334,118);g.fillText('+00000',334,142);g.fillText('+00000',334,166);warn(g,216,40,2,6);for(let i=0;i<7;i++)for(let j=0;j<3;j++){g.fillStyle='#1d1d1d';g.fillRect(208+i*33,196+j*42,28,34);g.fillStyle='#eee';g.font='15px Arial';g.fillText('V+789N-456C0123'.charAt(i+j*5)||'',217+i*33,219+j*42)}for(let i=0;i<3;i++){sw(g,50+i*50,90);sw(g,490+i*50,90);sw(g,50+i*50,250);sw(g,490+i*50,250)}});
+const pSmall=gauges(544,320,g=>{dial(g,90,110,48);for(let i=0;i<5;i++){sw(g,190+i*70,90);sw(g,190+i*70,230)}sw(g,90,240)});
+const y0b=j=>58+j*165;
+const pBreak=pho(1280,720,1,g=>{for(let j=0;j<4;j++){g.fillStyle='rgba(50,52,60,.55)';g.fillRect(0,186+j*165,1280,5);g.fillStyle='rgba(190,194,204,.35)';g.fillRect(0,191+j*165,1280,3);for(let i=0;i<20;i++){const x=32+i*64,y=110+j*165;if(!((i*7+j*3)%11))continue;g.fillStyle='#4a4c55';g.beginPath();g.arc(x,y,15,0,7);g.fill();g.fillStyle='#e4e6e8';g.fillRect(x-20,y-36,40,5);g.fillRect(x-13,y-27,26,4)}for(const [x,w]of[[40,330],[440,360],[860,380]]){ln(g,'#e4e6e8',2.5,[x,y0b(j)+12],[x,y0b(j)],[x+w,y0b(j)],[x+w,y0b(j)+12])}}});
+const E={emissive:0xffffff,emissiveIntensity:.16};
+const pn=(w,h,c,x,y,z,rx,d=.1,ry=0)=>{const q=decal(w,h,c,T(x,y,z,rx,ry).multiply(T(0,0,-d/2-.003,0,Math.PI)),true,E);q.material.emissiveMap=q.material.map};
+for(const [[w,h,x,y,z,rx,d=.1],c]of[[PM,pMain],[PS,pStrip],[P5,p5],[P6,p6]])pn(w,h,c,x,y,z,rx,d);pn(.4,.22,pDsky,0,4.58,1.52,.6);decal(.11,.05,pHatch,T(.2,4.36,1.743,0,Math.PI),true);
+for(const s of[-1,1]){const q=decal(.8,.5,pBreak,T(s*.952,4.72,.83,0,-s*1.5708),true,E);q.material.emissiveMap=q.material.map;
+  const u=decal(.8,.34,pBreak,T(s*.9,5.27,.83,0,0,s*.62).multiply(T(-s*.039,0,0,0,-s*1.5708)),true,E);u.material.emissiveMap=u.material.map}
+
+seed=860849627; /* a táj ne függjön a kabin véletlenszámaitól */
+/* ================= HOLDFELSZÍN ================= */
+const craters=[[6,-62,17,3.6]];for(let i=0;i<260;i++){const q=rnd()*6.28,d=7+Math.pow(rnd(),1.4)*150,s=.25+Math.pow(rnd(),5)*(2+d*.06);craters.push([d*Math.cos(q),d*Math.sin(q),s,s*.2])}
+const nz=noiseH(128,[[4,1],[9,.5],[21,.25]]),nAt=(x,z)=>{const u=((x/90)%1+1)%1*128,v=((z/90)%1+1)%1*128,i=u|0,j=v|0,f=u-i,e=v-j,q=(a,b)=>nz[(b%128)*128+a%128];return lerp(lerp(q(i,j),q(i+1,j),f),lerp(q(i,j+1),q(i+1,j+1),f),e)-.87};
+const gh=(x,z)=>{const d=Math.hypot(x,z);let y=nAt(x,z)*1.5*sm(5,30,d)+nAt(x*14,z*14)*.05;
+  for(const [cx,cz,r,h]of craters){const q=Math.hypot(x-cx,z-cz)/r;if(q<2)y+=q<1?h*(q*q*1.25-1):h*.25*(2-q)*(2-q)}
+  return y-d*d/9000*sm(40,200,d)};
+{const nr=230,na=300,p=[],u=[],id=[],c=[];for(let i=0;i<=nr;i++){const k=i/nr,d=14*k+ 26*Math.pow(k,3)+560*Math.pow(k,9);for(let j=0;j<=na;j++){const q=j/na*6.283185,x=d*Math.cos(q),z=d*Math.sin(q);p.push(x,gh(x,z),z);u.push(x/2.6,z/2.6);const t=.4+nAt(x*3+40,z*3)*.13+sm(5,0,d)*.04;c.push(t,t,t)}}
+ for(let i=0;i<nr;i++)for(let j=0;j<na;j++){const A=i*(na+1)+j,B=A+na+1;id.push(A,A+1,B,A+1,B+1,B)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(id);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:dustC,normalMap:dustN,normalScale:new THREE.Vector2(.9,.9),vertexColors:true,roughness:1,envMapIntensity:0}));m.receiveShadow=true;S.add(m)}
+const rockM=new THREE.MeshStandardMaterial({color:0x5f5c57,roughness:1,envMapIntensity:0,flatShading:true});
+{const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position,h=new Map();for(let i=0;i<p.count;i++){const k=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(2)).join();if(!h.has(k))h.set(k,.75+rnd()*.4);const s=h.get(k);p.setXYZ(i,p.getX(i)*s,p.getY(i)*s*.7,p.getZ(i)*s)}g.computeVertexNormals();
+ const n=900,I=new THREE.InstancedMesh(g,rockM,n),o=new THREE.Object3D();for(let i=0;i<n;i++){let x,z;do{const q=rnd()*6.28,d=2.5+Math.pow(rnd(),1.7)*90;x=d*Math.cos(q);z=d*Math.sin(q)}while([[0,4.25],[0,-4.25],[4.25,0],[-4.25,0]].some(e=>Math.hypot(x-e[0],z-e[1])<.75));const s=.012+Math.pow(rnd(),9)*(d=>.1+Math.min(.3,d*.02))(Math.hypot(x,z));o.position.set(x,gh(x,z)+s*.15,z);o.rotation.set(rnd(),rnd()*6,rnd());o.scale.setScalar(s);o.updateMatrix();I.setMatrixAt(i,o.matrix)}
+ I.castShadow=I.receiveShadow=true;S.add(I)}
+/* lábnyomok */
+{const t=tex(cv(64,160,g=>{g.fillStyle='rgba(20,18,16,.75)';g.beginPath();g.ellipse(32,50,25,46,0,0,7);g.fill();g.beginPath();g.ellipse(32,122,20,32,0,0,7);g.fill();g.fillStyle='rgba(190,184,174,.55)';for(let i=0;i<11;i++)g.fillRect(13,12+i*13.5,38,5)}),true);
+ const m=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:1,envMapIntensity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),pl=new THREE.PlaneGeometry(.15,.34);pl.rotateX(-Math.PI/2);
+ const L=[];const path=(pts,w)=>{const c=new THREE.CatmullRomCurve3(pts.map(q=>V(q[0],0,q[1]))),n=Math.floor(c.getLength()/.52);for(let i=0;i<n;i++){const q=c.getPointAt(i/n),d=c.getTangentAt(i/n),s=i%2?.13:-.13;L.push([q.x+d.z*s+(rnd()-.5)*w,q.z-d.x*s+(rnd()-.5)*w,Math.atan2(d.x,d.z)+(rnd()-.5)*.3])}};
+ path([[.1,5.1],[-1.2,6.4],[-2.6,7],[-3.3,7.6]],.12);path([[-3.2,8],[-6,10],[-9.2,13.4]],.15);path([[-.3,5.4],[-1.6,4.2],[-2.2,2.9]],.2);path([[.4,5.3],[3.5,5.2],[6.5,3.2],[6,0],[4.2,-3]],.15);path([[3.5,-3.4],[9,-3.6],[18,-3],[23.5,-3.8]],.15);path([[-2,3.2],[-.6,5.8],[1,6.4],[2,5.6]],.2);path([[-9,13],[-5,8.2],[-1.5,5.6]],.2);
+ for(let i=0;i<70;i++){const q=rnd()*6.28,d=rnd()*1.5;L.push([-.4+d*Math.cos(q)*1.5,5.8+d*Math.sin(q)*.8,rnd()*6.28])}
+ const I=new THREE.InstancedMesh(pl,m,L.length),o=new THREE.Object3D();L.forEach(([x,z,r],i)=>{const e=.15;o.position.set(x,gh(x,z)+.012,z);o.rotation.set(Math.atan2(gh(x,z-e)-gh(x,z+e),2*e)*.7,r,0);o.updateMatrix();I.setMatrixAt(i,o.matrix)});I.receiveShadow=true;S.add(I)}
+/* zászló, tévékamera, műszerek: a G-gyűjtő után, külön hálóként */
+const ext=(g,m,mx)=>{const q=new THREE.Mesh(g,M[m].whole);q.applyMatrix4(mx);q.castShadow=q.receiveShadow=true;S.add(q);return q};
+const cyl=(a,b,r,m)=>{const d=b.clone().sub(a),l=d.length();ext(new THREE.CylinderGeometry(r,r,l,10),m,new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()),V(1,1,1)))};
+const FX=-4,FZ=8.2;{const y=gh(FX,FZ);cyl(V(FX,y-.1,FZ),V(FX,y+2.2,FZ),.014,'metal');const A=T(FX,y+2.18,FZ,0,-.25);
+ cyl(V(0,0,0).applyMatrix4(A),V(1.5,0,0).applyMatrix4(A),.01,'metal');const g=new THREE.PlaneGeometry(1.5,.9,40,16),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)+.75,v=.45-p.getY(i);p.setXYZ(i,x*(1-.03*v),p.getY(i)-.45,Math.sin(x*9+v*2)*.035*(.35+v)+Math.sin(x*21)*.01)}g.computeVertexNormals();
+ const q=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:tex(flagCv,true),side:THREE.DoubleSide,roughness:.8}));q.applyMatrix4(A);q.castShadow=true;S.add(q)}
+const TX=-9.6,TZ=14;{const y=gh(TX,TZ);for(let i=0;i<3;i++){const q=i*2.094;cyl(V(TX,y+1.35,TZ),V(TX+.45*Math.cos(q),y,TZ+.45*Math.sin(q)),.012,'metal')}ext(new THREE.BoxGeometry(.16,.1,.3),'white',T(TX,y+1.42,TZ,0,.6));cyl(V(TX,y+1.42,TZ),V(TX+.18,y+1.42,TZ-.28),.03,'dark');
+ const c=[];for(let i=0;i<=14;i++){const k=i/14,x=lerp(TX,-1.9,k)+Math.sin(k*9)*.5*(1-k),z=lerp(TZ,2.2,k)+Math.sin(k*6)*.5*(1-k);c.push(V(x,gh(x,z)+.015,z))}c.push(V(-1.9,1.5,1.9));ext(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c),120,.008,5),'white',T(0,0,0))}
+const LX=19,LZ=-3.4,PX=24.5,PZ=-5;{let y=gh(LX,LZ);ext(new THREE.BoxGeometry(.48,.1,.48),'metal',T(LX,y+.28,LZ,-.45));ext(new THREE.BoxGeometry(.66,.04,.5),'white',T(LX,y+.05,LZ));
+ y=gh(PX,PZ);ext(new THREE.CylinderGeometry(.26,.26,.3,20),'gold',T(PX,y+.16,PZ));for(const s of[-1,1])ext(new THREE.BoxGeometry(.55,.02,1.1),'boxb',T(PX+s*.5,y+.42,PZ,0,0,s*.45))}
+/* Föld az égen */
+let earthM;
+{const t=tex(cv(256,256,g=>{g.save();g.beginPath();g.arc(128,128,120,0,7);g.clip();g.fillStyle='#2c62ab';g.fillRect(0,0,256,256);g.fillStyle='#8d7a52';for(const e of[[100,90,38,22],[150,150,26,40],[70,160,20,14]]){g.beginPath();g.ellipse(...e,.5,0,7);g.fill()}g.strokeStyle='rgba(255,255,255,.75)';for(let i=0;i<34;i++){g.lineWidth=2+rnd()*8;g.beginPath();g.arc(rnd()*256,rnd()*256,20+rnd()*60,rnd()*6,rnd()*6);g.stroke()}
+  const q=g.createLinearGradient(40,60,210,200);q.addColorStop(.35,'#0000');q.addColorStop(.62,'#000');g.fillStyle=q;g.fillRect(0,0,256,256);g.restore()}),true);
+ earthM=new THREE.SpriteMaterial({map:t,toneMapped:false});const s=new THREE.Sprite(earthM);s.position.set(-120,620,390);s.scale.setScalar(28);S.add(s)}
+
+/* a felszín minden tárgya egy csoportban, hogy a keringés nézetben eltűnhessen */
+const site=new THREE.Group();for(const o of S.children.slice())if(o!==ship)site.add(o);S.add(site);
+/* ================= HOLD KÖRÜLI PÁLYA: a háttér a kamerával együtt mozog, ezért végtelen távolinak látszik ================= */
+const sky=new THREE.Group();sky.visible=false;S.add(sky);let moon=null;
+const buildSky=()=>{const n=1024,H=noiseH(n,[[5,5],[13,3],[37,1.6],[110,.8],[300,.35]]),B=new Float32Array(n*n);
+  for(let i=0;i<2600;i++){const a=Math.min(95,2.2*Math.pow(rnd()+.0008,-.62)),x=rnd()*n,y=rnd()*n,old=rnd(),dp=a*(.1+.17*old),L=Math.ceil(a*2.2),fresh=old>.94;
+    for(let v=-L;v<=L;v++)for(let u=-L;u<=L;u++){const q=Math.hypot(u,v)/a;if(q>2.2)continue;const j=((Math.floor(y+v)%n+n)%n)*n+(Math.floor(x+u)%n+n)%n;H[j]+=q<1?dp*(Math.pow(q,2.6)*1.35-1):dp*.35*Math.exp(-(q-1)*3.2);if(fresh)B[j]+=.16*Math.exp(-q*1.3);else if(q<1)B[j]-=.02}}
+  const map=wrap(tex(cv(n,n,g=>{const d=g.createImageData(n,n);for(let i=0;i<n*n;i++){const v=118+(H[i]-5)*1.5,k=Math.min(235,Math.max(40,v*(1+B[i])));d.data.set([k,k*.985,k*.955,255],i*4)}g.putImageData(d,0,0)}),true)),nm=normalFrom(H,n,.42);
+  for(const t of[map,nm])t.repeat.set(44,22);
+  const ra=1263,g=new THREE.SphereGeometry(ra,384,192),c=new Float32Array(g.attributes.position.count*3),lo=noiseH(128,[[7,1],[17,.6],[40,.35]]);for(let i=0;i<c.length/3;i++){const u=g.attributes.uv.getX(i)*128,v=g.attributes.uv.getY(i)*64;c.fill(.44+.34*lo[(v|0)%128*128+(u|0)%128]/1.0,i*3,i*3+3)}
+  g.setAttribute('color',new THREE.BufferAttribute(c,3));g.rotateX(Math.PI/2);moon=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map,normalMap:nm,vertexColors:true,roughness:1,envMapIntensity:0}));moon.position.y=-ra-80;moon.rotation.z=.6;sky.add(moon);
+  const P=[],C=[];for(let i=0;i<2600;i++){const q=rnd()*6.28318,z=rnd()*2-1,t=Math.sqrt(1-z*z),b=.35+.65*Math.pow(rnd(),3);P.push(1440*t*Math.cos(q),1440*z,1440*t*Math.sin(q));const w=rnd();C.push(b*(w>.8?.8:1),b*.94,b*(w<.2?.78:1))}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));sky.add(new THREE.Points(sg,new THREE.PointsMaterial({size:3*R.getPixelRatio(),sizeAttenuation:false,vertexColors:true,toneMapped:false,map:tex(cv(16,16,g=>{const q=g.createRadialGradient(8,8,0,8,8,8);q.addColorStop(0,'#fff');q.addColorStop(.4,'#fff9');q.addColorStop(1,'#fff0');g.fillStyle=q;g.fillRect(0,0,16,16)})),transparent:true,depthWrite:false})));
+  const e=new THREE.Sprite(earthM);e.position.set(330,-205,-1000);e.scale.setScalar(44);sky.add(e)};
+
+/* ---------- fények ---------- */
+const sun=new THREE.DirectionalLight(0xfff6e8,2.5);sun.castShadow=true;sun.shadow.mapSize.setScalar(R.capabilities.maxTextureSize>=8192&&innerWidth>700?4096:2048);
+Object.assign(sun.shadow.camera,{left:-15,right:15,top:13,bottom:-13,near:5,far:130});sun.shadow.bias=-.0004;sun.shadow.normalBias=.015;S.add(sun,sun.target);
+const hemi=new THREE.HemisphereLight(0x0c0d10,0x9a9184,.75);S.add(hemi);
+const work=new THREE.DirectionalLight(0xffffff,0);S.add(work,work.target);
+/* belső világítás: árnyékot vető mennyezeti reflektor, hátsó lámpa, műszerfalfény, alsó derítés */
+const in1=new THREE.SpotLight(0xfff1de,0,5,1.25,.85,1);in1.position.set(0,5.66,.5);in1.target.position.set(0,3.9,.98);in1.castShadow=true;in1.shadow.mapSize.setScalar(1024);Object.assign(in1.shadow.camera,{near:.05,far:4});in1.shadow.bias=-.0015;in1.shadow.normalBias=.008;in1.shadow.radius=3;
+const in2=new THREE.PointLight(0xffeed8,0,2.6,1.3),in3=new THREE.PointLight(0xe6ebff,0,1.5,1.5),in4=new THREE.PointLight(0xb9cbe6,0,3.2,1);in2.position.set(-.05,5.55,-.55);in3.position.set(0,4.95,1.2);in4.position.set(0,4.75,.15);
+S.add(in1,in1.target,in2,in3,in4);
+
+/* ================= ÁLLAPOT ================= */
+const st={mode:'ext',axis:'side',flip:{side:1,front:1,plan:1},pos:{side:0,front:-.02,plan:5.0},lab:true,men:true,sun:false,lm:true,sel:null};
+const rng={side:[-2.3,2.3],front:[-1.9,2],plan:[1.8,6.3]};
+let dirty=3,shad=true,occT=0;
+const nrm={side:V(-1,0,0),front:V(0,0,-1),plan:V(0,-1,0)};
+const dist=p=>planes[0].distanceToPoint(p);
+/* keringéskor az egész űrhajó elfordul, és a középpontja az origóba kerül */
+const ORB={csm:1,cprobe:1,fprobe:1},orbQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(.12,.1,1.2,'ZXY'));
+const apply=()=>{const cut=st.mode==='cut',s=st.flip[st.axis],orb=st.mode==='orb';if(orb&&!moon)buildSky();
+  site.visible=!orb;sky.visible=orb;lmF.visible=!orb||st.lm;if(orb){ship.quaternion.copy(orbQ);ship.position.set(0,st.lm?-8.1:-11.9,.3).applyQuaternion(orbQ)}else{ship.quaternion.set(0,0,0,1);ship.position.set(0,0,0)}ship.updateMatrixWorld(true);
+  planes[0].normal.copy(nrm[st.axis]).multiplyScalar(s);planes[0].constant=st.pos[st.axis]*s;
+  for(const m of clipMats.concat(flatMats)){const was=!!(m.clippingPlanes&&m.clippingPlanes.length);if(was!==cut){m.clippingPlanes=cut?planes:[];m.clipShadows=false;m.needsUpdate=true}}
+  for(const k in G){const g=G[k];if(orb){g.root.visible=k==='csm'||(k==='cprobe'?!st.lm:st.lm&&k!=='mesa'&&!/^leg.p$/.test(k));continue}if(ORB[k]){g.root.visible=false;continue}if(!g.anchor){g.root.visible=true;continue}let v=!cut||dist(g.anchor)>-.32;if(k.startsWith('man'))v=(!cut||dist(g.anchor)>.2)&&st.men;if(k.startsWith('leg')&&st.axis==='plan'&&s>0)v=true;g.root.visible=v}
+  for(const [i,v]of[['orbbox',orb],['subO',orb],['subE',!orb],['tMen',!orb],['tSun',!orb]])$(i).hidden=!v;$('tLM').setAttribute('aria-pressed',st.lm);
+  plaque.visible=G.legF.root.visible;
+  if(orb)sun.position.set(6,32,38);else if(st.sun)sun.position.set(Math.sin(.19)*50*.98,50*Math.tan(.19),-Math.cos(.19)*50);else sun.position.set(33,24,36);
+  const cab=st.mode==='cab';work.intensity=cut?.55:0;const inn=cut||cab;for(const l of[in1,in2,in3,in4])l.visible=inn;in1.intensity=cut?1.7:1.5;in2.intensity=cut?.9:.75;in3.intensity=.5;in4.intensity=cut?.28:.26;
+  hemi.intensity=orb?1.1:st.sun?1.5:.75;R.toneMappingExposure=cab?1.15:1.05;
+  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===st.mode);
+  for(const b of $('axis').children)b.setAttribute('aria-pressed',b.dataset.a===st.axis);
+  $('cutbox').hidden=!cut;document.querySelector('header').hidden=cab;$('extbox').hidden=st.mode!=='ext';
+  const [l,h]=rng[st.axis];$('pos').value=(st.pos[st.axis]-l)/(h-l);
+  $('tLab').setAttribute('aria-pressed',st.lab);$('tMen').setAttribute('aria-pressed',st.men);$('tSun').setAttribute('aria-pressed',st.sun);
+  shad=true;dirty=3;occT=0};
+
+/* ---------- kamera ---------- */
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let fly=null;
+const fit=()=>Math.max(1,Math.min(2.1,1.28/cam.aspect));
+const views={ext:()=>[V(7.6,2.9,12.6),V(-.2,3.25,0)],ladder:()=>[V(2.1,2.1,7.9),V(0,2.5,2.6)],side:()=>[V(12.2*st.flip.side,4.9,2.1),V(0,3.75,.2)],front:()=>[V(1.6,4.9,12.2*st.flip.front),V(0,3.75,0)],plan:()=>st.flip.plan>0?[V(1.2,15,3.2),V(0,3.4,.3)]:[V(9,1,8),V(0,4,0)],orb:()=>st.lm?[V(2.5,5.6,21),V(.3,-.3,0)]:[V(2.2,4.4,15),V(-.4,-.2,0)],cab:()=>[V(.06,5.24,-.72),V(.055,5.195,-.62)]};
+let inOrb=false;
+const go=k=>{for(const l of LB)l.ok=false;const jump=(k==='orb')!==inOrb;inOrb=k==='orb';let [p,t]=views[k]();const cab=k==='cab';if(!cab)p=p.clone().sub(t).multiplyScalar(k==='ladder'?Math.min(fit(),1.3):fit()*(k==='orb'&&cam.aspect<1?1.22:1)).add(t);
+  ctl.minDistance=cab?.05:2.2;ctl.maxDistance=cab?.15:inOrb?70:60;ctl.rotateSpeed=cab?-.35:.7;ctl.enableZoom=!cab;ctl.panSpeed=cab?12:1;
+  const was=cam.near<.1;cam.near=cab?.03:.3;const f1=cab?72:38;
+  if(calm||cab||was||jump){cam.position.copy(p);ctl.target.copy(t);cam.fov=f1;cam.updateProjectionMatrix();ctl.update();fly=null}
+  else{const a=new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)),b=new THREE.Spherical().setFromVector3(p.clone().sub(t));while(b.theta-a.theta>Math.PI)b.theta-=2*Math.PI;while(b.theta-a.theta<-Math.PI)b.theta+=2*Math.PI;fly={a,b,t0:ctl.target.clone(),t1:t,s:performance.now()}}
+  dirty=3;occT=0};
+ctl.addEventListener('start',()=>{fly=null});ctl.addEventListener('change',()=>{dirty=Math.max(dirty,2);occT=performance.now()+180});
+
+/* ================= FELIRATOK ================= */
+/* [név, pont, hol látszik: e=külső c=metszet k=kabin, leírás] */
+const EN={
+"Parancsnoki egység":["Command module Columbia", "The crew’s cabin and the only part that returned to Earth. Michael Collins stayed here alone while Armstrong and Aldrin were on the surface."],
+"Műszaki egység":["Service module", "Engine, propellant, oxygen, fuel cells and radiators in a 3.9 metre wide cylinder. It was cast off shortly before re-entry."],
+"Főhajtómű (SPS)":["Main engine (SPS)", "With 91 kN of thrust it slowed the ship into lunar orbit and later sent it home. It had no backup."],
+"Helyzetbeállító fúvókák":["Attitude thrusters", "Four clusters of four small thrusters turned the ship and nudged it during docking."],
+"Nagy nyereségű antenna":["High-gain antenna", "Four dishes kept pointed at Earth. Behind the Moon, contact was lost on every orbit."],
+"Hőleadók":["Radiators", "White panels that shed waste heat into space."],
+"Beszállónyílás":["Crew hatch", "The side hatch with a round window. The crew boarded here on the launch pad."],
+"Dokkolószonda":["Docking probe", "Its tip slid into the cone on top of the lunar module. Three small latches caught first, then twelve strong ones locked the two ships together."],
+"Dokkolás":["Docking point", "Once the probe and cone were removed, the crew floated through this tunnel between the two ships."],
+"Eagle holdkomp":["Lunar module Eagle", "It undocked from Columbia on 20 July 1969 and landed about two and a half hours later."],
+"Zsilipajtó":["Forward hatch", "An inward-opening door, 81 × 81 centimetres. Armstrong and Aldrin crawled out through it backwards, on hands and knees."],
+"Létra":["Ladder", "It has nine rungs. The lowest one is well above the footpad because the legs were meant to compress on landing. Eagle touched down so gently that they barely did."],
+"Emléktábla":["Plaque", "“Here men from the planet Earth first set foot upon the Moon.” The stainless steel plate, fixed to the landing gear behind the ladder, is still there."],
+"Háromszögablak":["Triangular window", "Each astronaut had one, tilted downwards. There were no seats: standing brought them closer to the glass, so even a small window gave a good view of the ground."],
+"Randevúradar":["Rendezvous radar", "On the way back it measured the distance and direction of the command module Columbia."],
+"S-sávú antenna":["S-band antenna", "A steerable dish pointed at Earth. It carried voice, telemetry and the live pictures of the moonwalk."],
+"EVA-antenna":["EVA antenna", "It picked up the radio signals of the astronauts working outside, and the lunar module relayed them to Earth."],
+"Kormányfúvókák":["Attitude thrusters", "Sixteen small engines in four clusters turned and nudged the lunar module. Each gave about 445 newtons of thrust."],
+"Talptányér":["Footpad", "An aluminium honeycomb dish nearly one metre across. Its large area kept it from sinking more than a few centimetres into the dust."],
+"Érintkező szonda":["Contact probe", "A sensing rod about 1.7 metres long under three of the legs. When it touched the ground the “contact” light came on and the engine could be shut down. It bent over on landing. The ladder leg had none."],
+"Hőszigetelő fólia":["Insulation foil", "Many layers of gold-coloured coated plastic film. It is not gold: the amber tint comes from the metallized plastic."],
+"Műszerasztal (MESA)":["Equipment tray (MESA)", "A fold-down bay with tools and sample boxes. The camera looking out from here broadcast Armstrong’s first step."],
+"Zászló":["Flag", "A telescopic top rod holds it out, as there is no wind. Aldrin saw the engine exhaust knock it over at lift-off."],
+"Tévékamera":["TV camera", "Armstrong moved the camera used at the ladder onto a tripod, so that both the moonwalk and the lunar module were in view."],
+"Lézertükör":["Laser reflector", "It sends laser light straight back to Earth. It is still used to measure the distance between the Earth and the Moon."],
+"Szeizmométer":["Seismometer", "A solar-powered moonquake detector. It sent data for about three weeks."],
+"Felszálló fokozat":["Ascent stage", "The crew cabin and the engine for the trip home. Only this part left the Moon."],
+"Leszálló fokozat":["Descent stage", "It holds the landing engine, tanks and cargo bays. It served as the launch pad at lift-off and stayed on the Moon."],
+"Dokkolóalagút":["Docking tunnel", "A passage 81 centimetres wide into the command module. The cone received Columbia’s docking probe."],
+"Műszerfal":["Instrument panel", "Shared by both astronauts: attitude balls, altitude and speed tapes, propellant gauges and warning lights."],
+"DSKY kezelőegység":["DSKY", "The display and keyboard of the guidance computer. The 1202 program alarm appeared here during the landing."],
+"Távcső (AOT)":["Telescope (AOT)", "A periscope-like telescope. Sighting stars through it aligned the navigation platform."],
+"Aldrin helye":["Aldrin’s station", "The lunar module pilot stood on the right, held in place by cables and Velcro. During the landing he read out altitude and speed."],
+"Armstrong helye":["Armstrong’s station", "The commander stood on the left. On the final stretch he flew semi-manually past a boulder-strewn crater."],
+"Felszálló hajtómű burkolata":["Ascent engine cover", "The top of the engine reached into the cabin. During the rest period Armstrong sat and leaned back on it, while Aldrin lay on the floor."],
+"Felszálló hajtómű":["Ascent engine", "A simple, fixed 16 kN engine with no backup. Its propellants ignite on contact, so no spark was needed, only valves that opened."],
+"Életfenntartó rendszer":["Life support system", "It supplied oxygen, provided cooling and removed carbon dioxide with lithium hydroxide canisters. The cabin held pure oxygen at about a third of atmospheric pressure."],
+"Hátizsák (PLSS)":["Backpack (PLSS)", "The portable life support pack worn on the moonwalk. Both were thrown out before lift-off to save weight."],
+"Fedélzeti számítógép":["Guidance computer", "The Apollo Guidance Computer: about 32 kg, with 2,048 words of erasable and 36,864 words of woven read-only memory."],
+"Hátsó műszerrekesz":["Aft equipment bay", "An unpressurized space with radios, batteries, and helium and oxygen tanks."],
+"Üzemanyagtartály":["Fuel tank", "Aerozine 50. It is lighter than the oxidizer, so it sits further from the centreline to keep the centre of mass in the middle. This is why the lunar module is lopsided."],
+"Oxidálótartály":["Oxidizer tank", "Dinitrogen tetroxide. It ignites by itself on contact with the fuel."],
+"Leszálló oxidálótartály":["Descent oxidizer tank", "There are two of these, front and back, with two fuel tanks at the sides. Only a few per cent of the usable propellant was left at touchdown."],
+"Leszálló üzemanyagtartály":["Descent fuel tank", "Aerozine 50 in the two side bays. It was almost empty by the end of the landing."],
+"Leszálló hajtómű":["Descent engine", "A 45 kN engine that could swivel and throttle. Its adjustable thrust made hovering and a soft landing possible."],
+"Fúvóka":["Engine nozzle", "It came to rest barely half a metre above the ground. The exhaust swept the dust outwards but dug no crater."],
+"Kabinpadló":["Cabin floor", "The cabin is only 2.3 metres in diameter, with 4.5 cubic metres of living space for two people."]};
+const LB=[
+['Zsilipajtó',[0,4.15,1.92],'ek','81 × 81 centiméteres, befelé nyíló ajtó. Armstrong és Aldrin ezen bújt ki négykézláb, háttal előre.'],
+['Létra',[0,1.9,3.45],'e','Kilenc fokból áll. Az alsó fok jóval a talptányér fölött van, mert a lábaknak leszálláskor össze kellett volna nyomódniuk. Az Eagle olyan puhán ért le, hogy alig rövidültek.'],
+['Emléktábla',[0,2.08,3.33],'e','„Here men from the planet Earth first set foot upon the Moon.” A létra mögé, a futóműre erősített rozsdamentes acéllap ma is ott van.'],
+['Háromszögablak',[.6,5.1,1.5],'ek','Mindkét űrhajós előtt egy-egy lefelé döntött ablak van. Ülés nincs: állva közelebb kerültek az üveghez, így kis ablakból is jól látták a talajt.'],
+['Randevúradar',[0,6.35,1.55],'ec','Visszatéréskor a Columbia parancsnoki egység távolságát és irányát mérte.'],
+['S-sávú antenna',[-1.33,6.2,.68],'ec','A Föld felé fordítható parabolaantenna. Ezen ment a hang, a telemetria és a holdséta élő képe.'],
+['EVA-antenna',[-.5,6.8,.15],'ec','A kint dolgozó űrhajósok rádiójelét vette, ezt a holdkomp továbbította a Földre.'],
+['Kormányfúvókák',[1.75,4.95,1.62],'ec','Négy csoportban összesen 16 kis hajtómű forgatta és tolta a holdkompot. Mindegyik nagyjából 445 newton tolóerejű.'],
+['Talptányér',[4.25,.1,0],'e','Majdnem egy méter átmérőjű, méhsejtszerkezetű alumíniumtányér. Nagy felülete miatt csak néhány centiméterre süllyedt a porba.'],
+['Érintkező szonda',[4.95,.1,-.45],'e','Kb. 1,7 méteres érzékelőrúd három láb alatt. Amikor leért, kigyulladt a „contact” lámpa, és le lehetett állítani a hajtóművet. Leszálláskor elhajlott. A létrás lábról elhagyták.'],
+['Hőszigetelő fólia',[2.13,2.6,.3],'e','Sok rétegű, aranyszínűre bevont műanyag fólia. Nem arany: a borostyánszín a fémgőzölt műanyagtól ered.'],
+['Műszerasztal (MESA)',[-1.75,1.7,1.75],'e','Kihajtható rekesz szerszámokkal és mintadobozokkal. Az innen néző kamera közvetítette Armstrong első lépését.'],
+['Zászló',[FX+.7,gh(FX,FZ)+1.8,FZ],'e','Kihúzható felső rúd tartja, hiszen nincs szél. Aldrin azt látta, hogy felszálláskor a hajtómű sugara feldöntötte.'],
+['Tévékamera',[TX,gh(TX,TZ)+1.4,TZ],'e','Armstrong a lépcsőnél használt kamerát átvitte egy állványra, hogy a holdséta és a holdkomp is a képben legyen.'],
+['Lézertükör',[LX,gh(LX,LZ)+.3,LZ],'e','A földi lézerek fényét pontosan visszaveri. Ma is használják a Föld–Hold távolság mérésére.'],
+['Szeizmométer',[PX,gh(PX,PZ)+.4,PZ],'e','Napelemes holdrengésmérő. Nagyjából három hétig küldött adatokat.'],
+['Felszálló fokozat',[1.2,4.75,.8],'e','A személyzet kabinja és a hazaút hajtóműve. Csak ez a rész szállt fel a Holdról.'],
+['Leszálló fokozat',[2.13,2.1,-.3],'e','Hajtóművel, tartályokkal és rakterekkel. Felszálláskor indítóállásként szolgált, és a Holdon maradt.'],
+['Dokkolóalagút',[0,6.2,-.3],'c','81 centiméter széles átjáró a parancsnoki egységbe. A kúpos hüvely fogadta a Columbia dokkolószondáját.'],
+['Műszerfal',[0,5.1,1.44],'ck','A két űrhajós közösen használta: gömbhorizont, magasság- és sebességszalagok, üzemanyag-kijelzők, figyelmeztető lámpák.'],
+['DSKY kezelőegység',[0,4.58,1.46],'ck','A fedélzeti számítógép billentyűzete és kijelzője. Ezen jelent meg leszállás közben az 1202-es programriasztás.'],
+['Távcső (AOT)',[0,5.7,1.05],'ck','Periszkópszerű távcső. Csillagokra irányozva ezzel állították be a navigációs platformot.'],
+['Aldrin helye',[-.45,4.75,.95],'cmk','A holdkomp-pilóta jobb oldalon állt, kötelekkel és tépőzárral rögzítve. Leszálláskor ő olvasta fel a magasságot és a sebességet.'],
+['Armstrong helye',[.45,4.75,.95],'cmk','A parancsnok bal oldalon állt. Az utolsó szakaszon félig kézi vezérléssel repült át egy sziklás kráter fölött.'],
+['Felszálló hajtómű burkolata',[0,4.56,0],'ck','A hajtómű felső része benyúlt a kabinba. Az éjszakai pihenőnél Armstrong erre ült és dőlt hátra, Aldrin a padlón feküdt.'],
+['Felszálló hajtómű',[-.05,3.85,-.06],'c','16 kN-os, rögzített, egyszerű hajtómű tartalék nélkül. Az öngyulladó hajtóanyagnak nem kellett gyújtás, csak a szelepeknek kellett kinyílniuk.'],
+['Életfenntartó rendszer',[-.49,4.95,-.3],'ck','Oxigént adott, hűtött, és lítium-hidroxid patronokkal kötötte meg a szén-dioxidot. A kabinban tiszta oxigén volt, kb. harmad légköri nyomáson.'],
+['Hátizsák (PLSS)',[.45,5.05,.49],'cmk','A holdsétához viselt létfenntartó hátizsák. Felszállás előtt a hátizsákokat kidobták, hogy könnyebb legyen a komp.'],
+['Fedélzeti számítógép',[.12,5.25,-.76],'ck','Az Apollo Guidance Computer: kb. 32 kg, 2048 szó írható és 36 864 szó huzalozott memóriával.'],
+['Hátsó műszerrekesz',[-.1,4.6,-1.38],'c','Nyomás nélküli tér rádiókkal, akkumulátorokkal, hélium- és oxigéntartályokkal.'],
+['Üzemanyagtartály',[1.68,4.3,-.2],'c','Aerozin 50. Könnyebb az oxidálónál, ezért messzebb került a középvonaltól, hogy a súlypont középen maradjon. Ettől aszimmetrikus a holdkomp.'],
+['Oxidálótartály',[-1.47,4.3,-.2],'c','Dinitrogén-tetroxid. Az üzemanyaggal érintkezve magától begyullad.'],
+['Leszálló oxidálótartály',[-.15,2.5,1.5],'c','Két ilyen tartály van elöl és hátul, két üzemanyagos pedig oldalt. Landoláskor csak néhány százalék használható hajtóanyag maradt.'],
+['Leszálló üzemanyagtartály',[1.4,2.5,-.2],'c','Aerozin 50 a két oldalsó rekeszben. A leszállás végére szinte kiürült.'],
+['Leszálló hajtómű',[-.05,2.45,-.06],'c','45 kN-os, billenthető és fojtható hajtómű. A szabályozható tolóerő tette lehetővé a lebegést és a puha leszállást.'],
+['Fúvóka',[0,.9,.66],'e','Alig fél méterre állt meg a talaj fölött. A kifúvás sugárirányban elsöpörte a port, krátert viszont nem vájt.'],
+['Kabinpadló',[-.3,3.76,1.3],'c','A kabin mindössze 2,3 méter átmérőjű. A lakható tér 4,5 köbméter két embernek.'],
+['Parancsnoki egység',[1.2,7.9,.55],'o','A legénység kabinja, egyedül ez a rész tért vissza a Földre. Michael Collins itt maradt egyedül, amíg Armstrong és Aldrin a felszínen járt.'],
+['Műszaki egység',[.1,11.6,1.66],'o','Hajtómű, hajtóanyag, oxigén, tüzelőanyag-cellák és hőleadók egy 3,9 méter átmérőjű hengerben. Röviddel a légköri belépés előtt vált le.'],
+['Főhajtómű (SPS)',[.1,16.2,.83],'o','91 kN-os tolóereje fékezte Hold körüli pályára az űrhajót, és később ez indította haza. Tartaléka nem volt.'],
+['Helyzetbeállító fúvókák',[-.98,10.77,1.66],'o','Négy, egyenként négyfúvókás egység fordította az űrhajót, és dokkoláskor finoman mozgatta.'],
+['Nagy nyereségű antenna',[-2.75,14.1,1.35],'o','Négy tányér, amelyet a Föld felé fordítottak. A Hold mögött minden keringéskor megszakadt a kapcsolat.'],
+['Hőleadók',[.95,13.2,1.42],'o','Fehér panelek, amelyek a fölösleges hőt kisugározták az űrbe.'],
+['Beszállónyílás',[0,8.0,.98],'o','Oldalsó ajtó kerek ablakkal. Az indítóálláson ezen át szállt be a legénység.'],
+['Dokkolószonda',[0,5.84,-.2],'os','A hegye a holdkomp tetején lévő kúpba csúszott. Előbb három kis kallantyú fogta meg, majd tizenkét erős zár rögzítette egymáshoz a két űrhajót.'],
+['Dokkolás',[0,6.5,.2],'od','A szonda és a kúp kiszerelése után ezen az alagúton lebegtek át a két űrhajó között.'],
+['Eagle holdkomp',[.3,4.9,1.72],'od','1969. július 20-án vált le a Columbiáról, és nagyjából két és fél órával később leszállt.'],
+].map(([n,p,w,d])=>({hu:[n,d],en:EN[n],p:V(...p),w}));
+const box2=$('labels'),svg=$('lines');
+LB.forEach(l=>{l.t=document.createElement('button');l.t.className='txt';l.o=document.createElement('button');l.o.className='dot';
+  l.l=document.createElementNS('http://www.w3.org/2000/svg','line');svg.append(l.l);box2.append(l.o,l.t);l.t.onclick=l.o.onclick=()=>pick(st.sel===l?null:l)});
+const pick=l=>{st.sel=l;$('card').hidden=!l;if(l){$('card').children[1].textContent=l[lang][0];$('card').children[2].textContent=l[lang][1]}dirty=2};
+$('card').firstElementChild.onclick=()=>pick(null);
+onLang=()=>{for(const l of LB){const n=l[lang][0];l.t.textContent=n;l.o.title=n;l.o.setAttribute('aria-label',n)}pick(st.sel)};onLang();
+const ray=new THREE.Raycaster();let W0=1,H0=1;
+const occl=()=>{const inv=ship.matrixWorld.clone().invert();const P=[];for(const k in G)if(G[k].root.visible)P.push(...G[k].pick);const cut=st.mode==='cut',q=V(0,0,0);
+  for(const l of LB){l.ok=false;
+    const w=st.mode==='ext'?'e':cut?'c':st.mode==='orb'?'o':'k';if(!st.lab||!l.w.includes(w))continue;if(l.w.includes('d')&&!st.lm||l.w.includes('s')&&st.lm)continue;if(l.w.includes('m')&&!st.men)continue;
+    if(cut&&dist(l.p)<(l.w.includes('m')?.2:-.07))continue;
+    q.copy(l.p).applyMatrix4(ship.matrixWorld).project(cam);if(q.z>1||Math.abs(q.x)>.97||Math.abs(q.y)>.97)continue;
+    const o=cam.position.clone().applyMatrix4(inv),d=l.p.clone().sub(o),L=d.length();ray.set(o,d.normalize());ray.far=L-(st.mode==='cab'?.09:.16);ray.near=0;
+    l.ok=!P.some(m=>{if(l.w.includes('m')&&m.userData.g.man)return false;const h=[];m.raycast(ray,h);return h.some(x=>m.userData.g.anchor||!cut||dist(x.point)>0)})}
+  if(st.sel&&!st.sel.ok&&st.mode!==st.selMode)pick(null);st.selMode=st.mode};
+const place=()=>{const wide=W0>=620,A=[[],[]],q=V(0,0,0);
+  for(const l of LB){const on=l.ok;l.t.hidden=!on||!wide;l.o.hidden=!on;l.l.style.display=on&&wide?'':'none';if(!on)continue;
+    q.copy(l.p).applyMatrix4(ship.matrixWorld).project(cam);l.x=(q.x+1)/2*W0;l.y=(1-q.y)/2*H0;l.o.style.transform=`translate(${l.x}px,${l.y}px)`;const s=l===st.sel;l.t.classList.toggle('on',s);l.o.classList.toggle('on',s);if(wide)A[l.x<W0/2?0:1].push(l)}
+  if(!wide)return;
+  A.forEach((L,side)=>{L.sort((a,b)=>a.y-b.y);const top=side?20:96,bot=H0-44-(!side&&!$('card').hidden?$('card').offsetHeight+14:0),gap=Math.min(33,(bot-top)/Math.max(1,L.length-1));
+    let y=top;for(const l of L){l.ty=Math.max(y,Math.min(bot,l.y-14));y=l.ty+gap}y=bot;for(let i=L.length-1;i>=0;i--){L[i].ty=Math.min(L[i].ty,y);y=L[i].ty-gap}
+    for(const l of L){const w=l.t.offsetWidth,x=side?W0-16-w:16;l.t.style.transform=`translate(${x}px,${l.ty}px)`;const e=side?x:x+w;for(const [k,v]of[['x1',e],['y1',l.ty+14],['x2',l.x],['y2',l.y]])l.l.setAttribute(k,v)}})};
+
+/* ---------- kezelők ---------- */
+$('mode').onclick=e=>{const m=e.target.dataset.m;if(!m)return;st.mode=m;apply();go(m==='cut'?st.axis:m)};
+$('axis').onclick=e=>{const m=e.target.dataset.a;if(!m)return;st.axis=m;apply();go(m)};
+$('pos').oninput=e=>{const [l,h]=rng[st.axis];st.pos[st.axis]=l+(h-l)*e.target.value;apply();occT=performance.now()+150};
+$('flip').onclick=()=>{st.flip[st.axis]*=-1;apply();go(st.axis)};
+
+const reset=()=>go(st.mode==='cut'?st.axis:st.mode);
+/* f<1 közelít; a kabinban a látószög változik, kint a távolság */
+const zoom=f=>{if(st.mode==='cab'){cam.fov=Math.min(85,Math.max(25,cam.fov*f));cam.updateProjectionMatrix();dirty=3;occT=performance.now()+180;return}
+  const a=new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)),b=fly?fly.b.clone():a.clone(),t1=fly?fly.t1:ctl.target.clone();
+  b.radius=Math.min(ctl.maxDistance,Math.max(ctl.minDistance,b.radius*f));
+  if(calm){ctl.target.copy(t1);cam.position.setFromSpherical(b).add(t1);fly=null;occT=0}else fly={a,b,t0:ctl.target.clone(),t1,s:performance.now(),d:320};dirty=3};
+$('zIn').onclick=()=>zoom(.8);$('zOut').onclick=()=>zoom(1.25);$('zReset').onclick=reset;
+/* teljes képernyő */
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement,rootEl=document.documentElement,fsReq=rootEl.requestFullscreen||rootEl.webkitRequestFullscreen;
+const full=async()=>{try{if(fsEl())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await Promise.race([fsReq.call(rootEl),new Promise(r=>setTimeout(r,2500))]);if(!fsEl())throw 0}}catch(e){$('tFull').textContent=tr('Not allowed here','Itt nem engedélyezett');setTimeout(()=>{$('tFull').textContent=tr('Full screen','Teljes képernyő')},2500)}};
+$('tFull').hidden=!fsReq||!(document.fullscreenEnabled||document.webkitFullscreenEnabled);$('tFull').onclick=full;
+for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>$('tFull').setAttribute('aria-pressed',!!fsEl()));
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+const go1=i=>{if(!e.repeat)$(i).click()},on=q=>{if(!e.repeat)document.querySelector(q).click()};
+  const act={f:()=>{if(!e.repeat&&!$('tFull').hidden)full()},'+':()=>zoom(.8),'=':()=>zoom(.8),'-':()=>zoom(1.25),0:()=>!e.repeat&&reset(),
+    1:()=>on('[data-m=ext]'),2:()=>on('[data-m=cut]'),3:()=>on('[data-m=cab]'),o:()=>on('[data-m=orb]'),m:()=>{if(st.mode==='orb')go1('tLM')},
+    4:()=>axis('side'),5:()=>axis('front'),6:()=>axis('plan'),x:()=>{if(st.mode==='cut')go1('flip')},',':()=>slide(-.015),'.':()=>slide(.015),
+    l:()=>{if(st.mode!=='ext')on('[data-m=ext]');go1('ladder')},t:()=>go1('tLab'),p:()=>go1('tMen'),u:()=>go1('tSun'),i:()=>go1('tFacts'),g:()=>on('#lang [aria-pressed=false]'),
+    escape:()=>{if(!$('card').hidden)pick(null);else if(!$('facts').hidden)facts(false)}};
+  const axis=a=>{if(st.mode!=='cut')on('[data-m=cut]');on('[data-a='+a+']')},slide=d=>{if(st.mode!=='cut')return;const p=$('pos');p.value=+p.value+d;p.oninput({target:p})};
+  if(Object.hasOwn(act,k)){if(k!=='escape')e.preventDefault();act[k]()}});
+$('ladder').onclick=()=>go('ladder');$('tLM').onclick=()=>{st.lm=!st.lm;pick(null);apply();go('orb')};
+$('tLab').onclick=()=>{st.lab=!st.lab;if(!st.lab)pick(null);apply()};$('tMen').onclick=()=>{st.men=!st.men;apply()};$('tSun').onclick=()=>{st.sun=!st.sun;apply()};
+const facts=v=>{$('facts').hidden=!v;$('tFacts').setAttribute('aria-pressed',v)};$('tFacts').onclick=()=>facts($('facts').hidden);$('facts').firstElementChild.onclick=()=>facts(false);
+/* eltolás: jobb egérgomb (OrbitControls), WASD és nyilak; a nézet megy a gomb irányába, a modell ellenkezőleg. Shift + nyíl: forgatás */
+const held=new Set(),DIR={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1]},ax=V(0,0,0),mv=V(0,0,0);
+const pan=(x,y)=>{const k=2*(st.mode==='cab'?1.2:cam.position.distanceTo(ctl.target))*Math.tan(cam.fov*Math.PI/360)/H0;
+  mv.set(0,0,0).addScaledVector(ax.setFromMatrixColumn(cam.matrix,0),-x*k).addScaledVector(ax.setFromMatrixColumn(cam.matrix,1),-y*k);cam.position.add(mv);ctl.target.add(mv);dirty=3;occT=performance.now()+180};
+/* határok: kint a helyszínen, a kabinban a falakon belül marad a nézet */
+const LIM={out:[V(-12,.1,-8),V(26,8,16)],cab:[V(-.36,4.78,-.78),V(.36,5.5,.55)],orb:[V(-10,-6,-4),V(10,6,4)]};
+const bound=()=>{const c=st.mode==='cab',q=c?cam.position:ctl.target;mv.copy(q).clamp(...LIM[c?'cab':st.mode==='orb'?'orb':'out']).sub(q);if(mv.lengthSq()>1e-10){cam.position.add(mv);ctl.target.add(mv);dirty=3}};
+addEventListener('keydown',e=>{const d=DIR[e.code];if(!d||e.ctrlKey||e.metaKey||e.altKey||(e.target.tagName==="INPUT"&&e.code.startsWith('Arrow')))return;e.preventDefault();fly=null;
+  if(e.shiftKey&&e.code.startsWith('Arrow')){const s=new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target));s.theta+=d[0]*.12;s.phi=Math.min(1.75,Math.max(.1,s.phi-d[1]*.08));cam.position.setFromSpherical(s).add(ctl.target);dirty=3}else{if(!e.repeat)pan(-d[0]*14,-d[1]*14);held.add(e.code)}});
+addEventListener('keyup',e=>held.delete(e.code));addEventListener('blur',()=>held.clear());
+const size=()=>{const m=canvas.parentElement;W0=m.clientWidth;H0=m.clientHeight;R.setSize(W0,H0,false);cam.aspect=W0/H0;cam.updateProjectionMatrix();dirty=3;occT=0};
+const ro=new ResizeObserver(size);ro.observe(canvas.parentElement);
+
+let last=0;const draw=()=>{requestAnimationFrame(draw);const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+  if(held.size){let x=0,y=0;for(const k of held){x+=DIR[k][0];y+=DIR[k][1]}x=Math.sign(x);y=Math.sign(y);if(x||y)pan(-x*H0*.6*dt,-y*H0*.6*dt)}
+  if(fly){const k=sm(0,1,(now-fly.s)/(fly.d||1300)),s=new THREE.Spherical(lerp(fly.a.radius,fly.b.radius,k),lerp(fly.a.phi,fly.b.phi,k),lerp(fly.a.theta,fly.b.theta,k));ctl.target.lerpVectors(fly.t0,fly.t1,k);cam.position.setFromSpherical(s).add(ctl.target);dirty=3;occT=now+60;if(k>=1)fly=null}
+  ctl.update();if(!fly)bound();
+  if(st.mode==='orb'){sky.position.copy(cam.position);if(!calm){moon.rotation.z+=dt*.0022;dirty=Math.max(dirty,1)}}
+  else if(st.mode!=='cab'){const g=gh(cam.position.x,cam.position.z)+.35;if(cam.position.y<g){cam.position.y=g;cam.lookAt(ctl.target)}}
+  cam.updateMatrixWorld();
+  if(occT!==null&&now>occT){occl();occT=null;dirty=Math.max(dirty,1)}
+  if(!dirty)return;dirty--;
+  if(st.mode==='cut'){work.position.copy(cam.position);work.target.position.copy(ctl.target);work.target.updateMatrixWorld()}
+  if(shad){R.shadowMap.needsUpdate=true;shad=false}
+  R.render(S,cam);place()};
+size();apply();{const [p,t]=views.ext();cam.position.copy(p.sub(t).multiplyScalar(fit()).add(t));ctl.target.copy(t);go('ext');fly=null}
+$('wait').hidden=true;draw();
+};
+if(!window.THREE||!THREE.OrbitControls)$('wait').textContent=tr('The 3D viewer did not load. Please refresh the page.','A 3D-s megjelenítő nem töltődött be. Frissítsd az oldalt.');
+else setTimeout(()=>{try{start()}catch(e){console.error(e);$('wait').hidden=false;$('wait').textContent=tr('3D graphics could not start on this device (WebGL is required).','Ezen az eszközön nem indult el a 3D-s megjelenítés (WebGL szükséges hozzá).')}},60);
+}
+</script>
+</body>
+</html>

@@ -34,7 +34,7 @@ A menükben a D-paddal vagy a bal karral lehet választani, az A gomb jóváhagy
 | Brick Breaker | Bal kar: ütő · A / X / RT: labda indítása · B: főmenü · Y: grafikai mód |
 | Desert Strike 2026 | Bal kar: repülés · A / RT: géppuska · X / RB: Hydra rakéta · B / Y / LB: Hellfire · Start (menü gomb): szünet |
 | Dropzone | Bal kar: repülés · A / RT: lézer · B / LB: Smart Bomb · X / Y: álcázópajzs |
-| Emerald Mine 2026 | Bal kar: mozgás · A / RT + irány: ásás helyben · B / X: dinamit · View: pálya újrakezdése |
+| Emerald Mine 2026 | Bal kar: mozgás · A / RT + irány: ásás helyben · B / X: dinamit · Y: némítás · View: pálya újrakezdése |
 | Future Cop | Bal kar: mozgás · jobb kar: célzás · A / RT: lövés · X / LT / RB: rakéta · B / Y / LB: átalakulás |
 | Hunchback 2026 | Bal kar: mozgás, guggolás · A / B: ugrás, elengedés · View: zene ki/be |
 | Jetpac 2026 | Bal kar: mozgás · A / LT / fel: jetpack · X / B / RT: lézer · nincs szünet |
@@ -63,6 +63,7 @@ A 🎮 jelű oldalak controllerrel is irányíthatók.
 - [Hunchback 2026](Hunchback%202026/Hunchback_2026.html) 🎮
 - [Jetpac 2026](Jetpac%202026/Jetpac_2026.html) 🎮
 - [Lunar Mission](Lunar%20Lander/Lunar_Mission.html) 🎮
+- [Lunar Module](Lunar%20Module/lunar-module.html)
 - [Globe](Globe/globe.html) 🎮
 - [Naprendszer](Naprendszer/Naprendszer.html) 🎮
 - [Passziánsz 2026](Passziansz%202026/Passziansz_2026.html)
