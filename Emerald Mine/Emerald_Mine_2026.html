@@ -1198,11 +1198,12 @@ const PadControl = (() => {
 
   const keys = {};
 
-  function loadLevel(idx, keepScore = true) {
+  // retry: a véletlen pályából nem készül új, ugyanaz töltődik vissza
+  function loadLevel(idx, keepScore = true, retry = false) {
     state.levelIdx = idx;
     levelSelect.value = idx;
     const def = LEVELS[idx];
-    if (def.generate) Object.assign(def, def.generate());
+    if (def.generate && !(retry && def.map)) Object.assign(def, def.generate(), { mirrored: Math.random() < .5 });
 
     state.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(T.EMPTY));
     state.falling = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -1227,7 +1228,7 @@ const PadControl = (() => {
     }
 
     // Minden induláskor fele-fele eséllyel tükrözött a pálya: a bányász a bal vagy a jobb felső sarokból indul
-    const mirrored = Math.random() < .5;
+    const mirrored = def.mirrored ?? Math.random() < .5;
     for (let y = 0; y < ROWS; y++) {
       const row = mirrored ? [...def.map[y]].reverse() : def.map[y];
       for (let x = 0; x < COLS; x++) {
@@ -1337,11 +1338,11 @@ const PadControl = (() => {
     updateHUD();
 
     setTimeout(() => {
+      const random = LEVELS[state.levelIdx].generate;
       if (state.lives > 0) {
-        const fresh = LEVELS[state.levelIdx].generate;
-        showOverlay('Accident!', `A boulder, acid or a ${fresh ? 'bug' : 'bat'} got you. ` + (fresh ? 'A brand new level is waiting!' : 'Try the level again!'), fresh ? 'New random level' : 'Restart level', 'dead');
+        showOverlay('Accident!', `A boulder, acid or a ${random ? 'bug' : 'bat'} got you. ` + 'Try the level again!', 'Restart level', 'dead');
       } else {
-        showOverlay('Game over', `You are out of lives. Final score: ${state.score}`, 'Start new game', 'gameover');
+        showOverlay('Game over', `You are out of lives. Final score: ${state.score}`, random ? 'Try this level again' : 'Start new game', 'gameover');
       }
     }, 650);
   }
@@ -1367,13 +1368,16 @@ const PadControl = (() => {
       loadLevel(state.levelIdx, false);
       hideOverlay();
     } else if (state.mode === 'dead') {
-      loadLevel(state.levelIdx, true);
+      loadLevel(state.levelIdx, true, true);
       hideOverlay();
     } else if (state.mode === 'gameover') {
-      loadLevel(0, false);
+      // Véletlen pályán ugyanannak a pályának lehet újra nekifutni, teljes életszámmal
+      if (LEVELS[state.levelIdx].generate) loadLevel(state.levelIdx, false, true);
+      else loadLevel(0, false);
       hideOverlay();
     } else if (state.mode === 'win') {
-      const next = (state.levelIdx + 1) % LEVELS.length;
+      // Teljesített véletlen pálya után újabb véletlen pálya jön
+      const next = LEVELS[state.levelIdx].generate ? state.levelIdx : (state.levelIdx + 1) % LEVELS.length;
       loadLevel(next, true);
       hideOverlay();
     }
@@ -1518,11 +1522,10 @@ const PadControl = (() => {
       const bonus = state.timeLeft * 5;
       state.score += bonus;
       updateHUD();
-      const isLast = state.levelIdx === LEVELS.length - 1;
       showOverlay(
-        isLast ? 'Congratulations, you completed the game!' : 'Level complete!',
+        'Level complete!',
         `Time bonus: +${bonus} points. Total score: ${state.score}`,
-        isLast ? 'Start over from the beginning' : 'Next level',
+        LEVELS[state.levelIdx].generate ? 'Next random level' : 'Next level',
         'win'
       );
     }
