@@ -37,6 +37,8 @@ button:not(.tile):not(:disabled):active,button.on{box-shadow:inset 2px 2px 0 #76
 button.primary:not(.tile){background:#e9b63c;box-shadow:inset 2px 2px 0 #ffe79a,inset -2px -2px 0 #96691a,2px 2px 0 #1408049c}
 button:not(.tile):disabled{color:#24160a66;cursor:not-allowed}
 button:not(.tile):focus-visible{outline:2px solid #fff;outline-offset:1px}
+/* A játékállást megváltoztató két gomb külön áll, hogy ne lehessen véletlenül rátappintani. */
+#shuffle{margin-left:14px}
 #zoomT{display:none}
 .board-wrap{flex:1;min-height:0;position:relative;display:flex;background:var(--fret),radial-gradient(ellipse at 50% 45%,#8c3119 0,#6a2212 55%,#451409 100%);border:2px solid #1e0805;box-shadow:inset 0 0 0 2px #b0622f,inset 0 0 0 4px #3a1008,inset 0 0 50px #1e0805b0;padding:8px;overflow:hidden}
 #board{position:relative;flex:1;min-width:0;touch-action:none;isolation:isolate;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -97,17 +99,21 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
   .tools button span{display:none}
   .tools button svg{width:22px;height:22px}
   #zoomT{display:inline-flex}
+  #shuffle{margin-left:clamp(10px,calc(21.8vw - 60px),24px)}
   .board-wrap{border:0;padding:3px;box-shadow:inset 0 2px 0 #1e0805,inset 0 0 40px #1e080590}
-  .status{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:900;margin:0;width:max-content;max-width:calc(100% - 20px);padding:8px 12px;background:#1e0805ee;color:var(--cream);box-shadow:inset 0 0 0 2px #b0622f;font-size:13px;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+  /* Az üzenetek állandó, keskeny sorban, a gombok fölött jelennek meg: nem takarják és nem mozdítják el a pályát. */
+  .status{order:-1;flex:0 0 auto;height:17px;min-height:0;margin:0;padding:2px 6px 0;font-size:clamp(9.5px,3vw,12px);line-height:15px;color:var(--cream);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .25s}
   .status.show{opacity:1}
 }
 @media(max-width:400px){.tools{gap:4px}.tools button{width:clamp(33px,10.4vw,40px)}.stats{gap:7px}.stat b{font-size:14px}}
 @media(max-height:500px) and (orientation:landscape){
-  main{flex-direction:row}
-  .toolbar{flex-direction:column;padding:5px;gap:5px}
+  main{display:grid;grid-template:17px minmax(0,1fr)/auto minmax(0,1fr)}
+  .status{grid-column:1/-1}
+  .toolbar{flex-direction:column;min-height:0;padding:5px;gap:5px}
   .stats{flex:0 0 auto;flex-direction:column;gap:2px}
   .stat span{display:none}
   .tools{flex:1;min-height:0;flex-direction:column;justify-content:space-between}
+  #shuffle{margin:16px 0 0}
   .tools button{flex:0 1 44px;width:46px;height:auto;min-height:0}
 }
 </style>
@@ -127,9 +133,9 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
     <div class="tools">
       <button id="hint" data-icon="hint" title="Hint" aria-label="Hint"><span>Hint</span></button>
       <button id="undo" data-icon="undo" title="Undo" aria-label="Undo"><span>Undo</span></button>
-      <button id="shuffle" data-icon="shuffle" title="Shuffle" aria-label="Shuffle"><span>Shuffle</span></button>
       <button id="zoomT" data-icon="zoom" title="Zoom" aria-label="Zoom"></button>
       <button id="full" data-icon="full" title="Full screen (F)" aria-label="Full screen"><span>Full screen</span></button>
+      <button id="shuffle" data-icon="shuffle" title="Shuffle" aria-label="Shuffle"><span>Shuffle</span></button>
       <button class="primary" id="restart" data-icon="fresh" title="New game" aria-label="New game"><span>New game</span></button>
     </div>
   </div>
@@ -680,7 +686,7 @@ function reshuffle(){
   const inPlace=dealSolvable(alive,pf);
   if(!inPlace)rearrange(alive,pf);
   render();
-  status.textContent=inPlace?'The remaining tiles have been reshuffled.':'The tiles were moved to new positions, so they can now be solved.';
+  status.textContent=inPlace?'The remaining tiles have been reshuffled.':'The tiles were moved so they can now be solved.';
 }
 function finish(win){tick();locked=true;document.getElementById('resultIcon').textContent=win?'✧':'☯';document.getElementById('resultTitle').textContent=win?'Perfect game!':'No more moves';document.getElementById('resultText').textContent=win?`You cleared all the tiles in ${moves} moves. Time: ${timeEl.textContent}.`:'There are no possible pairs left. Reshuffle the tiles or start a new game.';document.getElementById('overlay').classList.add('show')}
 function newGame(isInitial=false){
@@ -713,7 +719,7 @@ window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setT
   if(wantsVertical()!==vertical)turnBoard();else{layout();applyView()}
 },120)});
 document.getElementById('hint').onclick=hint;undoB.onclick=undo;document.getElementById('shuffle').onclick=reshuffle;document.getElementById('restart').onclick=()=>newGame(false);document.getElementById('again').onclick=()=>newGame(false);
-// Telefonon az üzenet a tábla fölött jelenik meg, majd eltűnik; a „nincs több pár” jelzés kint marad.
+// Telefonon az üzenet a fejlécben, a gombok fölött jelenik meg, majd eltűnik; a „nincs több pár” jelzés kint marad.
 let toastTimer=0;
 new MutationObserver(()=>{
   clearTimeout(toastTimer);
@@ -726,7 +732,7 @@ const fullB=document.getElementById('full'),root=document.documentElement;
 const isFull=()=>document.fullscreenElement||document.webkitFullscreenElement;
 const enterFull=root.requestFullscreen||root.webkitRequestFullscreen;
 function toggleFull(){
-  if(!enterFull){status.innerHTML='On iPhone: tap <strong>Share → Add to Home Screen</strong>, then open the game from its icon for full screen.';return}
+  if(!enterFull){status.innerHTML='For full screen: <strong>Share → Add to Home Screen</strong>';return}
   const exit=document.exitFullscreen||document.webkitExitFullscreen;
   Promise.resolve(isFull()?exit.call(document):enterFull.call(root,{navigationUI:'hide'})).catch(()=>{status.textContent='Full screen is not available here.'});
 }
