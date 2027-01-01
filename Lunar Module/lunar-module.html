@@ -8,11 +8,11 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M0 51h64v-1 0a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z' fill='%23a5a19a'/%3E%3Cpath d='M17 36 8 52M47 36l9 16' stroke='%23e0a63a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M4 53h9M51 53h9' stroke='%23e0a63a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M28 43h8l4 8H24z' fill='%2377736c'/%3E%3Cpath d='M14 31h36v12H14z' fill='%23e0a63a'/%3E%3Cpath d='M22 10h20l8 9v6l-7 6H21l-7-6v-6z' fill='%23e9e6df'/%3E%3Cpath d='M20 17h9v9zM44 17h-9v9z' fill='%23111'/%3E%3Cpath d='M27 5h10v5H27z' fill='%23a5a19a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:dark;--ink:#f4f1ec;--dim:#b9b4ab;--bar:#1b1a19;--btn:#2d2b29;--red:#e8452c}
+:root{color-scheme:dark;--ink:#f4f1ec;--dim:#b9b4ab;--bar:#1d1e20;--dock:#323437;--hi:#f0b32e;--red:#e8452c;--sh:110px;--ch:250px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#000;color:var(--ink);font:16px/1.45 Jost,Futura,"Century Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
-main{position:relative;flex:1;min-height:0;overflow:hidden}
+body{margin:0;background:#000;color:var(--ink);font:16px/1.45 Jost,Futura,"Century Gothic",sans-serif;position:relative;overflow:hidden}
+main{position:absolute;inset:0;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
 header{position:absolute;left:20px;top:14px;pointer-events:none;max-width:70%}
 h1{font-size:clamp(24px,3.4vw,38px);line-height:1.05;font-weight:500;margin:0}
@@ -20,39 +20,53 @@ header p{margin:4px 0 0}header{text-shadow:0 1px 6px #000a}
 #lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #lines line{stroke:#fff;stroke-opacity:.55;stroke-width:1}
 #labels button{position:absolute;left:0;top:0;border:0;color:var(--ink);font:500 14px/1.15 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
-#labels .txt{background:#1b1a19e0;padding:6px 9px;border-radius:3px}
+#labels .txt{background:#1d1e20e0;padding:6px 10px;border-radius:8px}
 #labels .txt:hover,#labels .txt.on{background:var(--red)}
 #labels .dot{width:32px;height:32px;margin:-16px 0 0 -16px;background:none;padding:0}
 #labels .dot::after{content:"";display:block;width:10px;height:10px;margin:auto;border-radius:50%;background:#fff;border:2px solid #1b1a19}
 #labels .dot.on::after,#labels .dot:hover::after{background:var(--red);border-color:#fff}
-aside{position:absolute;background:var(--bar);border-radius:4px;padding:14px 16px}
+aside{position:absolute;background:var(--bar);border-radius:16px;padding:14px 16px}
 aside h2{font-size:19px;line-height:1.2;font-weight:600;margin:0 40px 6px 0}
 aside p{margin:0}
 .x{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
-#card{left:16px;bottom:16px;width:min(340px,calc(100% - 32px))}
-#facts{right:16px;top:16px;width:min(400px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto}
+#card{left:16px;bottom:var(--sh);width:min(340px,calc(100% - 92px))}
+#facts{right:16px;top:16px;width:min(400px,calc(100% - 32px));max-height:calc(100% - var(--ch) - 24px);overflow:auto}
 #facts dl{margin:0 0 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px}
 #facts dt{color:var(--dim)}#facts dd{margin:0;text-align:right}
 #facts a{color:inherit}#facts small{font-size:14px;color:var(--dim);display:block}
 #wait{position:absolute;inset:auto 0 45%;text-align:center;font-size:18px}
-footer{background:var(--bar);padding:10px max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.seg{display:flex;gap:2px}
-footer button{min-height:44px;border:0;background:var(--btn);color:var(--ink);font:500 16px/1.1 inherit;font-family:inherit;padding:0 11px;cursor:pointer;border-radius:3px}
-.seg button{border-radius:0}.seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-radius:0 3px 3px 0}
-footer button:hover{background:#45423f}
-footer button[aria-pressed=true]{background:#f4f1ec;color:#1b1a19}
-#zoom button{width:44px;padding:0;display:grid;place-items:center}
-#mode button[aria-pressed=true]{background:var(--red);color:#fff}
-footer [data-k]::after,#lang [aria-pressed=false]::after{content:attr(data-k);margin-left:5px;font-size:13px;opacity:.62}
-#lang [aria-pressed=false]::after{content:"G"}
-@media(max-width:640px),(pointer:coarse){footer [data-k]::after,#lang [aria-pressed=false]::after{content:none}}
+/* lebegő irányítópult: lekerekített, pöttyözött sáv, ikon a felirat fölött, gyorsgomb a sarokban */
+footer{position:absolute;inset:auto max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-end;gap:16px;pointer-events:none}
+.stack{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.bar,.tray,.pill{pointer-events:auto;box-shadow:0 6px 24px #0008}
+.bar,.tray{background:radial-gradient(circle,#ffffff1f 1.3px,#0000 1.8px) 0 0/22px 22px var(--dock);border-radius:18px;padding:6px;display:flex;gap:2px}
+.grp{display:contents}
+footer button{position:relative;border:0;background:none;color:#fff;font:500 15px/1.15 inherit;font-family:inherit;font-size:15px;font-weight:500;cursor:pointer;border-radius:13px}
+footer button *{pointer-events:none}
+footer svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.bar button{min-width:76px;min-height:66px;padding:9px 11px 7px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;white-space:nowrap}
+footer [data-k]::after{content:attr(data-k);position:absolute;right:8px;top:5px;font-size:13px;line-height:1.1;color:#c3c6ca}
+footer button:hover{background:#ffffff1a}
+.bar [aria-pressed=true]{background:#1d1e20}.bar [aria-pressed=true] svg{color:var(--hi)}
+.bar #mode [aria-pressed=true],.tray [aria-pressed=true]{background:var(--hi);color:#1d1e20}.bar #mode [aria-pressed=true] svg{color:inherit}
+footer #mode [aria-pressed=true]::after,.tray [aria-pressed=true]::after{color:#1d1e20}
+.tray{align-items:center;border-radius:16px}
+.tray button{min-height:44px;padding:0 26px 0 13px}
+.tray label{display:flex;align-items:center;gap:10px;margin:0 10px;font-weight:500;font-size:15px;white-space:nowrap}
+input[type=range]{width:170px;height:44px;accent-color:var(--hi);margin:0}
+.col{display:flex;flex-direction:column;gap:10px}
+.pill{background:var(--bar);border-radius:16px;padding:4px;display:flex;flex-direction:column}
+.pill button{width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+.pill svg{width:24px;height:24px}
+#zReset svg{width:32px;height:32px;padding:6px;border-radius:50%;box-shadow:0 0 0 2px var(--hi)}
+#lang button{min-height:36px;color:#c3c6ca}#lang [aria-pressed=true]{background:var(--hi);color:#1d1e20}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 [hidden],html:lang(en) small:lang(hu),html:lang(hu) small:lang(en){display:none!important}
-#lang{margin-left:auto}
-.cut{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-label{display:flex;align-items:center;gap:10px}
-input[type=range]{width:150px;height:44px;accent-color:var(--red);margin:0}
-@media(max-width:640px){.cut{display:contents}footer{gap:8px;padding:8px 10px}footer button{padding:0 10px;font-size:15px}header{left:14px;top:10px;max-width:90%}header p{font-size:14px}input[type=range]{width:120px}}
+@media(pointer:coarse){footer [data-k]::after{content:none}.tray button{padding:0 13px}}
+@media(max-width:940px){.bar button{min-width:64px;padding:9px 6px 7px;font-size:14px}}
+@media(max-width:800px){footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;inset:auto 10px max(10px,env(safe-area-inset-bottom)) 10px}.stack{display:contents}.tray{grid-area:1/1;flex-wrap:wrap}.col{grid-area:1/2}.bar{grid-area:2/1/3/3;flex-wrap:wrap}
+ .bar button{flex:1 1 18%;min-width:0;min-height:58px;padding:7px 2px 6px;font-size:13px;white-space:normal;justify-content:flex-start;gap:4px}.bar svg{width:23px;height:23px}footer [data-k]::after{content:none}.tray button{padding:0 11px;flex:1}.tray label{width:100%;margin:0 8px}input[type=range]{flex:1;width:60px}
+ header{left:14px;top:10px;max-width:90%}header p{font-size:14px}}
 </style>
 </head>
 <body>
@@ -105,30 +119,26 @@ input[type=range]{width:150px;height:44px;accent-color:var(--red);margin:0}
   </aside>
 </main>
 <footer>
-  <div class="seg" id="mode" role="group" data-hua="Nézet" aria-label="View">
-    <button data-m="ext" data-k="1" aria-keyshortcuts="1" data-hu="Külső">Exterior</button><button data-m="cut" data-k="2" aria-keyshortcuts="2" data-hu="Metszet">Cutaway</button><button data-m="cab" data-k="3" aria-keyshortcuts="3" data-hu="Kabin">Cabin</button><button data-m="orb" data-k="O" aria-keyshortcuts="O" data-hu="Keringés">Orbit</button>
-  </div>
-  <div class="seg" id="zoom" role="group" data-hua="Nagyítás" aria-label="Zoom in">
-    <button id="zIn" aria-keyshortcuts="+" data-hut="Nagyítás (+)" title="Zoom in (+)" data-hua="Nagyítás" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zReset" aria-keyshortcuts="0" data-hut="Nézet alaphelyzetbe (0)" title="Reset view (0)" data-hua="Nézet alaphelyzetbe" aria-label="Reset view"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M4.6 10a8 8 0 1 1-.4 4.5"/></svg></button><button id="zOut" aria-keyshortcuts="-" data-hut="Kicsinyítés (−)" title="Zoom out (−)" data-hua="Kicsinyítés" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-  </div>
-  <div class="cut" id="cutbox" hidden>
-    <div class="seg" id="axis" role="group" data-hua="Metszet iránya" aria-label="Cutaway direction">
-      <button data-a="side" data-k="4" aria-keyshortcuts="4" data-hu="Oldalról">Side</button><button data-a="front" data-k="5" aria-keyshortcuts="5" data-hu="Szemből">Front</button><button data-a="plan" data-k="6" aria-keyshortcuts="6" data-hu="Felülről">Top</button>
+  <div class="stack">
+    <div class="tray" id="cutbox" hidden>
+      <div class="grp" id="axis" role="group" data-hua="Metszet iránya" aria-label="Cutaway direction"><button data-a="side" data-k="4" aria-keyshortcuts="4"><span data-hu="Oldalról">Side</span></button><button data-a="front" data-k="5" aria-keyshortcuts="5"><span data-hu="Szemből">Front</span></button><button data-a="plan" data-k="6" aria-keyshortcuts="6"><span data-hu="Felülről">Top</span></button></div>
+      <label for="pos"><span data-hu="Vágósík">Cut plane</span> <input type="range" id="pos" aria-keyshortcuts=", ." title=", / ." min="0" max="1" step="0.005"></label>
+      <button id="flip" data-k="X" aria-keyshortcuts="X"><span data-hu="Másik fele">Other half</span></button>
     </div>
-    <label for="pos"><span data-hu="Vágósík">Cut plane</span> <input type="range" id="pos" aria-keyshortcuts=", ." title=", / ." min="0" max="1" step="0.005"></label>
-    <button id="flip" data-k="X" aria-keyshortcuts="X" data-hu="Másik fele">Other half</button>
+    <div class="bar">
+      <div class="grp" id="mode" role="group" data-hua="Nézet" aria-label="View"><button data-m="ext" data-k="1" aria-keyshortcuts="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l3 4-2 4H7L5 8zM6 12h12v3H6zM7 15l-4 5M17 15l4 5M1.500 20h3.500M19 20h3.500M10.500 15l-1 3h5l-1-3"/></svg><span data-hu="Külső">Exterior</span></button><button data-m="cut" data-k="2" aria-keyshortcuts="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/><path d="M12 4a8 8 0 0 1 0 16M12 1.500v21"/></svg><span data-hu="Metszet">Cutaway</span></button><button data-m="cab" data-k="3" aria-keyshortcuts="3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 14h-2z"/><path d="M8 9h8"/></svg><span data-hu="Kabin">Cabin</span></button><button data-m="orb" data-k="O" aria-keyshortcuts="O"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/><path d="M7.800 14.600C4 17.200 1.800 19 2.600 20c1 1.200 6-1.600 11-5.900S22 5.200 21 4c-.7-.8-3 .5-6 2.600"/></svg><span data-hu="Keringés">Orbit</span></button></div>
+      <div class="grp" id="extbox"><button id="ladder" data-k="L" aria-keyshortcuts="L"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/></svg><span data-hu="Létra">Ladder</span></button></div>
+      <div class="grp" id="orbbox" hidden><button id="tLM" aria-pressed="true" data-k="M" aria-keyshortcuts="M"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l3 4-2 4H7L5 8zM6 12h12v3H6zM7 15l-4 5M17 15l4 5M1.500 20h3.500M19 20h3.500M10.500 15l-1 3h5l-1-3"/></svg><span data-hu="Holdkomp">Lunar module</span></button></div>
+      <button id="tLab" aria-pressed="true" data-k="T" aria-keyshortcuts="T"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9l7 7-7 7H4z"/><circle cx="8.500" cy="12" r="1.300"/></svg><span data-hu="Feliratok">Labels</span></button><button id="tMen" aria-pressed="true" data-k="P" aria-keyshortcuts="P"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v3a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M8 10.500a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2zM7 20h10"/></svg><span data-hu="Űrhajósok">Astronauts</span></button><button id="tSun" aria-pressed="true" data-k="U" aria-keyshortcuts="U"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/></svg><span data-hu="Valós napállás">True sunlight</span></button><button id="tFacts" aria-pressed="false" data-k="I" aria-keyshortcuts="I"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.400v.2"/></svg><span data-hu="Adatok">Facts</span></button><button id="tFull" aria-pressed="false" data-k="F" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-hu="Teljes képernyő">Full screen</span></button>
+    </div>
   </div>
-  <div class="cut" id="extbox">
-    <button id="ladder" data-k="L" aria-keyshortcuts="L" data-hu="Létra">Ladder</button>
-  </div>
-  <div class="cut" id="orbbox" hidden>
-    <button id="tLM" data-k="M" aria-keyshortcuts="M" aria-pressed="true" data-hu="Holdkomp">Lunar module</button>
-  </div>
-  <div class="cut">
-    <button id="tLab" data-k="T" aria-keyshortcuts="T" aria-pressed="true" data-hu="Feliratok">Labels</button><button id="tMen" data-k="P" aria-keyshortcuts="P" aria-pressed="true" data-hu="Űrhajósok">Astronauts</button><button id="tSun" data-k="U" aria-keyshortcuts="U" aria-pressed="false" data-hu="Valós napállás">True sunlight</button><button id="tFacts" data-k="I" aria-keyshortcuts="I" aria-pressed="false" data-hu="Adatok">Facts</button><button id="tFull" data-k="F" aria-keyshortcuts="F" aria-pressed="false" data-hut="Teljes képernyő (F)" title="Full screen (F)" data-hu="Teljes képernyő">Full screen</button>
-  </div>
-  <div class="seg" id="lang" role="group" aria-label="Language / Nyelv">
-    <button data-l="en" aria-keyshortcuts="G" lang="en" aria-pressed="true">English</button><button data-l="hu" aria-keyshortcuts="G" lang="hu" aria-pressed="false">Magyar</button>
+  <div class="col">
+    <div class="pill" id="zoom" role="group" data-hua="Nagyítás" aria-label="Zoom">
+    <button id="zIn" aria-keyshortcuts="+" data-hut="Nagyítás (+)" title="Zoom in (+)" data-hua="Nagyítás" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zReset" aria-keyshortcuts="0" data-hut="Nézet alaphelyzetbe (0)" title="Reset view (0)" data-hua="Nézet alaphelyzetbe" aria-label="Reset view"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M4.6 10a8 8 0 1 1-.4 4.5"/></svg></button><button id="zOut" aria-keyshortcuts="-" data-hut="Kicsinyítés (−)" title="Zoom out (−)" data-hua="Kicsinyítés" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div class="pill" id="lang" role="group" aria-label="Language / Nyelv">
+      <button data-l="en" aria-keyshortcuts="G" lang="en" aria-pressed="true" title="English (G)" aria-label="English">EN</button><button data-l="hu" aria-keyshortcuts="G" lang="hu" aria-pressed="false" title="Magyar (G)" aria-label="Magyar">HU</button>
+    </div>
   </div>
 </footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -248,6 +258,14 @@ mat('silverfoil',foil(0xb9b4aa,.38),undefined,2);
 mat('black',{color:0x17171a,metalness:.35,roughness:.5,normalMap:softN},undefined,.9);
 mat('silver',{color:0x9d9b96,metalness:.7,roughness:.42,normalMap:softN},undefined,.9);
 mat('tan',{color:0x8f8570,metalness:.45,roughness:.55,normalMap:softN},undefined,.9);
+/* felszálló fokozat: sima, csiszolt fémlemez, 1024 képpont méterenként; éles illesztések, apró szegecsek */
+const plateTex=(()=>{const n=1024,X=[0,560],Y=[0,620],draw=(g,seam,riv,hi)=>{g.lineWidth=2;g.strokeStyle=seam;for(const q of[...X,n]){g.beginPath();g.moveTo(q,0);g.lineTo(q,n);g.stroke()}for(const q of[...Y,n]){g.beginPath();g.moveTo(0,q);g.lineTo(n,q);g.stroke()}
+    const P=[];for(const q of X)for(let i=16;i<n;i+=32)P.push([q+11,i],[(q+n-13)%n,i]);for(const q of Y)for(let i=16;i<n;i+=32)P.push([i,q+13],[i,(q+n-13)%n]);for(const [x,y]of P){g.fillStyle=riv;g.beginPath();g.arc(x,y,2.4,0,7);g.fill();if(hi){g.fillStyle=hi;g.beginPath();g.arc(x-.8,y-.8,1.5,0,7);g.fill()}}};
+  const map=wrap(tex(cv(n,n,g=>{g.fillStyle='#ececec';g.fillRect(0,0,n,n);X.forEach((x,i)=>Y.forEach((y,j)=>{g.fillStyle=`rgba(0,0,0,${[.0,.05,.07,.02][i*2+j]})`;g.fillRect(x,y,(X[i+1]||n)-x,(Y[j+1]||n)-y)}));for(let i=0;i<2600;i++){g.fillStyle=rnd()>.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.035)';g.fillRect(rnd()*n,rnd()*n,60+rnd()*260,1)}draw(g,'rgba(30,31,36,.5)','rgba(40,41,48,.28)','rgba(255,255,255,.3)')}),true));
+  const c=cv(n,n,g=>{g.fillStyle='#808080';g.fillRect(0,0,n,n);draw(g,'#585858','#b4b4b4')}).getContext('2d').getImageData(0,0,n,n).data,H=noiseH(n,[[2,16],[5,4]]);for(let i=0;i<H.length;i++)H[i]+=c[i*4]/50;
+  for(const t of[map])t.anisotropy=16;const nm=normalFrom(H,n,.5);nm.anisotropy=16;return{map,normalMap:nm}})();
+for(const [k,c,me,ro]of[['aSil',0xd2d3d6,.86,.3],['aTan',0xbcac90,.84,.32],['aBlk',0x1b1c21,.72,.28]])mat(k,{color:c,metalness:me,roughness:ro,...plateTex},undefined,1.25);
+mat('aWht',{color:0xc6c5c0,roughness:.45,metalness:.1});
 mat('metal',{color:0xa9aaac,metalness:.85,roughness:.35});
 mat('dark',{color:0x2c2c2f,metalness:.3,roughness:.6});
 mat('bell',{color:0x4a4642,metalness:.75,roughness:.45});
@@ -364,7 +382,7 @@ const plate=(pts,t,m,o={})=>{const inside=o.inside||V(0,4.7,.4),c=pts.reduce((a,
   const u=pts[1].clone().sub(pts[0]).normalize(),v=n.clone().cross(u),f=p=>{const q=p.clone().sub(pts[0]);return new THREE.Vector2(q.dot(u),q.dot(v))};
   const go=(off,t,m)=>{const wind=(l,ccw)=>THREE.ShapeUtils.isClockWise(l)===ccw?l.reverse():l,s=new THREE.Shape(wind(pts.map(f),true));if(o.hole)s.holes.push(new THREE.Path(wind(o.hole.map(f),false)));const org=pts[0].clone().addScaledVector(n,off-t);
     add(new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:1}),m,new THREE.Matrix4().makeBasis(u,v,n).setPosition(org))};
-  go(o.off||0,t,m);if(o.liner)go(-t,.02,o.liner);return n};
+  go(o.off||0,t,m);if(o.liner){const k=o.inset||(o.hole?0:.05);if(k)pts=shrink(pts,k);go(-t,.02,o.liner)}return n};
 const shrink=(pts,k)=>{const c=pts.reduce((a,p)=>a.add(p),V(0,0,0)).divideScalar(pts.length);return pts.map(p=>p.clone().lerp(c,k))};
 const ring=(x,z,y,r,n=28)=>Array.from({length:n},(_,i)=>V(x+r*Math.cos(i/n*6.28318),y,z+r*Math.sin(i/n*6.28318)));
 const mir=p=>V(-p.x,p.y,p.z);
@@ -378,7 +396,7 @@ grp('lm');
 const a=.69,b=2.11,y0=1.55,y1=3.2,oct=[[a,b],[b,a],[b,-a],[a,-b],[-a,-b],[-b,-a],[-b,a],[-a,b]];
 const DI=V(0,2.4,0);
 oct.forEach((p,i)=>{const q=oct[(i+1)%8],P=y=>V(p[0],y,p[1]),Q=y=>V(q[0],y,q[1]),diag=i%2===0;
-  const rows=diag?[[y0,1.95,'amber'],[1.95,2.85,i===0||i===6?'black':'gold'],[2.85,y1,'gold']]:[[y0,2.25,'gold'],[2.25,y1,i===7?'black':'gold']];
+  const rows=diag?[[y0,1.95,'amber'],[1.95,2.85,i===0||i===6?'aBlk':'gold'],[2.85,y1,'gold']]:[[y0,2.25,'gold'],[2.25,y1,i===7?'aBlk':'gold']];
   rows.forEach(([l,h,m])=>plate([P(l+.006),Q(l+.006),Q(h-.006),P(h-.006)],.045,m,{inside:DI}));
   rod(P(y0),P(y1),.025,'amber');});
 const deck=(y,r)=>oct.map(p=>V(p[0],y,p[1]));
@@ -411,9 +429,9 @@ for(const sx of[-1,1])for(const sz of[-1,1]){plate([V(sx*1.55,3.5,sz*1.85),V(sx*
 /* ================= FUTÓMŰ ================= */
 const leg=(name,ang,ladder)=>{const A=T(0,0,0,0,ang),W=(x,y,z)=>V(x,y,z).applyMatrix4(A);grp(name,W(0,2,3.4));
   const top=W(0,3.02,2.5),pad=W(0,.2,4.25),at=k=>top.clone().lerp(pad,k);
-  rod(top,at(.55),.1,'gold');rod(at(.52),at(.7),.085,'black');rod(at(.5),pad,.066,'gold');
+  rod(top,at(.55),.1,'gold');rod(at(.52),at(.7),.085,'aBlk');rod(at(.5),pad,.066,'gold');
   for(const s of[-1,1]){rod(W(s*.69,3.12,2.08),top,.05,'gold');rod(W(s*.69,1.7,2.08),top,.045,'amber');
-    rod(W(s*.69,1.62,2.08),at(.66),.055,'gold');rod(W(s*.69,1.62,2.08),W(s*.69,1.62,2.08).lerp(at(.66),.55),.075,'black');
+    rod(W(s*.69,1.62,2.08),at(.66),.055,'gold');rod(W(s*.69,1.62,2.08),W(s*.69,1.62,2.08).lerp(at(.66),.55),.075,'aBlk');
     rod(W(s*.69,3.12,2.08),W(s*.69,1.7,2.4),.03,'amber');rod(W(s*.69,1.7,2.4),W(s*.69,1.62,2.08),.03,'amber');rod(W(s*.69,1.7,2.4),at(.2),.025,'amber')}
   rod(W(-.69,1.7,2.4),W(.69,1.7,2.4),.025,'amber');
   ball(pad.x,pad.y,pad.z,.1,'gold');
@@ -437,31 +455,31 @@ for(const s of[-1,1]){tube([V(s*.44,3.3,2.74),V(s*.46,3.75,2.72),V(s*.46,3.82,2.
 /* MESA: kihajtott műszerasztal a létra mellett */
 grp('mesa',V(-1.5,2,1.5));
 {const A=T(-1.42,1.98,1.42,0,-Math.PI/4),bx=(x,y,z,w,h,d,m,rx=0)=>add(new THREE.BoxGeometry(w,h,d),m,A.clone().multiply(T(x,y,z,rx)));
- bx(0,-.32,.48,1.3,.07,.85,'silverfoil',.12);bx(-.3,-.14,.45,.42,.24,.3,'white',.12);bx(.3,-.15,.5,.5,.22,.34,'metal',.12);bx(.0,.4,.06,1.1,.6,.04,'gold');
+ bx(0,-.32,.48,1.3,.07,.85,'silverfoil',.12);bx(-.3,-.14,.45,.42,.24,.3,'aWht',.12);bx(.3,-.15,.5,.5,.22,.34,'metal',.12);bx(.0,.4,.06,1.1,.6,.04,'gold');
  for(const s of[-.6,.6]){const p=V(s,.25,.04).applyMatrix4(A),q=V(s,-.36,.86).applyMatrix4(A);rod(p,q,.01,'metal')}}
 
 /* ================= FELSZÁLLÓ FOKOZAT ================= */
 grp('lm');
 const cz=1.3, D=[[.42,5.81],[.95,5.40],[1.17,4.75],[.95,4.03],[.42,3.62]], ringP=D.concat(D.slice().reverse().map(p=>[-p[0],p[1]]));
-const ms=['silver','tan','black','silver','black','black','silver','black','silver','silver'];
+const ms=['aSil','aTan','aBlk','aSil','aBlk','aBlk','aSil','aBlk','aSil','aSil'];
 ringP.forEach((p,i)=>{const q=ringP[(i+1)%10];plate([V(p[0],p[1],.35),V(q[0],q[1],.35),V(q[0],q[1],cz),V(p[0],p[1],cz)],.05,ms[i],{liner:i===0||i>7?'ceil':'liner',inside:V(0,4.72,.8)});rod(V(p[0],p[1],.33),V(p[0],p[1],cz),.022,'metal')});
 /* arc: szemöldök, ablakok, orcák, zsilipajtó */
 const E1=V(.42,5.35,1.72),E2=V(.42,4.5,1.85),E3=V(.42,3.6,1.85),W=V(.42,4.5,1.5),r=i=>V(D[i][0],D[i][1],cz),In=V(0,4.7,.6);
-const face=[[[r(0),E1,r(1)],'black'],[[E1,E2,W],'black',V(1.5,4.9,1.6)],[[W,r(1),r(2)],'silver'],[[W,r(2),E2],'black'],[[E2,r(2),r(3)],'silver'],[[E2,r(3),E3],'tan'],[[E3,r(3),r(4)],'black']];
-for(const f of[p=>p,mir]){for(const [pts,m,ins]of face){const P=pts.map(f);if(ins){plate(P,.03,m,{inside:f(V(-2,4.8,1.6))})}else plate(P,.05,m,{liner:'liner',inside:In})}
-  const w=[E1,r(1),W].map(f);plate(w,.05,'black',{hole:shrink(w,.2),liner:'liner',inside:In});plate(shrink(w,.19),.012,'glass',{inside:In,off:-.02});
+const face=[[[r(0),E1,r(1)],'aBlk'],[[E1,E2,W],'aBlk',V(1.5,4.9,1.6)],[[W,r(1),r(2)],'aSil'],[[W,r(2),E2],'aBlk',0,V(.5,3.6,1.3)],[[E2,r(2),r(3)],'aSil'],[[E2,r(3),E3],'aTan'],[[E3,r(3),r(4)],'aBlk']];
+for(const f of[p=>p,mir]){for(const [pts,m,ins,un]of face){const P=pts.map(f);if(ins){plate(P,.03,m,{inside:f(V(-2,4.8,1.6))})}else if(un)plate(P,.02,m,{inside:f(un)});else plate(P,.03,m,{liner:'liner',inside:In,inset:.13});P.forEach((p,i)=>rod(p,P[(i+1)%3],.008,'metal',.008,8))}
+  const w=[E1,r(1),W].map(f);plate(w,.03,'aBlk',{hole:shrink(w,.2),liner:'liner',inside:In,inset:.06});plate(shrink(w,.19),.012,'glass',{inside:In,off:-.02});
   const e=shrink(w,.2);e.forEach((p,i)=>rod(p,e[(i+1)%3],.014,'metal',undefined,8));
   const wn=w[1].clone().sub(w[0]).cross(w[2].clone().sub(w[0])).normalize();if(wn.dot(In.clone().sub(w[0]))<0)wn.negate();
   const fr=shrink(w,.15).map(p=>p.addScaledVector(wn,.078)),rv=shrink(w,.08).map(p=>p.addScaledVector(wn,.072));noPick=true;
   fr.forEach((p,i)=>{rod(p,fr[(i+1)%3],.013,'chrome',undefined,8);ball(p.x,p.y,p.z,.013,'chrome',1,1,1,8);for(let k=0;k<11;k++){const q=rv[i].clone().lerp(rv[(i+1)%3],k/11);ball(q.x,q.y,q.z,.005,'metal',1,1,1,6)}});
   const s0=fr[1].clone().addScaledVector(wn,.03).lerp(fr[0],.06),s1=fr[2].clone().addScaledVector(wn,.045).lerp(fr[0],.05);rod(s0,s1,.018,'chrome',.031,24);rod(s1,s1.clone().add(s1.clone().sub(s0).normalize().multiplyScalar(.012)),.032,'pad',.032,24);noPick=false}
 const Q=(p,q)=>[p,mir(p),mir(q),q];
-plate(Q(r(0),E1),.05,'silver',{liner:'ceil',inside:In});
-plate(Q(E1,E2),.05,'black',{liner:'liner',inside:In});
-plate(Q(E2,E3),.05,'silver',{liner:'liner',inside:In});
-plate(Q(E3,r(4)),.05,'black',{liner:'liner',inside:In});
+plate(Q(r(0),E1),.03,'aSil',{liner:'ceil',inside:In,inset:.07});
+plate(Q(E1,E2),.03,'aBlk',{liner:'liner',inside:In,inset:.07});
+plate(Q(E2,E3),.03,'aSil',{liner:'liner',inside:In,inset:.07});
+plate(Q(E3,r(4)),.03,'aBlk',{liner:'liner',inside:In,inset:.07});
 /* zsilipajtó (81 × 81 cm) */
-box(0,4.04,1.865,.79,.79,.035,'tan');for(const s of[-1,1]){box(s*.39,4.04,1.885,.025,.82,.03,'metal');box(0,4.04+s*.4,1.885,.8,.025,.03,'metal')}
+box(0,4.04,1.865,.79,.79,.035,'aTan');for(const s of[-1,1]){box(s*.39,4.04,1.885,.025,.82,.03,'metal');box(0,4.04+s*.4,1.885,.8,.025,.03,'metal')}
 box(.27,4.04,1.9,.05,.18,.05,'metal');lathe([[0,0],[.06,0],[.06,.05],[0,.05]],'metal',T(0,4.04,1.88,1.571),16);
 box(0,4.04,1.76,.76,.76,.03,'grey');
 /* belső oldal: bordák, zárszerkezet, kallantyú */
@@ -476,19 +494,19 @@ lathe([[0,0],[.04,0],[.04,.02],[0,.02]],'metal',T(.27,4.1,1.738,-1.571),20);box(
 /* középrész */
 const mw=.82,zb=-.95,zf=.35,MI=V(0,4.9,-.3),tz=-.3;
 const bulk=ringP.map(p=>V(p[0]*.985,lerp(4.72,p[1],.985),.35));
-plate(bulk,.05,'silver',{inside:V(0,4.7,2),liner:'liner',hole:[V(-.78,4.14,.35),V(.78,4.14,.35),V(.78,5.5,.35),V(.48,5.72,.35),V(-.48,5.72,.35),V(-.78,5.5,.35)]});
-for(const f of[p=>p,mir]){plate([V(mw,3.65,zb),V(mw,3.65,zf),V(mw,5.52,zf),V(mw,5.52,zb)].map(f),.05,'silver',{inside:MI,liner:'liner'});
-  plate([V(mw,5.52,zb),V(mw,5.52,zf),V(.5,5.8,zf),V(.5,5.8,zb)].map(f),.05,'tan',{inside:MI,liner:'ceil'})}
-plate([V(-.5,5.8,zb),V(.5,5.8,zb),V(.5,5.8,zf),V(-.5,5.8,zf)],.05,'black',{inside:MI,liner:'ceil',hole:ring(0,tz,5.8,.4)});
+plate(bulk,.05,'aSil',{off:-.005,inside:V(0,4.7,2),liner:'liner',hole:[V(-.78,4.14,.35),V(.78,4.14,.35),V(.78,5.5,.35),V(.48,5.72,.35),V(-.48,5.72,.35),V(-.78,5.5,.35)]});
+for(const f of[p=>p,mir]){plate([V(mw,3.65,zb),V(mw,3.65,zf),V(mw,5.52,zf),V(mw,5.52,zb)].map(f),.05,'aSil',{inside:MI,liner:'liner'});
+  plate([V(mw,5.52,zb),V(mw,5.52,zf),V(.5,5.8,zf),V(.5,5.8,zb)].map(f),.05,'aTan',{inside:MI,liner:'ceil'})}
+plate([V(-.5,5.8,zb),V(.5,5.8,zb),V(.5,5.8,zf),V(-.5,5.8,zf)],.05,'aBlk',{inside:MI,liner:'ceil',hole:ring(0,tz,5.8,.4)});
 plate([V(-mw,3.65,zb),V(mw,3.65,zb),V(mw,3.65,zf),V(-mw,3.65,zf)],.05,'silverfoil',{inside:MI,hole:ring(0,0,3.65,.34)});
 plate([V(-.76,4.12,zb+.06),V(.76,4.12,zb+.06),V(.76,4.12,zf),V(-.76,4.12,zf)],.035,'floor',{inside:MI,hole:ring(0,0,4.12,.33)});
-plate([V(-mw,3.65,zb),V(mw,3.65,zb),V(mw,5.52,zb),V(.5,5.8,zb),V(-.5,5.8,zb),V(-mw,5.52,zb)],.05,'metal',{inside:MI,liner:'liner'});
+plate([V(-mw,3.65,zb),V(mw,3.65,zb),V(mw,5.52,zb),V(.5,5.8,zb),V(-.5,5.8,zb),V(-mw,5.52,zb)],.05,'metal',{off:.006,inside:MI,liner:'liner'});
 /* dokkolóalagút, fedélzeti ajtó, kúpos fogadóhüvely */
 lathe([[.4,5.72],[.45,5.72],[.45,6.34],[.5,6.38],[.5,6.44],[.4,6.44]],'metal',T(0,0,tz));
 lathe([[0,5.76],[.39,5.78],[.39,5.83],[0,5.81]],'liner',T(0,0,tz));box(.12,5.74,tz,.2,.03,.05,'yellow');
-lathe([[.39,6.42],[.05,5.98],[.05,5.95],[.395,6.38]],'tan',T(0,0,tz));
+lathe([[.39,6.42],[.05,5.98],[.05,5.95],[.395,6.38]],'aTan',T(0,0,tz));
 /* kabinpadló */
-box(0,3.735,1.1,1.06,.04,1.45,'floor');box(0,3.93,.37,1.3,.37,.03,'panel');
+plate([V(-.53,3.755,.375),V(.53,3.755,.375),V(.53,3.755,1.27),V(.37,3.755,1.77),V(-.37,3.755,1.77),V(-.53,3.755,1.27)],.04,'floor',{inside:V(0,3,1)});box(0,3.93,.37,1.3,.37,.03,'panel');
 
 /* felszálló hajtómű és burkolata */
 lathe(bell(.09,.38,3.98,3.24,.018),'bell');lathe([[.09,3.98],[.15,4.1],[.15,4.3],[0,4.34],[0,4.31],[.125,4.28],[.125,4.1],[.07,3.98]],'metal');
@@ -499,14 +517,14 @@ for(let i=0;i<8;i++){const q=i*.785;box(.35*Math.cos(q),4.48,.35*Math.sin(q),.03
 /* hajtóanyagtartályok és oldalburkolat (bal: üzemanyag, messzebb kiáll) */
 const pod=(s,cx,end,fm)=>{tank(.6,1.2,.02,'tank',T(s*cx,4.13,-.25),1,fm);
   const A=new THREE.Matrix4().makeBasis(V(0,0,1),V(s,0,0),V(0,1,0)).setPosition(0,4.13,-.25).multiply(new THREE.Matrix4().makeRotationY(Math.PI/8));
-  const o=[[.76,mw+.02],[.76,end-.38],[.42,end],[0,end]];lathe(o.concat(o.map(p=>[Math.max(p[0]-.035,0),p[1]-(p[1]>1?.035:0)]).reverse()),s>0?'silver':'tan',A,8);
-  box(s*(mw+.3),5.0,-.25,.62,.32,1.0,s>0?'black':'silver');};
+  const o=[[.76,mw+.02],[.76,end-.38],[.42,end],[0,end]];lathe(o.concat(o.map(p=>[Math.max(p[0]-.035,0),p[1]-(p[1]>1?.035:0)]).reverse()),s>0?'aSil':'aTan',A,8);
+  box(s*(mw+.3),5.0,-.25,.62,.32,1.0,s>0?'aBlk':'aSil');};
 pod(1,1.68,2.36,'fuel');pod(-1,1.47,2.14,'ox');
 
 /* hátsó műszerrekesz (nincs benne nyomás) */
 {const X=1.12,z1=-1.72,AI=V(0,4.6,-1.3),p=[[X,3.7],[X,5.1],[.75,5.55],[-.75,5.55],[-X,5.1],[-X,3.7]];
- p.forEach((q,i)=>{const t=p[(i+1)%6];plate([V(q[0],q[1],zb-.02),V(t[0],t[1],zb-.02),V(t[0],t[1],z1),V(q[0],q[1],z1)],.035,['silver','black','silver','black','silver','silverfoil'][i],{inside:AI})});
- const B=p.map(q=>V(q[0],q[1],z1));plate([B[0],B[1],B[4],B[5]],.035,'black',{inside:AI});plate([B[1],B[2],B[3],B[4]],.035,'silver',{inside:AI});
+ p.forEach((q,i)=>{const t=p[(i+1)%6];plate([V(q[0],q[1],zb-.02),V(t[0],t[1],zb-.02),V(t[0],t[1],z1),V(q[0],q[1],z1)],.035,['aSil','aBlk','aSil','aBlk','aSil','silverfoil'][i],{inside:AI})});
+ const B=p.map(q=>V(q[0],q[1],z1));plate(shrink([B[0],B[1],B[4],B[5]],.014),.02,'aBlk',{inside:AI,off:.004});plate(shrink([B[1],B[2],B[3],B[4]],.014),.02,'aSil',{inside:AI,off:.004});rod(V(-X,5.1,z1-.002),V(X,5.1,z1-.002),.012,'metal');p.forEach((q,i)=>{const t=p[(i+1)%6];rod(V(q[0],q[1],zb-.02),V(q[0],q[1],z1-.004),.009,'metal',.009,8);rod(V(q[0],q[1],z1-.004),V(t[0],t[1],z1-.004),.009,'metal',.009,8);ball(q[0],q[1],z1-.004,.009,'metal',1,1,1,8)});
  for(let j=0;j<3;j++)for(let i=0;i<6;i++)box(-.83+i*.33,4.02+j*.4,-1.52,.27,.33,.24,(i+j)%3?'box':'boxb');
  for(let j=0;j<4;j++)box(0,3.82+j*.4,-1.5,2.06,.025,.3,'metal');
  for(const s of[-1,1]){ball(s*.62,5.2,-1.2,.17,'tank');ball(s*.25,4.3,-1.18,.15,'he')}
@@ -580,22 +598,22 @@ box(.12,5.25,-.83,.52,.28,.13,'boxb');box(-.28,5.25,-.83,.2,.28,.13,'box');box(0
 
 /* ================= ANTENNÁK, FÚVÓKÁK ================= */
 for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*1.72,y=4.95,z=sz*1.58;grp('rcs'+sx+sz,V(x,y,z));
-  box(x,y,z,.24,.3,.24,sz>0?'silver':'black',0,.785);
+  box(x,y,z,.24,.3,.24,sz>0?'aSil':'aBlk',0,.785);
   const noz=(dx,dy,dz)=>{const d=V(dx,dy,dz),m=new THREE.Matrix4().compose(V(x,y,z).addScaledVector(d,.13),new THREE.Quaternion().setFromUnitVectors(V(0,1,0),d),V(1,1,1));lathe([[.022,0],[.045,.08],[.072,.22],[.062,.22],[.035,.08],[.01,0]],'bell',m,18)};
   noz(0,1,0);noz(0,-1,0);noz(sx,0,0);noz(0,0,sz);
   for(const y2 of[4.6,5.3]){rod(V(x,y,z),V(sx*.95,y2,sz*(sz>0?1.1:1.3)),.022,'metal');}
   rod(V(x,y,z),V(sx*1.0,4.95,sz*.6),.022,'metal')}
 const dish=(r,d,m,mx)=>{const o=[];for(let i=0;i<=8;i++){const k=i/8;o.push([r*k,d*k*k])}lathe(o.concat(o.map(p=>[p[0],p[1]+.012]).reverse()),m,mx,36)};
 grp('radar',V(0,6.2,1.2));
-rod(V(0,5.75,1.35),V(0,6.1,1.45),.06,'metal');box(0,6.13,1.45,.3,.12,.16,'white');for(const s of[-1,1])rod(V(s*.14,6.12,1.45),V(s*.14,6.34,1.5),.025,'metal');
-dish(.31,.1,'white',T(0,6.35,1.5,1.25));for(let i=0;i<3;i++){const q=i*2.094;rod(V(.22*Math.cos(q),.06,.22*Math.sin(q)).applyMatrix4(T(0,6.35,1.5,1.25)),V(0,.28,0).applyMatrix4(T(0,6.35,1.5,1.25)),.006,'metal')}ball(0,6.44,1.77,.03,'metal');
+rod(V(0,5.75,1.35),V(0,6.1,1.45),.06,'metal');box(0,6.13,1.45,.3,.12,.16,'aWht');for(const s of[-1,1])rod(V(s*.14,6.12,1.45),V(s*.14,6.34,1.5),.025,'metal');
+dish(.31,.1,'aWht',T(0,6.35,1.5,1.25));for(let i=0;i<3;i++){const q=i*2.094;rod(V(.22*Math.cos(q),.06,.22*Math.sin(q)).applyMatrix4(T(0,6.35,1.5,1.25)),V(0,.28,0).applyMatrix4(T(0,6.35,1.5,1.25)),.006,'metal')}ball(0,6.44,1.77,.03,'metal');
 grp('sband',V(-1.3,6.2,.6));
-rod(V(-.85,5.5,.6),V(-1.3,6.05,.6),.035,'metal');box(-1.3,6.1,.6,.14,.14,.14,'white');dish(.33,.11,'white',T(-1.33,6.18,.66,.6,0,.25));rod(V(-1.33,6.18,.66),V(-1.41,6.46,.85),.01,'metal');
+rod(V(-.85,5.5,.6),V(-1.3,6.05,.6),.035,'metal');box(-1.3,6.1,.6,.14,.14,.14,'aWht');dish(.33,.11,'aWht',T(-1.33,6.18,.66,.6,0,.25));rod(V(-1.33,6.18,.66),V(-1.41,6.46,.85),.01,'metal');
 grp('vhf',V(-.7,6.4,-.9));
-rod(V(-.7,5.5,-1.2),V(-.7,6.5,-1.2),.016,'metal');tube([V(-.7,6.45,-1.2),V(-.72,6.62,-1.25),V(-.85,6.72,-1.4)],.02,'white');
-grp('vhf2',V(.8,6.3,.9));rod(V(.72,5.6,.5),V(.85,6.2,.5),.016,'metal');tube([V(.85,6.18,.5),V(.9,6.4,.52),V(1.02,6.5,.62)],.02,'white');
+rod(V(-.7,5.5,-1.2),V(-.7,6.5,-1.2),.016,'metal');tube([V(-.7,6.45,-1.2),V(-.72,6.62,-1.25),V(-.85,6.72,-1.4)],.02,'aWht');
+grp('vhf2',V(.8,6.3,.9));rod(V(.72,5.6,.5),V(.85,6.2,.5),.016,'metal');tube([V(.85,6.18,.5),V(.9,6.4,.52),V(1.02,6.5,.62)],.02,'aWht');
 grp('eva',V(-.35,6.6,.3));rod(V(-.5,5.8,.15),V(-.5,6.75,.15),.014,'metal');lathe([[0,.1],[.16,0],[.16,-.01],[0,.08]],'metal',T(-.5,6.78,.15),14);for(let i=0;i<5;i++){const q=i*1.257;rod(V(-.5+.15*Math.cos(q),6.78,.15+.15*Math.sin(q)),V(-.5+.2*Math.cos(q),6.6,.15+.2*Math.sin(q)),.005,'metal')}
-grp('target',V(.62,5.9,-.3));box(.64,5.83,-.3,.34,.02,.34,'white',0,0,-.72);box(.64,5.85,-.3,.24,.02,.03,'dark',0,0,-.72);box(.64,5.85,-.3,.03,.02,.24,'dark',0,0,-.72);
+grp('target',V(.62,5.9,-.3));box(.64,5.83,-.3,.34,.02,.34,'aWht',0,0,-.72);box(.64,5.85,-.3,.24,.02,.03,'dark',0,0,-.72);box(.64,5.85,-.3,.03,.02,.24,'dark',0,0,-.72);
 
 /* ================= COLUMBIA (parancsnoki és műszaki egység): a dokkolóalagút tengelyén, y fölfelé = a hajtómű iránya ================= */
 grp('csm',V(0,10,-.3));
@@ -685,7 +703,7 @@ const flagCv=cv(570,300,(g,w,h)=>{for(let i=0;i<13;i++){g.fillStyle=i%2?'#f2efe8
 {const g=smSkin.col.getContext('2d'),p=smSkin.phy.getContext('2d'),w=3072,x=w*.5+300;for(const q of[x,x-w/2]){g.save();g.translate(q,625);g.rotate(Math.PI);g.drawImage(flagCv,-75,-112,150,79);g.fillStyle='#b3262b';g.font='700 46px Arial';g.textAlign='center';g.fillText('UNITED',0,20);g.fillText('STATES',0,66);g.restore();p.save();p.translate(q,625);p.rotate(Math.PI);p.fillStyle='rgb(0,225,0)';p.fillRect(-75,-112,150,79);p.font='700 46px Arial';p.textAlign='center';p.fillText('UNITED',0,20);p.fillText('STATES',0,66);p.restore()}for(const k of['whole','clip']){M.sm[k].map.needsUpdate=true;M.sm[k].roughnessMap.needsUpdate=true}}
 const dg=T(1.4,2.36,1.4,0,Math.PI/4).multiply(T(0,0,.008));
 decal(.5,.27,flagCv,dg.clone().multiply(T(0,.24,0)),true);
-decal(1.1,.16,cv(880,128,(g,w,h)=>{g.fillStyle='#17171a';g.fillRect(0,0,w,h);g.fillStyle='#eee';g.font='600 104px Jost,Futura,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('UNITED STATES',w/2,h/2+6,w-20)}),dg.clone().multiply(T(0,-.04,0)),true);
+decal(1.1,.16,cv(880,128,(g,w,h)=>{g.fillStyle='rgba(238,238,238,.004)';g.fillRect(0,0,w,h);g.fillStyle='#eee';g.font='600 104px Jost,Futura,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('UNITED STATES',w/2,h/2+6,w-20)}),dg.clone().multiply(T(0,-.04,0)),true,{transparent:true});
 const plaque=decal(.23,.195,cv(460,390,(g,w,h)=>{g.fillStyle='#c3c2bd';g.fillRect(0,0,w,h);g.fillStyle='#222';g.strokeStyle='#222';g.lineWidth=2;for(const x of[130,330]){g.beginPath();g.arc(x,80,58,0,7);g.stroke();for(const e of[20,42]){g.beginPath();g.ellipse(x,80,e,58,0,0,7);g.stroke()}g.beginPath();g.moveTo(x-58,80);g.lineTo(x+58,80);g.stroke()}
   g.font='500 21px Jost,Futura,Arial';g.textAlign='center';['HERE MEN FROM THE PLANET EARTH','FIRST SET FOOT UPON THE MOON','JULY 1969, A. D.','WE CAME IN PEACE FOR ALL MANKIND'].forEach((s,i)=>g.fillText(s,w/2,180+i*34,w-20));g.fillRect(60,345,90,2);g.fillRect(185,345,90,2);g.fillRect(310,345,90,2)}),T(0,2.07,3.13+.17,-.55),false,{metalness:.5,roughness:.4});
 for(const [k,x,n]of[['man1',.45,'ARMSTRONG'],['man2',-.45,'ALDRIN']]){const A=(q,g)=>G[g].root.add(q);
@@ -805,7 +823,7 @@ const in2=new THREE.PointLight(0xffeed8,0,2.6,1.3),in3=new THREE.PointLight(0xe6
 S.add(in1,in1.target,in2,in3,in4);
 
 /* ================= ÁLLAPOT ================= */
-const st={mode:'ext',axis:'side',flip:{side:1,front:1,plan:1},pos:{side:0,front:-.02,plan:5.0},lab:true,men:true,sun:false,lm:true,sel:null};
+const st={mode:'ext',axis:'side',flip:{side:1,front:1,plan:1},pos:{side:0,front:-.02,plan:5.0},lab:true,men:true,sun:true,lm:true,sel:null};
 const rng={side:[-2.3,2.3],front:[-1.9,2],plan:[1.8,6.3]};
 let dirty=3,shad=true,occT=0;
 const nrm={side:V(-1,0,0),front:V(0,0,-1),plan:V(0,-1,0)};
@@ -827,14 +845,19 @@ const apply=()=>{const cut=st.mode==='cut',s=st.flip[st.axis],orb=st.mode==='orb
   $('cutbox').hidden=!cut;document.querySelector('header').hidden=cab;$('extbox').hidden=st.mode!=='ext';
   const [l,h]=rng[st.axis];$('pos').value=(st.pos[st.axis]-l)/(h-l);
   $('tLab').setAttribute('aria-pressed',st.lab);$('tMen').setAttribute('aria-pressed',st.men);$('tSun').setAttribute('aria-pressed',st.sun);
-  shad=true;dirty=3;occT=0};
+  dock();shad=true;dirty=3;occT=0};
 
 /* ---------- kamera ---------- */
+let W0=1,H0=1;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let fly=null;
-const fit=()=>Math.max(1,Math.min(2.1,1.28/cam.aspect));
+/* BH: a sáv által takart magasság, SH: a bal alsó, CH: a jobb alsó vezérlők magassága */
+let BH=0,SH=0,CH=0;const fit=(c=2.1)=>Math.max(1,Math.min(c,1.28*(H0-BH)/W0))*H0/(H0-BH);
+const dock=()=>{const m=canvas.parentElement.getBoundingClientRect(),h=q=>{const e=document.querySelector(q);return e.offsetHeight?m.bottom-e.getBoundingClientRect().top:0},bar=h('.bar')+8,tr=h('.tray')+8,nar=W0<=800;
+  const n=Math.min(H0*.6,nar?Math.max(bar,tr):bar);SH=Math.max(bar,tr);CH=h('.col')+8;for(const [k,v]of[['--sh',SH+4],['--ch',CH]])document.documentElement.style.setProperty(k,v+'px');
+  if(n!==BH||cam.view===null||cam.view.fullWidth!==W0||cam.view.fullHeight!==H0){BH=n;cam.setViewOffset(W0,H0,0,BH/2,W0,H0);dirty=3}occT=0};
 const views={ext:()=>[V(7.6,2.9,12.6),V(-.2,3.25,0)],ladder:()=>[V(2.1,2.1,7.9),V(0,2.5,2.6)],side:()=>[V(12.2*st.flip.side,4.9,2.1),V(0,3.75,.2)],front:()=>[V(1.6,4.9,12.2*st.flip.front),V(0,3.75,0)],plan:()=>st.flip.plan>0?[V(1.2,15,3.2),V(0,3.4,.3)]:[V(9,1,8),V(0,4,0)],orb:()=>st.lm?[V(2.5,5.6,21),V(.3,-.3,0)]:[V(2.2,4.4,15),V(-.4,-.2,0)],cab:()=>[V(.06,5.24,-.72),V(.055,5.195,-.62)]};
 let inOrb=false;
-const go=k=>{for(const l of LB)l.ok=false;const jump=(k==='orb')!==inOrb;inOrb=k==='orb';let [p,t]=views[k]();const cab=k==='cab';if(!cab)p=p.clone().sub(t).multiplyScalar(k==='ladder'?Math.min(fit(),1.3):fit()*(k==='orb'&&cam.aspect<1?1.22:1)).add(t);
+const go=k=>{for(const l of LB)l.ok=false;const jump=(k==='orb')!==inOrb;inOrb=k==='orb';let [p,t]=views[k]();const cab=k==='cab';if(!cab)p=p.clone().sub(t).multiplyScalar(k==='ladder'?fit(1.3):fit()*(k==='orb'&&cam.aspect<1?1.22:1)).add(t);
   ctl.minDistance=cab?.05:2.2;ctl.maxDistance=cab?.15:inOrb?70:60;ctl.rotateSpeed=cab?-.35:.7;ctl.enableZoom=!cab;ctl.panSpeed=cab?12:1;
   const was=cam.near<.1;cam.near=cab?.03:.3;const f1=cab?72:38;
   if(calm||cab||was||jump){cam.position.copy(p);ctl.target.copy(t);cam.fov=f1;cam.updateProjectionMatrix();ctl.update();fly=null}
@@ -947,12 +970,12 @@ LB.forEach(l=>{l.t=document.createElement('button');l.t.className='txt';l.o=docu
 const pick=l=>{st.sel=l;$('card').hidden=!l;if(l){$('card').children[1].textContent=l[lang][0];$('card').children[2].textContent=l[lang][1]}dirty=2};
 $('card').firstElementChild.onclick=()=>pick(null);
 onLang=()=>{for(const l of LB){const n=l[lang][0];l.t.textContent=n;l.o.title=n;l.o.setAttribute('aria-label',n)}pick(st.sel)};onLang();
-const ray=new THREE.Raycaster();let W0=1,H0=1;
+const ray=new THREE.Raycaster();
 const occl=()=>{const inv=ship.matrixWorld.clone().invert();const P=[];for(const k in G)if(G[k].root.visible)P.push(...G[k].pick);const cut=st.mode==='cut',q=V(0,0,0);
   for(const l of LB){l.ok=false;
     const w=st.mode==='ext'?'e':cut?'c':st.mode==='orb'?'o':'k';if(!st.lab||!l.w.includes(w))continue;if(l.w.includes('d')&&!st.lm||l.w.includes('s')&&st.lm)continue;if(l.w.includes('m')&&!st.men)continue;
     if(cut&&dist(l.p)<(l.w.includes('m')?.2:-.07))continue;
-    q.copy(l.p).applyMatrix4(ship.matrixWorld).project(cam);if(q.z>1||Math.abs(q.x)>.97||Math.abs(q.y)>.97)continue;
+    q.copy(l.p).applyMatrix4(ship.matrixWorld).project(cam);if(q.z>1||Math.abs(q.x)>.97||q.y>.97||(1-q.y)/2*H0>H0-BH)continue;
     const o=cam.position.clone().applyMatrix4(inv),d=l.p.clone().sub(o),L=d.length();ray.set(o,d.normalize());ray.far=L-(st.mode==='cab'?.09:.16);ray.near=0;
     l.ok=!P.some(m=>{if(l.w.includes('m')&&m.userData.g.man)return false;const h=[];m.raycast(ray,h);return h.some(x=>m.userData.g.anchor||!cut||dist(x.point)>0)})}
   if(st.sel&&!st.sel.ok&&st.mode!==st.selMode)pick(null);st.selMode=st.mode};
@@ -960,7 +983,7 @@ const place=()=>{const wide=W0>=620,A=[[],[]],q=V(0,0,0);
   for(const l of LB){const on=l.ok;l.t.hidden=!on||!wide;l.o.hidden=!on;l.l.style.display=on&&wide?'':'none';if(!on)continue;
     q.copy(l.p).applyMatrix4(ship.matrixWorld).project(cam);l.x=(q.x+1)/2*W0;l.y=(1-q.y)/2*H0;l.o.style.transform=`translate(${l.x}px,${l.y}px)`;const s=l===st.sel;l.t.classList.toggle('on',s);l.o.classList.toggle('on',s);if(wide)A[l.x<W0/2?0:1].push(l)}
   if(!wide)return;
-  A.forEach((L,side)=>{L.sort((a,b)=>a.y-b.y);const top=side?20:96,bot=H0-44-(!side&&!$('card').hidden?$('card').offsetHeight+14:0),gap=Math.min(33,(bot-top)/Math.max(1,L.length-1));
+  A.forEach((L,side)=>{L.sort((a,b)=>a.y-b.y);const top=side?20:96,bot=H0-34-(side?CH:SH)-(!side&&!$('card').hidden?$('card').offsetHeight+14:0),gap=Math.min(33,(bot-top)/Math.max(1,L.length-1));
     let y=top;for(const l of L){l.ty=Math.max(y,Math.min(bot,l.y-14));y=l.ty+gap}y=bot;for(let i=L.length-1;i>=0;i--){L[i].ty=Math.min(L[i].ty,y);y=L[i].ty-gap}
     for(const l of L){const w=l.t.offsetWidth,x=side?W0-16-w:16;l.t.style.transform=`translate(${x}px,${l.ty}px)`;const e=side?x:x+w;for(const [k,v]of[['x1',e],['y1',l.ty+14],['x2',l.x],['y2',l.y]])l.l.setAttribute(k,v)}})};
 
@@ -979,7 +1002,7 @@ const zoom=f=>{if(st.mode==='cab'){cam.fov=Math.min(85,Math.max(25,cam.fov*f));c
 $('zIn').onclick=()=>zoom(.8);$('zOut').onclick=()=>zoom(1.25);$('zReset').onclick=reset;
 /* teljes képernyő */
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement,rootEl=document.documentElement,fsReq=rootEl.requestFullscreen||rootEl.webkitRequestFullscreen;
-const full=async()=>{try{if(fsEl())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await Promise.race([fsReq.call(rootEl),new Promise(r=>setTimeout(r,2500))]);if(!fsEl())throw 0}}catch(e){$('tFull').textContent=tr('Not allowed here','Itt nem engedélyezett');setTimeout(()=>{$('tFull').textContent=tr('Full screen','Teljes képernyő')},2500)}};
+const full=async()=>{try{if(fsEl())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await Promise.race([fsReq.call(rootEl),new Promise(r=>setTimeout(r,2500))]);if(!fsEl())throw 0}}catch(e){$('tFull').lastElementChild.textContent=tr('Not allowed here','Itt nem engedélyezett');setTimeout(()=>{$('tFull').lastElementChild.textContent=tr('Full screen','Teljes képernyő')},2500)}};
 $('tFull').hidden=!fsReq||!(document.fullscreenEnabled||document.webkitFullscreenEnabled);$('tFull').onclick=full;
 for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>$('tFull').setAttribute('aria-pressed',!!fsEl()));
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
@@ -1004,8 +1027,8 @@ const bound=()=>{const c=st.mode==='cab',q=c?cam.position:ctl.target;mv.copy(q).
 addEventListener('keydown',e=>{const d=DIR[e.code];if(!d||e.ctrlKey||e.metaKey||e.altKey||(e.target.tagName==="INPUT"&&e.code.startsWith('Arrow')))return;e.preventDefault();fly=null;
   if(e.shiftKey&&e.code.startsWith('Arrow')){const s=new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target));s.theta+=d[0]*.12;s.phi=Math.min(1.75,Math.max(.1,s.phi-d[1]*.08));cam.position.setFromSpherical(s).add(ctl.target);dirty=3}else{if(!e.repeat)pan(-d[0]*14,-d[1]*14);held.add(e.code)}});
 addEventListener('keyup',e=>held.delete(e.code));addEventListener('blur',()=>held.clear());
-const size=()=>{const m=canvas.parentElement;W0=m.clientWidth;H0=m.clientHeight;R.setSize(W0,H0,false);cam.aspect=W0/H0;cam.updateProjectionMatrix();dirty=3;occT=0};
-const ro=new ResizeObserver(size);ro.observe(canvas.parentElement);
+const size=()=>{const m=canvas.parentElement;W0=m.clientWidth;H0=m.clientHeight;R.setSize(W0,H0,false);dock();dirty=3;occT=0};
+const ro=new ResizeObserver(size);ro.observe(canvas.parentElement);for(const q of['.bar','.col'])new ResizeObserver(()=>dock()).observe(document.querySelector(q));
 
 let last=0;const draw=()=>{requestAnimationFrame(draw);const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
   if(held.size){let x=0,y=0;for(const k of held){x+=DIR[k][0];y+=DIR[k][1]}x=Math.sign(x);y=Math.sign(y);if(x||y)pan(-x*H0*.6*dt,-y*H0*.6*dt)}

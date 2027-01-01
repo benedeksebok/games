@@ -54,6 +54,8 @@ body{min-height:100vh;height:100vh;display:flex;align-items:center;justify-conte
 .stat-val.emerald{color:var(--mint)} .stat-val.warning{color:var(--danger);animation:pulse .8s infinite}
 
 .controls-bar{display:flex;align-items:center;gap:7px}
+#btn-full svg{display:block;width:15px;height:15px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+html:not(.full) #btn-full .exit,html.full #btn-full .enter{display:none}
 select,button{
   appearance:none;background:rgba(255,255,255,.055);color:var(--text);
   border:1px solid rgba(126,255,205,.16);border-radius:10px;padding:8px 11px;
@@ -122,6 +124,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
   .brand{display:none}
   .controls-bar{grid-column:1/-1;gap:6px}
   .controls-bar button{flex:none;min-height:38px;min-width:40px}
+  .btn-text{display:none}
   select{flex:1;min-width:0;max-width:none;min-height:38px;font-size:16px} /* 16px alatt az iOS ránagyítana */
   button{padding:8px 9px}
   .stats{gap:4px}
@@ -217,6 +220,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         .brand { display: none; }
         .controls-bar { flex: none; }
         .controls-bar button { white-space: nowrap; }
+        .btn-text { display: none; }
         select { max-width: 14vw; }
         .canvas-wrapper { padding: 0 calc(var(--key) * 1.65 + 14px) 0 calc(var(--key) * 3 + 26px); }
         .hud { display: flex; justify-content: space-between; padding: 5px 10px; gap: 8px; }
@@ -268,9 +272,10 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
 
     <div class="controls-bar">
       <select id="level-select" title="Choose level"></select>
-      <button id="btn-restart" title="Restart (R)">↻ Restart</button>
+      <button id="btn-restart" title="Restart (R)" aria-label="Restart">↻<span class="btn-text"> Restart</span></button>
       <button id="btn-pause" title="Pause (P)">⏸</button>
       <button id="btn-sound" title="Sound on/off (M)">🔊</button>
+      <button id="btn-full" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="exit" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     </div>
   </div>
 
@@ -2361,16 +2366,25 @@ PadControl.init({
 })();
 </script>
 <script>
-/* Teljes képernyő: az F billentyű be-, ismét megnyomva kikapcsolja. A capture fázis miatt a játék az F-et nem kapja meg. */
+/* Teljes képernyő: az F billentyű vagy a fejléc gombja be-, ismét megnyomva kikapcsolja.
+   A capture fázis miatt a játék az F-et nem kapja meg. */
+function toggleFullscreen() {
+  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
+  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
+  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+}
+{
+  const btn = document.getElementById('btn-full');
+  // Ahol a böngésző nem támogatja (pl. több iPhone-on), ott a gomb sem látszik
+  btn.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  btn.addEventListener('click', () => { btn.blur(); toggleFullscreen(); });
+}
 addEventListener('keydown', e => {
   if (e.code !== 'KeyF' || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.matches?.('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (e.repeat) return;
-  const d = document, root = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
-  const change = on ? d.exitFullscreen || d.webkitExitFullscreen : root.requestFullscreen || root.webkitRequestFullscreen;
-  Promise.resolve(change?.call(on ? d : root)).catch(() => {});
+  if (!e.repeat) toggleFullscreen();
 }, true);
 </script>
 <style>
