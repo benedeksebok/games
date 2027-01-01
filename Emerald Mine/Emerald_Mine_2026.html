@@ -98,6 +98,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
 .touch-pad button[data-dir="up"]{grid-column:2;grid-row:1}
 .touch-pad button[data-dir="down"]{grid-column:2;grid-row:2}
 .touch-pad button[data-dir="right"]{grid-column:3;grid-row:2}
+.touch-pad svg{display:block;width:16px;height:16px;margin:auto;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linejoin:round;pointer-events:none}
 #touch-bomb{grid-column:3;grid-row:1;color:var(--gold)}
 
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
@@ -117,14 +118,16 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
 @media (max-width:560px){
   .game-shell{border-radius:14px}
   .hud{padding:9px;gap:8px}
-  .brand{font-size:.76rem;letter-spacing:.05em}
-  .brand::before{width:8px;height:8px}
-  .controls-bar{gap:4px}
-  select{display:none}
+  /* Álló telefonon a cím helyét a pályaválasztó kapja (a cím a kezdőképernyőn látszik) */
+  .brand{display:none}
+  .controls-bar{grid-column:1/-1;gap:6px}
+  .controls-bar button{flex:none;min-height:38px;min-width:40px}
+  select{flex:1;min-width:0;max-width:none;min-height:38px;font-size:16px} /* 16px alatt az iOS ránagyítana */
   button{padding:8px 9px}
-  .stat-box{padding:6px 8px}
-  .stat-label{font-size:.5rem}
-  .stat-val{font-size:.84rem}
+  .stats{gap:4px}
+  .stat-box{flex:1 0 auto;padding:6px}
+  .stat-label{font-size:.5rem;letter-spacing:.03em}
+  .stat-val{font-size:.8rem;white-space:nowrap}
   .canvas-wrapper{height:100%;max-height:none;aspect-ratio:auto}
   .footer-bar{justify-content:flex-end}
   .touch-pad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,40px)}
@@ -170,6 +173,61 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
         max-height: 640px;
         object-fit: contain;
     }
+
+    /* Mobil vezérlők, mint a Tetrisnél: bal oldalt az iránygombok (a nyílbillentyűk elrendezésében), jobb oldalt nagy dinamitgomb */
+    @media (pointer: coarse), (max-width: 600px) {
+        :root { --key: clamp(46px, min(17.5vw, 9dvh), 72px); }
+        body { touch-action: manipulation; }
+        .game-shell { height: calc(100dvh - 16px); }
+        .key-hints { display: none; }
+        .footer-bar { display: block; padding: 14px 12px 18px; }
+        .touch-pad {
+            grid-template-columns: repeat(3, var(--key)) 1fr auto;
+            grid-template-rows: calc(var(--key) * 1.16) var(--key);
+            gap: 0 6px; width: 100%; max-width: 440px; margin: 0 auto;
+            -webkit-touch-callout: none;
+        }
+        .touch-pad button, .touch-pad button:hover {
+            width: var(--key); height: var(--key); border: 0; border-radius: 50%; touch-action: none;
+            color: #04291c; background: radial-gradient(circle at 35% 28%, #a5ffdc, #39f5b0 48%, #16c784);
+            box-shadow: 0 5px 0 #0b684d, 0 9px 16px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.7);
+            transform: none; transition: transform .06s ease, box-shadow .06s ease;
+        }
+        .touch-pad button:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #0b684d, 0 3px 6px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.5);
+        }
+        .touch-pad svg { width: 42%; height: 42%; }
+        .touch-pad button[data-dir="up"] { grid-area: 1 / 2; align-self: end; margin-bottom: calc(var(--key) * .16); }
+        .touch-pad button[data-dir="left"] { grid-area: 2 / 1; }
+        .touch-pad button[data-dir="right"] { grid-area: 2 / 3; }
+        .touch-pad button[data-dir="down"] { grid-area: 2 / 2; }
+        .touch-pad #touch-bomb {
+            grid-area: 1 / 5 / 3 / 6; align-self: end; font-size: calc(var(--key) * .75);
+            width: calc(var(--key) * 1.65); height: calc(var(--key) * 1.65);
+            background: radial-gradient(circle at 35% 28%, #fff0b8, #ffd166 48%, #eab030);
+        }
+        .touch-pad #touch-bomb, .touch-pad #touch-bomb:hover { box-shadow: 0 5px 0 #96690f, 0 9px 16px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.7); }
+        .touch-pad #touch-bomb:active { box-shadow: 0 1px 0 #96690f, 0 3px 6px rgba(0,0,0,.4); }
+    }
+    /* Fekvő telefon: a gombok a pálya két oldalára kerülnek, így az a teljes magasságot megkapja */
+    @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+        :root { --key: clamp(40px, min(7vw, 15dvh), 60px); }
+        .game-shell { position: relative; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+        .brand { display: none; }
+        .controls-bar { flex: none; }
+        .controls-bar button { white-space: nowrap; }
+        select { max-width: 14vw; }
+        .canvas-wrapper { padding: 0 calc(var(--key) * 1.65 + 14px) 0 calc(var(--key) * 3 + 26px); }
+        .hud { display: flex; justify-content: space-between; padding: 5px 10px; gap: 8px; }
+        .stats { gap: 5px; }
+        .stat-box { flex: none; padding: 3px 7px; min-width: 0; }
+        .stat-label { font-size: .5rem; letter-spacing: .06em; }
+        .stat-val { font-size: .84rem; }
+        .footer-bar { position: absolute; inset: auto 0 0; z-index: 5; padding: 0 10px 14px; background: none; border: 0; pointer-events: none; }
+        .touch-pad { max-width: none; }
+        .touch-pad button { pointer-events: auto; }
+    }
 </style>
 </head>
 <body>
@@ -212,7 +270,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       <select id="level-select" title="Choose level"></select>
       <button id="btn-restart" title="Restart (R)">↻ Restart</button>
       <button id="btn-pause" title="Pause (P)">⏸</button>
-      <button id="btn-sound" title="Sound on/off">🔊</button>
+      <button id="btn-sound" title="Sound on/off (M)">🔊</button>
     </div>
   </div>
 
@@ -223,7 +281,7 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
     <div class="overlay" id="overlay">
       <h2 id="overlay-title">EMERALD MINE</h2>
       <p id="overlay-desc">
-        Collect the required number of emeralds, avoid the falling boulders and the bugs, then reach the exit once it opens!
+        Collect the required number of emeralds, avoid the falling boulders and the bats, then reach the exit once it opens!
       </p>
       <button class="primary" id="overlay-btn">Start game</button>
     </div>
@@ -236,15 +294,16 @@ kbd{background:rgba(255,255,255,.06);border:1px solid rgba(126,255,205,.16);bord
       <span><kbd>Space</kbd> + Direction: Dig in place</span>
       <span><kbd>B</kbd> Dynamite</span>
       <span><kbd>R</kbd> Restart</span>
+      <span><kbd>M</kbd> Mute</span>
       <span><kbd>F</kbd> Full screen</span>
     </div>
 
-    <div class="touch-pad">
-      <button data-dir="left">◀</button>
-      <button data-dir="up">▲</button>
-      <button data-dir="down">▼</button>
-      <button data-dir="right">▶</button>
-      <button id="touch-bomb" style="color: #f59e0b;">🧨</button>
+    <div class="touch-pad" role="group" aria-label="Touch controls">
+      <button type="button" data-dir="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M17 4v16L5 12z"/></svg></button>
+      <button type="button" data-dir="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M4 17h16L12 5z"/></svg></button>
+      <button type="button" data-dir="down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M4 7h16l-8 12z"/></svg></button>
+      <button type="button" data-dir="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M7 4v16l12-8z"/></svg></button>
+      <button type="button" id="touch-bomb" aria-label="Dynamite">🧨</button>
     </div>
   </div>
 </div>
@@ -474,7 +533,7 @@ const PadControl = (() => {
   // Pályák definíciója (24x16)
   // Jelmagyarázat:
   // # = Acélfal, + = Törhető fal, . = Föld, , = Föld, ahová nem kerül szórt elem, ' ' = Üres,
-  // O = Szikla, * = Smaragd, D = Gyémánt, P = Játékos, E = Kijárat, B = Bogár, A = Sav, T = Dinamit,
+  // O = Szikla, * = Smaragd, D = Gyémánt, P = Játékos, E = Kijárat, B = Denevér (a 13. pályán bogár), A = Sav, T = Dinamit,
   // S = Nyálka, k/K = piros kulcs/ajtó, l/L = kék kulcs/ajtó
   // A falak és a különleges elemek helye kötött; a "scatter" sziklái és smaragdjai minden betöltéskor
   // véletlenszerűen kerülnek a föld mezőkre, így a pálya jellege megmarad, de nem lesz két egyforma játék.
@@ -502,7 +561,7 @@ const PadControl = (() => {
       ]
     },
     {
-      name: "2. Bug Nest", theme: "moss", tip: "Drop a boulder on a bug: it turns into emeralds",
+      name: "2. Bat Cave", theme: "moss", tip: "Drop a boulder on a bat: it turns into emeralds",
       required: 16, time: 150, dynamite: 2, scatter: { O: 8, '*': 10 },
       map: [
         "########################",
@@ -700,7 +759,7 @@ const PadControl = (() => {
       ]
     },
     {
-      name: "11. Acid Rift", theme: "violet", tip: "Bugs patrol above the acid. Blast your way through the bricks",
+      name: "11. Acid Rift", theme: "violet", tip: "Bats patrol above the acid. Blast your way through the bricks",
       required: 24, time: 210, dynamite: 4, scatter: { O: 14, '*': 14 },
       map: [
         "########################",
@@ -742,7 +801,9 @@ const PadControl = (() => {
         "#.....#........#......E#",
         "########################"
       ]
-    }
+    },
+    // Ennek nincs rögzített térképe: minden betöltéskor új készül
+    { name: "13. Random", generate: generateRandomLevel }
   ];
 
   // Hány mező érhető el a kezdőhelyről sziklatolás és robbantás nélkül
@@ -759,11 +820,17 @@ const PadControl = (() => {
 
   function randomizeLevelMaps() {
     for (const level of LEVELS) {
+      if (level.generate) continue;
       const map = level.map.map(row => row.split(''));
       const near = (x, y) => [-2, -1, 0, 1, 2].some(dy => [-2, -1, 0, 1, 2].some(dx => 'PE'.includes(map[y + dy]?.[x + dx] || '-')));
+      // Denevér ürege fölé nem kerül szórt elem, különben az már induláskor agyonüthetné
+      const overBat = (x, y) => {
+        while (' B'.includes(map[++y][x])) if (/B/.test(map[y].join('').slice(0, x + 1).match(/[ B]*$/)[0] + map[y].join('').slice(x).match(/^[ B]*/)[0])) return true;
+        return false;
+      };
       const cells = [];
       for (let y = 1; y < ROWS - 1; y++) {
-        for (let x = 1; x < COLS - 1; x++) if (map[y][x] === '.' && !near(x, y)) cells.push([x, y]);
+        for (let x = 1; x < COLS - 1; x++) if (map[y][x] === '.' && !near(x, y) && !overBat(x, y)) cells.push([x, y]);
       }
       let free = reachable(map);
       for (const [tile, count] of Object.entries(level.scatter)) {
@@ -777,6 +844,208 @@ const PadControl = (() => {
         }
       }
       level.map = map.map(row => row.join('').replaceAll(',', '.'));
+    }
+  }
+
+  /* ---------- 13. pálya: véletlen generátor ----------
+     Minden betöltéskor új pálya készül: más alaprajz, akadályok, ellenfelek, színvilág és kvóta.
+     Az akadályok között mindig marad egy mezőnyi föld, a kész pályát pedig a survey() ellenőrzi. */
+
+  // Bejárás robbantás és sziklatolás nélkül, a felvett kulcsokkal: elért mezők, drágakövek értéke, kijárat
+  function survey(map) {
+    const owned = new Set();
+    for (;;) {
+      const y0 = map.findIndex(row => row.includes('P')), queue = [[map[y0].indexOf('P'), y0]], seen = new Set([queue[0].join()]);
+      let gems = 0, exit = false, newKey = false;
+      for (const [x, y] of queue) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        const nx = x + dx, ny = y + dy, key = [nx, ny].join(), ch = map[ny][nx];
+        if (seen.has(key) || '#+OAS'.includes(ch) || ('KL'.includes(ch) && !owned.has(ch.toLowerCase()))) continue;
+        if (ch === 'E') { exit = true; continue; }
+        seen.add(key);
+        if (ch === '*') gems++;
+        if (ch === 'D') gems += 3;
+        if ('kl'.includes(ch) && !owned.has(ch)) { owned.add(ch); newKey = true; }
+        queue.push([nx, ny]);
+      }
+      if (!newKey) return { cells: seen.size, gems, exit };
+    }
+  }
+
+  function generateRandomLevel() {
+    const int = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    const chance = p => Math.random() < p;
+    const pick = list => list[int(0, list.length - 1)];
+    const shuffle = list => {
+      for (let i = list.length - 1; i > 0; i--) { const j = int(0, i); [list[i], list[j]] = [list[j], list[i]]; }
+      return list;
+    };
+    const block = (w, h, ch) => Array.from({ length: h }, () => Array(w).fill(ch));
+    // Fallal körülvett terem
+    const room = (w, h, wall, fill) => block(w, h, wall).map((row, y) => row.map((c, x) => x && y && x < w - 1 && y < h - 1 ? fill : c));
+    // Zárt terem ajtaja a bal vagy a jobb oldalon
+    const addDoor = (r, door) => { r[int(1, r.length - 2)][chance(.5) ? 0 : r[0].length - 1] = door; return r; };
+
+    // Akadályok: mindegyik egy téglalap alakú darabot ad vissza
+    const FEATURES = {
+      bugs() {
+        const w = int(4, 6), h = int(3, 4), r = block(w, h, ' ');
+        for (let i = int(1, 2); i > 0; i--) r[0][int(0, w - 1)] = 'B';
+        for (let i = int(1, 3); i > 0; i--) r[h - 1][int(0, w - 1)] = '*';
+        return r;
+      },
+      acid() {
+        const w = int(5, 9), r = [block(w, 1, '.')[0], block(w, 1, ' ')[0], block(w, 1, 'A')[0]];
+        r[0][int(1, w - 2)] = pick(['*', 'D']);
+        if (chance(.5)) r[1][int(1, w - 2)] = 'B';
+        if (chance(.5)) r[2][0] = r[2][w - 1] = '+';
+        return r;
+      },
+      slime(door) {
+        const r = room(int(5, 7), int(4, 5), '#', '.');
+        r[int(1, r.length - 2)][int(2, r[0].length - 3)] = 'S';
+        return addDoor(r, door);
+      },
+      avalanche() {
+        const w = pick([5, 7]), r = room(w, int(4, 5), '+', 'O'), mid = (w - 1) / 2;
+        r[0] = r[0].map((c, x) => x && x < w - 1 ? 'O' : c);
+        for (let y = 1; y < r.length - 1; y++) r[y][int(1, w - 2)] = pick(['*', '*', 'D']);
+        r[r.length - 1][mid] = '.';
+        return r;
+      },
+      vault(door) {
+        const r = room(int(5, 7), int(4, 5), '#', chance(.5) ? '.' : ' ');
+        for (let x = 1; x < r[0].length - 1; x++) r[r.length - 2][x] = chance(.3) ? 'D' : '*';
+        if (chance(.35)) r[1][int(1, r[0].length - 2)] = 'B';
+        return addDoor(r, door);
+      },
+      bricks() {
+        const r = room(int(4, 6), int(3, 4), '+', '*');
+        for (let i = 0; i < 2; i++) r[1][int(1, r[0].length - 2)] = 'D';
+        return r;
+      },
+      ledge() {
+        const w = int(3, 5), r = [block(w, 1, '.')[0], block(w, 1, pick(['+', '#']))[0]];
+        r[0][int(0, w - 1)] = 'D';
+        return r;
+      },
+      cave() { return block(int(3, 7), int(1, 3), ' '); }
+    };
+    const LABELS = { bugs: 'bugs', acid: 'acid', slime: 'slime', avalanche: 'avalanches', vault: 'locked vaults', bricks: 'brick vaults', maze: 'a maze', dark: 'darkness' };
+
+    for (;;) {
+      const map = block(COLS, ROWS, '.').map((row, y) => row.map((c, x) => !x || !y || x === COLS - 1 || y === ROWS - 1 ? '#' : c));
+      const found = new Set(), put = (x, y, ch) => { map[y][x] = ch; };
+      const emptyDirt = far => {
+        const cells = [];
+        for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
+          const near = [-2, -1, 0, 1, 2].some(dy => [-2, -1, 0, 1, 2].some(dx => 'PE'.includes(map[y + dy]?.[x + dx] || '-')));
+          if (map[y][x] === '.' && !near && x + y >= far) cells.push([x, y]);
+        }
+        return shuffle(cells);
+      };
+      put(1, 1, 'P');
+
+      // 1. Alaprajz
+      const layout = pick(['open', 'open', 'floors', 'floors', 'columns', 'columns', 'maze']);
+      if (layout === 'maze') {
+        found.add('maze');
+        for (let y = 1; y <= 13; y++) for (let x = 1; x <= 21; x++) if (x % 2 === 0 || y % 2 === 0) put(x, y, x % 2 || y % 2 ? '+' : '#');
+        put(1, 1, 'P');
+        const visited = new Set(['1,1']), stack = [[1, 1]];
+        while (stack.length) {
+          const [x, y] = stack[stack.length - 1];
+          const next = shuffle([[2, 0], [-2, 0], [0, 2], [0, -2]]).find(([dx, dy]) =>
+            x + dx > 0 && x + dx < 22 && y + dy > 0 && y + dy < 14 && !visited.has([x + dx, y + dy].join()));
+          if (!next) { stack.pop(); continue; }
+          put(x + next[0] / 2, y + next[1] / 2, '.');
+          visited.add([x + next[0], y + next[1]].join());
+          stack.push([x + next[0], y + next[1]]);
+        }
+        // Néhány további átjáró, hogy több útvonal legyen, és egy-két folyosó bogárral
+        for (let i = 0; i < 26; i++) {
+          const x = int(1, 21), y = int(1, 13);
+          if (map[y][x] === '+') put(x, y, '.');
+        }
+        for (let i = int(2, 3); i > 0; i--) {
+          const y = int(2, 6) * 2 + 1, x = int(2, 8) * 2 + 1;
+          for (let k = 0; k < 4; k++) if (map[y][x + k] === '.') put(x + k, y, ' ');
+          put(x, y, 'B');
+        }
+        found.add('bugs');
+      } else if (layout !== 'open') {
+        // Válaszfalak két mező széles átjárókkal
+        const wall = pick(['#', '#', '+']), flat = layout === 'floors';
+        const lines = flat ? pick([[7], [8], [5, 10]]) : pick([[8], [12], [15], [7, 15]]);
+        for (const at of lines) {
+          const end = flat ? COLS - 2 : ROWS - 2, half = end >> 1;
+          for (let i = 1; i <= end; i++) flat ? put(i, at, wall) : put(at, i, wall);
+          for (const gap of [int(1, half - 1), int(half + 1, end - 1)]) for (const i of [gap, gap + 1]) flat ? put(i, at, '.') : put(at, i, '.');
+        }
+      }
+
+      // 2. Kijárat: az alsó sorban vagy a jobb szélen
+      const exits = emptyDirt(0).filter(([x, y]) => (y === ROWS - 2 && x >= 10) || (x === COLS - 2 && y >= 6));
+      put(...pick(exits), 'E');
+
+      // 3. Akadályok
+      const place = (name, door) => {
+        for (let tries = 0; tries < 60; tries++) {
+          const piece = FEATURES[name](door), w = piece[0].length, h = piece.length;
+          const x0 = int(2, COLS - 2 - w), y0 = int(2, ROWS - 2 - h);
+          if (x0 < 5 && y0 < 5) continue;
+          let free = true;
+          for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (map[y][x] !== '.') free = false;
+          if (!free) continue;
+          piece.forEach((row, y) => row.forEach((ch, x) => put(x0 + x, y0 + y, ch)));
+          if (LABELS[name]) found.add(name);
+          if (piece.some(row => row.includes('B'))) found.add('bugs');
+          return true;
+        }
+        return false;
+      };
+      if (layout !== 'maze') {
+        const doors = shuffle(['K', 'L']), used = [];
+        const names = ['bugs', ...shuffle(['acid', 'slime', 'avalanche', 'vault', 'bricks', 'bugs', 'vault']).slice(0, int(3, 5))];
+        for (const name of names) {
+          const locked = name === 'vault' || name === 'slime';
+          if (locked && !doors.length) continue;
+          if (place(name, doors[0]) && locked) used.push(doors.shift());
+        }
+        for (let i = int(1, 3); i > 0; i--) place(pick(['ledge', 'ledge', 'cave']));
+        for (const door of used) {
+          const spot = emptyDirt(9)[0];
+          if (spot) put(...spot, door.toLowerCase());
+        }
+      }
+
+      // 4. Szórt elemek; szikla nem zárhat el átjárót
+      const cells = emptyDirt(0), maze = layout === 'maze';
+      const scatter = (ch, count) => { while (count-- > 0 && cells.length) put(...cells.pop(), ch); };
+      scatter('*', int(13, 20));
+      scatter('D', int(1, 3));
+      scatter('T', int(1, 3));
+      let free = survey(map).cells;
+      for (let count = maze ? int(3, 7) : int(8, 18); count > 0 && cells.length;) {
+        const [x, y] = cells.pop();
+        put(x, y, 'O');
+        const open = survey(map).cells;
+        if (open < free - 1) put(x, y, '.'); else { free = open; count--; }
+      }
+
+      // 5. Csak teljesíthető pálya jó: a kvóta a szabadon elérhető drágakövek kb. 60%-a
+      const { gems, exit } = survey(map);
+      const keysOk = ['k', 'l'].every(k => map.some(row => row.includes(k)) === map.some(row => row.includes(k.toUpperCase())));
+      if (!exit || !keysOk || gems < 20 || found.size < 2) continue;
+      const dark = chance(.15);
+      if (dark) found.add('dark');
+      const required = Math.min(32, Math.floor(gems * (.52 + Math.random() * .12)));
+      return {
+        theme: dark ? 'night' : pick(Object.keys(THEMES).filter(t => t !== 'night')), dark, required,
+        time: Math.round((110 + required * 4 + (maze ? 20 : 0) + (dark ? 30 : 0)) / 10) * 10,
+        dynamite: int(1, 3),
+        tip: 'Never the same twice. This time: ' + [...found].map(f => LABELS[f]).join(', '),
+        map: map.map(row => row.join(''))
+      };
     }
   }
 
@@ -928,6 +1197,7 @@ const PadControl = (() => {
     state.levelIdx = idx;
     levelSelect.value = idx;
     const def = LEVELS[idx];
+    if (def.generate) Object.assign(def, def.generate());
 
     state.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(T.EMPTY));
     state.falling = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -981,7 +1251,14 @@ const PadControl = (() => {
             break;
           case 'B':
             state.grid[y][x] = T.BUG;
-            state.bugs.push({ x, y, dir: 0 }); // 0: fel, 1: jobb, 2: le, 3: bal
+            if (def.generate) state.bugs.push({ x, y, dir: 0 }); // 0: fel, 1: jobb, 2: le, 3: bal
+            else {
+              // Denevér: a saját üregének [from, to] szakaszán ingázik, a kiásott járatokba nem jön ki
+              let from = x, to = x;
+              while (' B'.includes(row[from - 1])) from--;
+              while (' B'.includes(row[to + 1])) to++;
+              state.bugs.push({ x, y, dir: Math.random() < .5 ? 1 : 3, bat: true, from, to, rest: false });
+            }
             break;
           default:
             state.grid[y][x] = T.EMPTY;
@@ -1056,7 +1333,8 @@ const PadControl = (() => {
 
     setTimeout(() => {
       if (state.lives > 0) {
-        showOverlay('Accident!', 'A boulder, acid or a bug got you. Try the level again!', 'Restart level', 'dead');
+        const fresh = LEVELS[state.levelIdx].generate;
+        showOverlay('Accident!', `A boulder, acid or a ${fresh ? 'bug' : 'bat'} got you. ` + (fresh ? 'A brand new level is waiting!' : 'Try the level again!'), fresh ? 'New random level' : 'Restart level', 'dead');
       } else {
         showOverlay('Game over', `You are out of lives. Final score: ${state.score}`, 'Start new game', 'gameover');
       }
@@ -1382,6 +1660,25 @@ const PadControl = (() => {
     for (const b of [...state.bugs]) {
       if (!state.bugs.includes(b)) continue;
 
+      // Denevér: minden második ütemben lép egyet vízszintesen, akadálynál megfordul; csak az ütközés halálos
+      if (b.bat) {
+        b.rest = !b.rest;
+        if (b.rest) continue;
+        for (let turn = 0; turn < 2; turn++) {
+          const nx = b.x + dirs[b.dir].dx, dest = nx >= b.from && nx <= b.to ? state.grid[b.y][nx] : T.STEEL;
+          if (dest === T.PLAYER) { killPlayer(); break; }
+          if (dest === T.EMPTY) {
+            state.grid[b.y][b.x] = T.EMPTY;
+            slide(b.x, b.y, nx, b.y, TICK_MS * 2);
+            b.x = nx;
+            state.grid[b.y][nx] = T.BUG;
+            break;
+          }
+          b.dir = (b.dir + 2) % 4;
+        }
+        continue;
+      }
+
       // Ha szomszédos a játékossal, felrobban
       if (Math.abs(b.x - state.player.x) + Math.abs(b.y - state.player.y) === 1 && state.player.alive) {
         triggerExplosion(b.x, b.y, false);
@@ -1693,6 +1990,30 @@ const PadControl = (() => {
     ctx.restore();
   }
 
+  function drawBat(px, py, now) {
+    const flap = Math.sin(now / 85) * 7;
+    ctx.save(); ctx.translate(px + HALF, py + HALF); ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#d9ccff'; ctx.lineWidth = 1.2; ctx.fillStyle = lin(ctx, 0, -12, 0, 12, '#a08bf0', '#5a3fae');
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 4, -4);
+      ctx.quadraticCurveTo(s * 10, -9 - flap, s * 19, -5 - flap);
+      ctx.quadraticCurveTo(s * 18, 1 - flap * .5, s * 17, 6 - flap * .6);
+      ctx.quadraticCurveTo(s * 13, 1, s * 11, 8 - flap * .3);
+      ctx.quadraticCurveTo(s * 8, 3, s * 4, 7);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = lin(ctx, -7, -12, 7, 12, '#c3b2ff', '#7a5fd6', '#3f2a86');
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 1.5, -11); ctx.lineTo(s * 7, -18); ctx.lineTo(s * 7.5, -7); ctx.closePath(); ctx.fill(); }
+    ctx.beginPath(); ctx.ellipse(0, 1, 7, 11, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -6, 8, 0, 7); ctx.fill();
+    for (const s of [-4, 4]) {
+      ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.arc(s, -6, 2.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1b1038'; ctx.beginPath(); ctx.arc(s, -5.6, 1.2, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#fff'; for (const s of [-2, 2]) { ctx.beginPath(); ctx.moveTo(s - 1.1, -1.5); ctx.lineTo(s + 1.1, -1.5); ctx.lineTo(s, 2); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+
   function drawSlime(x, y, now) {
     const px = x * TILE, py = y * TILE, same = (dx, dy) => state.grid[y + dy][x + dx] === T.SLIME, w = Math.sin(now / 330 + x * 1.7 + y) * 1.6;
     const l = same(-1, 0) ? 0 : 3 + w, r = same(1, 0) ? 0 : 3 - w, t = same(0, -1) ? 0 : 3 - w, b = same(0, 1) ? 0 : 3 + w, q = (a, c) => a && c ? 13 : 0;
@@ -1771,8 +2092,8 @@ const PadControl = (() => {
 
   function render(now) {
     const def = LEVELS[state.levelIdx], th = THEMES[def.theme], pulse = .5 + .5 * Math.sin(now / 180);
-    if (spriteTheme !== def.name) {
-      spriteTheme = def.name;
+    if (spriteTheme !== def.name + def.theme) {
+      spriteTheme = def.name + def.theme;
       sprites = new Map();
       const back = document.createElement('canvas');
       back.width = BASE_W * RES; back.height = BASE_H * RES;
@@ -1821,7 +2142,8 @@ const PadControl = (() => {
         put(sprite('pits', drawBoulderPits), -HALF, -HALF); ctx.restore();
         put(sprite('light', drawBoulderLight), px, py);
       } else if (cell === T.BUG) {
-        drawBug(px, py, state.bugs.find(b => b.x === x && b.y === y)?.dir || 0, now);
+        const b = state.bugs.find(b => b.x === x && b.y === y);
+        if (b?.bat) drawBat(px, py, now); else drawBug(px, py, b?.dir || 0, now);
       } else {
         put(cell === T.EMERALD ? sprite('emerald', drawEmerald, 12) : sprite('diamond', drawDiamond, 12), px, py);
         const k = (now / 2600 + h % 101 / 101) % 1 * (def.dark ? 1.6 : 5); // a sötétben gyakrabban csillan
@@ -1906,6 +2228,22 @@ const PadControl = (() => {
     requestAnimationFrame(loop);
   }
 
+  // Irány lenyomása billentyűről vagy érintőgombról
+  function pressDirection(code, repeat = false) {
+    // Irányváltáskor az előző irány ne maradjon aktív, mert az megakadályozhatja a váltást.
+    for (const c of DIRECTION_KEYS) keys[c] = false;
+    keys[code] = true;
+    if (!repeat && state.mode === 'playing' && !state.paused) {
+      stepSimulation();
+      state.lastTick = performance.now();
+    }
+  }
+
+  function toggleSound() {
+    sfx.enabled = !sfx.enabled;
+    document.getElementById('btn-sound').textContent = sfx.enabled ? '🔊' : '🔇';
+  }
+
   // Eseménykezelők
   window.addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(e.code)) {
@@ -1920,19 +2258,14 @@ const PadControl = (() => {
 
     // A lenyomott irány azonnal érvényesüljön, ne kelljen megvárni a következő tick-et.
     if (DIRECTION_KEYS.includes(e.code)) {
-      // Irányváltáskor az előző irány ne maradjon aktív, mert az megakadályozhatja a váltást.
-      for (const code of DIRECTION_KEYS) keys[code] = false;
-      keys[e.code] = true;
-      if (!e.repeat && state.mode === 'playing' && !state.paused) {
-        stepSimulation();
-        state.lastTick = performance.now();
-      }
+      pressDirection(e.code, e.repeat);
       return;
     }
 
     keys[e.code] = true;
 
     if (e.code === 'KeyB') placeDynamite();
+    if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleSound();
     if (e.code === 'KeyR' && !state.paused) loadLevel(state.levelIdx, true);
     if (e.code === 'KeyP' && state.mode === 'playing') {
       state.paused = !state.paused;
@@ -1948,14 +2281,16 @@ const PadControl = (() => {
   document.querySelectorAll('.touch-pad button[data-dir]').forEach(btn => {
     const code = dirMap[btn.dataset.dir];
     const release = () => { keys[code] = false; };
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture?.(e.pointerId); keys[code] = true; });
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture?.(e.pointerId); pressDirection(code); });
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
     btn.addEventListener('pointerleave', release);
   });
   window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
 
-  document.getElementById('touch-bomb').addEventListener('click', placeDynamite);
+  // pointerdown: a click nem jönne meg, amíg egy másik ujj egy iránygombot tart
+  document.getElementById('touch-bomb').addEventListener('pointerdown', (e) => { e.preventDefault(); placeDynamite(); });
+  document.querySelector('.touch-pad').addEventListener('contextmenu', (e) => e.preventDefault());
 
   levelSelect.addEventListener('change', (e) => {
     loadLevel(Number(e.target.value), true);
@@ -1973,10 +2308,7 @@ const PadControl = (() => {
     e.target.textContent = state.paused ? '▶' : '⏸';
   });
 
-  document.getElementById('btn-sound').addEventListener('click', (e) => {
-    sfx.enabled = !sfx.enabled;
-    e.target.textContent = sfx.enabled ? '🔊' : '🔇';
-  });
+  document.getElementById('btn-sound').addEventListener('click', toggleSound);
 
   // Indítás
   loadLevel(0, false);
@@ -1992,9 +2324,9 @@ PadControl.init({
   menus: '#overlay',
   primary: ['#overlay-btn'],
   fourWay: true,
-  keys: { a: 'Space', rt: 'Space', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', b: 'KeyB', x: 'KeyB', back: 'KeyR', start: 'KeyP' },
-  menuKeys: { lb: padPrev, rb: padNext },
-  hint: 'Stick / D-pad: move · A / RT + direction: dig in place · B / X: dynamite · Start: pause · View: restart level · LB / RB (here): start previous / next level'
+  keys: { a: 'Space', rt: 'Space', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', b: 'KeyB', x: 'KeyB', y: 'KeyM', back: 'KeyR', start: 'KeyP' },
+  menuKeys: { y: 'KeyM', lb: padPrev, rb: padNext },
+  hint: 'Stick / D-pad: move · A / RT + direction: dig in place · B / X: dynamite · Y: mute · Start: pause · View: restart level · LB / RB (here): start previous / next level'
 });
 })();
 </script>
@@ -2047,7 +2379,7 @@ html.full body { padding: 0; }
 html.full .game-shell { width: 100%; height: 100vh; border: 0; border-radius: 0; }
 html.full .canvas-wrapper canvas { max-width: none; max-height: none; }
 /* Széles képernyőn az érintőgombok a pálya melletti üres sávba kerülnek, így nem vesznek el magasságot */
-@media (min-aspect-ratio: 16/10) {
+@media (min-aspect-ratio: 16/10) and (pointer: fine) and (min-width: 601px) {
   html.full .footer-bar { position: relative; z-index: 11; min-height: 34px; padding-block: 5px; }
   html.full .touch-pad { position: absolute; right: 12px; bottom: 8px; }
 }
