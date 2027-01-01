@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -9,8 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Sora:wght@400;500;600;700;800&display=swap">
 <style>
-  /* === Téma változók (Cyber Dark & Frosted Light) === */
-  :root, :root[data-theme="dark"] {
+  /* === Színváltozók === */
+  :root {
+    color-scheme: dark;
     --bg-base: #070812;
     --bg-grad-1: rgba(99, 102, 241, 0.22);
     --bg-grad-2: rgba(14, 165, 233, 0.18);
@@ -33,31 +34,6 @@
     --accent-primary: #38bdf8;
     --accent-secondary: #a855f7;
     --gold: #fbbf24;
-  }
-
-  :root[data-theme="light"] {
-    --bg-base: #eef2ff;
-    --bg-grad-1: rgba(99, 102, 241, 0.20);
-    --bg-grad-2: rgba(56, 189, 248, 0.22);
-    --bg-grad-3: rgba(232, 121, 249, 0.16);
-    --surface: rgba(255, 255, 255, 0.72);
-    --surface-elevated: rgba(255, 255, 255, 0.88);
-    --surface-hover: rgba(241, 245, 249, 0.95);
-    --border: rgba(15, 23, 42, 0.09);
-    --border-highlight: rgba(255, 255, 255, 0.9);
-    --text-main: #0f172a;
-    --text-muted: #475569;
-    --text-dim: #64748b;
-    --board-bg: rgba(248, 250, 252, 0.88);
-    --grid-dot: rgba(71, 85, 105, 0.22);
-    --grid-line: rgba(71, 85, 105, 0.055);
-    --kbd-bg: rgba(15, 23, 42, 0.05);
-    --kbd-border: rgba(15, 23, 42, 0.14);
-    --shadow-stage: 0 24px 60px -12px rgba(30, 41, 59, 0.18), 0 0 36px -8px rgba(99, 102, 241, 0.18);
-    --overlay-bg: rgba(248, 250, 252, 0.82);
-    --accent-primary: #0284c7;
-    --accent-secondary: #7c3aed;
-    --gold: #d97706;
   }
 
   * {
@@ -419,6 +395,7 @@
     -webkit-backdrop-filter: blur(12px);
     padding: 22px 18px;
     z-index: 10;
+    container-type: inline-size;
     animation: fadeIn 0.22s ease;
   }
 
@@ -493,31 +470,61 @@
     font-weight: 800;
   }
 
+  /* Tetris elem alakú gomb: a kockákat a goPiece() rajzolja a vászonra */
   .cta-btn {
-    font-family: inherit;
-    cursor: pointer;
+    --cell: clamp(24px, 16.5cqw, 44px);
+    position: relative;
+    flex: none;
+    width: calc(var(--cell) * var(--cols, 3));
+    height: calc(var(--cell) * var(--rows, 2));
+    margin-top: 4px;
+    padding: 0;
     border: 0;
-    border-radius: 14px;
-    padding: 12px 24px;
-    font-size: 14px;
-    font-weight: 700;
+    background: none;
+    font-family: inherit;
+    font-size: calc(var(--cell) * 0.38);
+    font-weight: 800;
     color: #fff;
-    background: linear-gradient(135deg, #0ea5e9, #6366f1 55%, #a855f7);
-    box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-    transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    cursor: pointer;
+    filter: drop-shadow(0 8px 14px var(--glow, transparent));
+    transition: transform 0.16s ease, filter 0.2s ease;
+  }
+
+  .cta-btn canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* A felirat sorainak helyét a goPiece() adja meg, kockában mérve */
+  .cta-btn .line {
+    position: absolute;
+    left: calc(var(--cell) * var(--x));
+    top: calc(var(--cell) * var(--y));
+    width: calc(var(--cell) * var(--w));
+    line-height: var(--cell);
+    white-space: nowrap;
   }
 
   .cta-btn:hover {
     transform: translateY(-2px);
-    filter: brightness(1.07);
-    box-shadow: 0 14px 30px -5px rgba(99, 102, 241, 0.7);
+    filter: brightness(1.08) drop-shadow(0 10px 18px var(--glow, transparent));
   }
 
   .cta-btn:active {
     transform: translateY(0) scale(0.97);
   }
 
-  .cta-btn:focus-visible, .icon-btn:focus-visible {
+  /* A fókuszkeret az elem körvonalát követi */
+  .cta-btn:focus-visible, .cta-btn.pad-selected {
+    outline: none !important;
+    box-shadow: none !important;
+    filter: drop-shadow(1.5px 0 0 var(--text-main)) drop-shadow(-1.5px 0 0 var(--text-main))
+      drop-shadow(0 1.5px 0 var(--text-main)) drop-shadow(0 -1.5px 0 var(--text-main));
+  }
+
+  .icon-btn:focus-visible {
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
   }
@@ -766,10 +773,6 @@
         <svg id="ico-sound-on" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
         <svg id="ico-sound-off" viewBox="0 0 24 24" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
       </button>
-      <button class="icon-btn" id="btn-theme" type="button" aria-label="Change theme" title="Light / Dark mode">
-        <svg id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        <svg id="ico-moon" viewBox="0 0 24 24" style="display:none"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-      </button>
     </div>
   </header>
 
@@ -817,7 +820,7 @@
               <div class="ostat"><span>Level</span><strong id="ov-level">1</strong></div>
               <div class="ostat"><span>Lines</span><strong id="ov-lines">0</strong></div>
             </div>
-            <button class="cta-btn" id="go" type="button">Start game</button>
+            <button class="cta-btn" id="go" type="button"><canvas aria-hidden="true"></canvas></button>
           </div>
         </div>
       </div>
@@ -1109,32 +1112,6 @@ try {
 } catch (e) {}
 $('best').textContent = best;
 
-/* === Téma kezelés (Sötét / Világos) === */
-const rootEl = document.documentElement;
-let currentTheme = 'dark';
-try {
-  const savedTheme = localStorage.getItem('tetris-theme');
-  if (savedTheme === 'light' || savedTheme === 'dark') {
-    currentTheme = savedTheme;
-  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-    currentTheme = 'light';
-  }
-} catch (e) {}
-
-function applyTheme(theme) {
-  currentTheme = theme;
-  rootEl.setAttribute('data-theme', theme);
-  $('ico-sun').style.display = theme === 'dark' ? 'block' : 'none';
-  $('ico-moon').style.display = theme === 'light' ? 'block' : 'none';
-  try { localStorage.setItem('tetris-theme', theme); } catch (e) {}
-  if (grid) draw(performance.now());
-}
-applyTheme(currentTheme);
-
-$('btn-theme').addEventListener('click', () => {
-  applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
-});
-
 /* === Web Audio API szintetizált hangeffektek === */
 function playTone(freq, type = 'sine', duration = 0.06, vol = 0.06, slideTo = null) {
   if (!soundEnabled) return;
@@ -1210,7 +1187,7 @@ function cell(c, x, y, color, s, a = 1) {
   const rad = s * 0.25;
 
   // Finom külső ragyogás fő táblán
-  if (s >= 26 && currentTheme === 'dark') {
+  if (s >= 26) {
     c.shadowColor = hexToRgba(color, 0.35);
     c.shadowBlur = 8;
   }
@@ -1247,6 +1224,57 @@ function cell(c, x, y, color, s, a = 1) {
   c.restore();
 }
 
+// A menügomb kirajzolása véletlen tetris elemként, rajta a felirattal.
+// Kétszer egymás után sosem jön ugyanaz, az újratöltés után sem.
+let goType = '';
+try { goType = localStorage.getItem('tetris-button') || ''; } catch (e) {}
+
+function goPiece(label) {
+  const types = Object.keys(SHAPES).filter(t => t !== goType);
+  const type = goType = types[Math.floor(Math.random() * types.length)];
+  try { localStorage.setItem('tetris-button', type); } catch (e) {}
+  const rows = SHAPES[type].filter(row => row.some(Boolean));
+  const btn = $('go'), cv = btn.querySelector('canvas'), u = 25, k = 6;
+  cv.width = rows[0].length * u * k;
+  cv.height = rows.length * u * k;
+  const c = cv.getContext('2d');
+  c.scale(k, k);
+  const each = fn => rows.forEach((row, y) => row.forEach((on, x) => { if (on) fn(x, y, row); }));
+  // Összefüggő test a kockák alatt, hogy a felirat ne essen résbe
+  c.fillStyle = COL[type];
+  each((x, y, row) => {
+    c.beginPath();
+    c.roundRect(x * u + 1, y * u + 1, u - 2, u - 2, 6);
+    if (row[x + 1]) c.rect(x * u + u / 2, y * u + 1, u, u - 2);
+    if (rows[y + 1]?.[x]) c.rect(x * u + 1, y * u + u / 2, u - 2, u);
+    if (row[x + 1] && rows[y + 1]?.[x] && rows[y + 1][x + 1]) c.rect(x * u + u / 2, y * u + u / 2, u, u);
+    c.fill();
+  });
+  each((x, y) => cell(c, x * u, y * u, COL[type], u, 0.55));
+  btn.style.setProperty('--cols', rows[0].length);
+  btn.style.setProperty('--rows', rows.length);
+  btn.style.setProperty('--glow', hexToRgba(COL[type], 0.4));
+  btn.style.color = type === 'T' ? '#fff' : '#0b1020';
+  // Három kocka széles sorba kifér a teljes felirat, keskenyebbnél soronként egy szó jut
+  const words = label.split(' ');
+  const wide = rows.findIndex(row => row.filter(Boolean).length > 2);
+  const split = wide < 0 && words.length > 1;
+  const lines = split ? words : [label];
+  btn.querySelectorAll('.line').forEach(el => el.remove());
+  lines.forEach((text, i) => {
+    const y = split ? i : wide < 0 ? 1 : wide;
+    const el = document.createElement('span');
+    el.className = 'line';
+    el.textContent = text;
+    el.style.setProperty('--x', rows[y].indexOf(1));
+    el.style.setProperty('--w', rows[y].filter(Boolean).length);
+    el.style.setProperty('--y', type === 'O' && !split ? 0.5 : y);
+    btn.append(el);
+  });
+  btn.setAttribute('aria-label', label);
+}
+goPiece('Start game');
+
 // Szellemkocka (Ghost Piece) kirajzolása az érkezési pozíción
 function drawGhostCell(c, x, y, color, s) {
   c.save();
@@ -1257,12 +1285,12 @@ function drawGhostCell(c, x, y, color, s) {
   const rh = s - pad * 2;
   const rad = s * 0.24;
 
-  c.fillStyle = hexToRgba(color, currentTheme === 'dark' ? 0.11 : 0.14);
+  c.fillStyle = hexToRgba(color, 0.11);
   c.beginPath();
   c.roundRect(rx, ry, rw, rh, rad);
   c.fill();
 
-  c.strokeStyle = hexToRgba(color, currentTheme === 'dark' ? 0.55 : 0.65);
+  c.strokeStyle = hexToRgba(color, 0.55);
   c.lineWidth = 1.5;
   c.setLineDash([4, 2.5]);
   c.beginPath();
@@ -1395,7 +1423,7 @@ function end() {
   $('ov-level').textContent = level;
   $('ov-lines').textContent = lines;
   $('ov-stats').classList.add('visible');
-  $('go').textContent = 'New game';
+  goPiece('New game');
   $('overlay').hidden = false;
   requestAnimationFrame(() => $('go').focus());
 }
@@ -1656,7 +1684,7 @@ function togglePause() {
     $('ovt').textContent = 'Paused';
     $('ovp').textContent = 'Press Enter or P to continue.';
     $('ov-stats').classList.remove('visible');
-    $('go').textContent = 'Resume';
+    goPiece('Resume');
     $('overlay').hidden = false;
     requestAnimationFrame(() => $('go').focus());
   } else if (state === 'pause') {
